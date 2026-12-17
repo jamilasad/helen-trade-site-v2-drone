@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import LabFrame from '../../components/lab/stations/LabFrame.astro';
+import NightLights from '../../components/lab/stations/NightLights.astro';
+/* Lab: services → stations, concept 3. Notes: IDEAS-stations-transition.md. Not linked from the site. */
+---
+<Base title="Lab · Services to stations · 3 Night lights" description="Design lab: from the services road the drone climbs straight up at night until the country's lights show where the four licensed stations are.">
+  <LabFrame k="3" title="Night lights"
+    intro="The truck has gone. The street lights come on and the drone climbs straight up. The ground sinks into the dark and the lights carry the picture: the road becomes a thread of lamps, then villages, then Narayanganj and Dhaka, then the whole country at night. The four stations light up where they really are, and the licence table settles in over the dark."
+    how="Scroll slowly from the services road (the button skips most of it). The night view is generated and illustrative.">
+    <NightLights />
+  </LabFrame>
+</Base>

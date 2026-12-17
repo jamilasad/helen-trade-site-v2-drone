@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import LabFrame from '../../components/lab/stations/LabFrame.astro';
+import FourStops from '../../components/lab/stations/FourStops.astro';
+/* Lab: services → stations, concept 1. Notes: IDEAS-stations-transition.md. Not linked from the site. */
+---
+<Base title="Lab · Services to stations · 1 Four stops" description="Design lab: from the services road the drone goes after the truck and whips through the four licensed stations, which become the section.">
+  <LabFrame k="1" title="Four stops"
+    intro="The truck has just driven out of the services road. The drone goes after it: the road speeds up and streaks, and at full speed the frame whips into Chattogram. Each licensed station is a stop with its licence in the lower third; whip, next stop. After the fourth, the stops close into four bands, one per station, and that is the section."
+    how="Scroll slowly from the services road (the button skips most of it). The section joins the real services section, so the first frame is its real last frame.">
+    <FourStops />
+  </LabFrame>
+</Base>

@@ -1,0 +1,297 @@
+---
+/*
+  Lab 1 · Stowed. The products section becomes the opening of the journey: the journey's own ship (the drone's
+  top-down sprite) steams across open sea, and the sixteen cargo types go aboard as you scroll. Each box starts
+  big, close to the drone, stencilled with its cargo; it is lowered into its own cell on deck (bays 02-05, rows
+  01-04, the block nearest the quay side). The amber ceramic box lands in the exact cell the journey's crane
+  lifts from. Then the ship casts off to the right, and the journey that follows opens on it sailing in.
+  - Scroll-linked, pinned for about 1.6 screens (html.motion only). The painted slots the boxes leave behind stay
+    as the readable list; each is a button that opens its manifest in a sheet (side sheet on desktop, bottom sheet
+    on phones). Hover or focus a slot and its box on deck lights up.
+  - Reduced motion / no html.motion: nothing is pinned; every box is already stowed and the ship stays put.
+  - No JS: the boxes sit in their slots, the ship is fully loaded as painted, and all sixteen manifests follow.
+  - The boxes start OPEN: each shows its cargo from above (the lab's Codex "loads"). As a box lifts off its roof
+    closes over it. The same photo heads its manifest.
+  Art: drone/ship, drone/container, drone/sea, drone/wake, and the sixteen loads (scripts/lab_loads.py).
+*/
+import { categories } from '../../../data/site';
+import Manifest from './Manifest.astro';
+import Load from './Load.astro';
+import { n2 } from './shared';
+
+/* deck cells measured on ship-1416.webp (1416 x 250): bay centres and row centres, box 110 x 22 */
+const SW = 1416, SH = 250;
+const bayX = [283, 435, 587, 739, 891, 1043];
+const rowY = (r: number) => 39.5 + 24.2 * r;
+const cells = categories.map((_, i) => {
+  const b = 1 + (i % 4), r = Math.floor(i / 4);               // bays 02-05, rows 01-04; ceramic (i = 1) = the journey's slot
+  return { bay: b + 1, row: r + 1, style: `left:${(((bayX[b] - 55) / SW) * 100).toFixed(3)}%;top:${(((rowY(r) - 11) / SH) * 100).toFixed(3)}%` };
+});
+---
+<div class="sw" data-sw>
+  <div class="wrap sw__head">
+    <p class="eyebrow">What we clear</p>
+    <h3 class="sw__title">Sixteen kinds of cargo. One ship. Watch them go aboard.</h3>
+    <p class="sw__lede">Everything below is on its way to Chattogram. Scroll to stow it, pick any box to read its manifest, then follow the ship in.</p>
+  </div>
+
+  <div class="sw__track">
+    <div class="sw__stage">
+      <div class="sw__sea" aria-hidden="true"><i></i></div>
+
+      <ul class="sw__list" aria-label="Cargo we clear">
+        {categories.map((c, i) => (
+          <li>
+            <button class="sw__tk" type="button" aria-expanded="false" aria-controls={`sw-man-${c.id}`} style={`--tint:${c.tint}`} data-i={i}>
+              <span class="sw__slot">
+                <span class="sw__where">Stowed · bay {n2(cells[i].bay)} · row {n2(cells[i].row)}</span>
+                <span class="sw__box" aria-hidden="true"><Load id={c.id} sizes="(min-width: 760px) 24vw, 46vw" /><i class="sw__roof"></i></span>
+              </span>
+              <span class="sw__cap"><span class="sw__nm">{c.name}</span><span class="sw__hs">HS {c.hs}</span></span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div class="sw__water" aria-hidden="true">
+        <div class="sw__ship" data-sw-ship>
+          <img class="sw__wake" src="/images/drone/wake.webp" width="900" height="420" alt="" loading="lazy" decoding="async" />
+          <img class="sw__hull" src="/images/drone/ship-1416.webp" width="1416" height="250" alt="" decoding="async" />
+          {cells.map((cl, i) => <i class="sw__cell" data-i={i} style={cl.style}></i>)}
+        </div>
+      </div>
+
+      <p class="sw__cue" aria-hidden="true"><span class="sw__led"></span><span data-sw-cue>Load list · {categories.length} boxes</span></p>
+
+      <div class="sw__sheet" data-sw-sheet tabindex="-1" aria-label="Manifest">
+        <button class="sw__x" type="button" data-sw-x>Close <span aria-hidden="true">×</span></button>
+        {categories.map((c, i) => (
+          <section class="sw__man" id={`sw-man-${c.id}`} style={`--tint:${c.tint}`}>
+            <Load id={c.id} sizes="(min-width: 760px) 26rem, 92vw" class="sw__peek" />
+            <Manifest c={c} i={i} stamp={`Bay ${n2(cells[i].bay)} · Row ${n2(cells[i].row)}`} />
+          </section>
+        ))}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-sw]');
+  if (root) {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const all = <T extends HTMLElement = HTMLElement>(s: string) => [...root.querySelectorAll<T>(s)];
+    const track = $('.sw__track'), stage = $('.sw__stage'), ship = $('[data-sw-ship]'), sea = $('.sw__sea i'), wake = $('.sw__wake');
+    const tks = all<HTMLButtonElement>('.sw__tk'), boxes = all('.sw__box'), cells = all('.sw__cell'), mans = all('.sw__man');
+    const roofs = all('.sw__roof');
+    const open0 = boxes.map((b) => !!b.querySelector('.ld'));         // boxes with a cargo photo start with the roof off
+    const sheet = $('[data-sw-sheet]'), cue = $('[data-sw-cue]');
+    const N = tks.length;
+    const motion = document.documentElement.classList.contains('motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.classList.add('is-js');
+    if (motion) root.classList.add('is-pin');
+
+    /* ---------------------------------------------------------------- geometry: slot -> cell on deck */
+    let geo: { dx: number; dy: number; s: number }[] = [];
+    let sailDist = 0;
+    let p = motion ? 0 : 0.8, target = p, last = -1;
+    const clamp = (v: number) => Math.max(0, Math.min(1, v));
+    const io3 = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+    const measure = () => {
+      boxes.forEach((b) => { b.style.transform = ''; });
+      ship.style.transform = '';
+      const src = boxes.map((b) => b.getBoundingClientRect());
+      geo = cells.map((c, i) => {
+        const d = c.getBoundingClientRect(), s = src[i];
+        return { dx: d.left + d.width / 2 - (s.left + s.width / 2), dy: d.top + d.height / 2 - (s.top + s.height / 2), s: d.width / s.width };
+      });
+      sailDist = stage.clientWidth + ship.getBoundingClientRect().width * 0.6;
+      last = -1;
+      render();
+    };
+    const render = () => {
+      if (Math.abs(p - last) < 0.0004) return;
+      last = p;
+      const sailT = motion ? clamp((p - 0.84) / 0.16) : 0;
+      const sail = sailT * sailT * sailDist;
+      ship.style.transform = `translate3d(${sail.toFixed(1)}px,0,0)`;
+      sea.style.transform = `translate3d(${(-p * 22).toFixed(2)}%,0,0)`;
+      wake.style.opacity = String(0.22 + 0.7 * sailT);
+      let stowed = 0;
+      for (let i = 0; i < N; i++) {
+        const g = geo[i];
+        const t = clamp((p - (0.05 + i * 0.041)) / 0.17);
+        const e = io3(t);
+        const lift = 1 + 0.1 * Math.sin(Math.PI * t);
+        boxes[i].style.transform = `translate3d(${(g.dx * e + sail).toFixed(1)}px,${(g.dy * e).toFixed(1)}px,0) scale(${((1 + (g.s - 1) * e) * lift).toFixed(4)})`;
+        if (open0[i]) roofs[i].style.opacity = String(clamp(t / 0.3));
+        const tk = tks[i];
+        tk.classList.toggle('is-away', t > 0.12);
+        tk.classList.toggle('is-fly', t > 0 && t < 1);
+        if (t >= 1) stowed++;
+        (tk.parentElement as HTMLElement).style.zIndex = t > 0 && t < 1 ? '6' : t >= 1 ? '4' : '';
+      }
+      cue.textContent = !motion ? `Stowed · ${N} boxes on deck`
+        : sailT > 0 ? 'Cast off · next stop Chattogram'
+        : stowed === N ? `All ${N} stowed`
+        : stowed || p > 0.05 ? `Stowing ${String(stowed).padStart(2, '0')} / ${N}` : `Load list · ${N} boxes · scroll to stow`;
+    };
+
+    /* ---------------------------------------------------------------- scroll: the pinned track drives p */
+    if (motion) {
+      let raf = 0, live = false, t0 = 0;
+      const read = () => {
+        const r = track.getBoundingClientRect();
+        target = clamp(-r.top / Math.max(1, r.height - innerHeight));
+      };
+      const tick = (now: number) => {
+        raf = 0;
+        const dt = Math.min(0.1, (now - t0) / 1000 || 0.016);
+        t0 = now;
+        read();
+        p += (target - p) * (1 - Math.exp(-dt / 0.16));
+        if (Math.abs(target - p) < 0.0005) p = target;
+        render();
+        if (live) raf = requestAnimationFrame(tick);
+      };
+      new IntersectionObserver((es) => {
+        live = es[0].isIntersecting;
+        if (live && !raf) { t0 = performance.now(); raf = requestAnimationFrame(tick); }
+      }, { rootMargin: '20% 0px' }).observe(track);
+    }
+    let rz = 0;
+    addEventListener('resize', () => { clearTimeout(rz); rz = window.setTimeout(measure, 120); });
+    const hull = $<HTMLImageElement>('.sw__hull');
+    const hullIn = () => { root.classList.add('is-hull'); measure(); };          // the empty cells only make sense on the ship
+    if (hull.complete && hull.naturalWidth) hullIn(); else hull.addEventListener('load', hullIn, { once: true });
+    document.fonts?.ready.then(measure);
+    measure();
+
+    /* ---------------------------------------------------------------- manifests: one sheet */
+    let open = -1;
+    const show = (i: number) => {
+      open = i;
+      mans.forEach((m, j) => { m.hidden = j !== i; });
+      tks.forEach((b, j) => { b.setAttribute('aria-expanded', String(j === i)); b.classList.toggle('is-on', j === i); });
+      cells.forEach((c, j) => c.classList.toggle('is-on', j === i));
+      sheet.inert = false;
+      sheet.classList.add('is-open');
+      sheet.scrollTop = 0;
+      sheet.focus({ preventScroll: true });
+    };
+    const hide = (refocus = true) => {
+      if (open < 0) return;
+      const b = tks[open];
+      open = -1;
+      sheet.classList.remove('is-open');
+      sheet.inert = true;
+      tks.forEach((x) => { x.setAttribute('aria-expanded', 'false'); x.classList.remove('is-on'); });
+      cells.forEach((c) => c.classList.remove('is-on'));
+      if (refocus) b.focus({ preventScroll: true });
+    };
+    mans.forEach((m) => { m.hidden = true; });
+    sheet.inert = true;
+    tks.forEach((b, i) => {
+      b.addEventListener('click', () => (open === i ? hide() : show(i)));
+      const hot = (on: boolean) => () => cells[i].classList.toggle('is-hot', on);
+      b.addEventListener('pointerenter', hot(true));
+      b.addEventListener('pointerleave', hot(false));
+      b.addEventListener('focus', hot(true));
+      b.addEventListener('blur', hot(false));
+    });
+    $('[data-sw-x]').addEventListener('click', () => hide());
+    root.addEventListener('keydown', (e) => { if (e.key === 'Escape' && open >= 0) { e.stopPropagation(); hide(); } });
+  }
+</script>
+
+<style>
+  .sw { --gap: 10px; --sea: #0f4753; }
+  .sw__head { display: grid; gap: 1rem; margin-bottom: clamp(1.5rem, 1rem + 2vw, 3rem); }
+  .sw__title { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; max-width: 16em; text-wrap: balance; }
+  .sw__lede { color: var(--on-dark-2); max-width: 36rem; }
+  @media (min-width: 1000px) {
+    .sw__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 3rem; }
+    .sw__head .eyebrow { grid-column: 1 / -1; }
+  }
+
+  /* ---------------------------------------------------------------- stage */
+  .sw__stage { position: relative; display: grid; grid-template-rows: auto minmax(0, 1fr); row-gap: clamp(1.25rem, 3vh, 2.5rem); overflow: clip;
+    padding: clamp(1.5rem, 4vh, 3rem) var(--gutter) clamp(3.2rem, 8vh, 5rem); }
+  :global(html.motion) :global(.sw.is-pin) .sw__track { height: 260vh; height: 260svh; }
+  :global(html.motion) :global(.sw.is-pin) .sw__stage { position: sticky; top: 0; height: 100vh; height: 100svh; padding-top: calc(var(--header-h) + 1.25rem); }
+
+  /* the sea: the bottom strip of the journey's own sea plate, on a wider layer that slides as the ship steams */
+  .sw__sea { position: absolute; inset: 0; background: var(--sea); overflow: hidden; }
+  .sw__sea i { position: absolute; inset: 0 -30% 0 0; background: url(/images/drone/sea.webp) 0 100% / auto 290% no-repeat; will-change: transform; }
+  .sw__sea::after { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--band), rgb(14 22 40 / 0.72) 18%, rgb(14 22 40 / 0.28) 52%, rgb(14 22 40 / 0) 70%); }
+  :global([data-theme='dark']) .sw__sea i { filter: brightness(0.55) saturate(0.8); }
+
+  /* ---------------------------------------------------------------- the load list: painted slots, each a button */
+  .sw__list { --cols: 2; --rows: 8;
+    --bw: calc((min(100vw, var(--max)) - 2 * var(--gutter) - (var(--cols) - 1) * var(--gap)) / var(--cols));
+    position: relative; z-index: 2; list-style: none; margin: 0 auto; padding: 0; display: grid; gap: var(--gap);
+    grid-template-columns: repeat(var(--cols), var(--bwf, var(--bw))); justify-content: center; align-content: start; }
+  :global(html.motion) :global(.sw.is-pin) .sw__list { --bwf: min(var(--bw), calc((52svh / var(--rows) - 8px) * 5)); }
+  @media (min-width: 760px) {
+    .sw__list { --cols: 4; --rows: 4; }
+    :global(html.motion) :global(.sw.is-pin) .sw__list { --bwf: min(var(--bw), calc((46svh / var(--rows) - 2.1rem) * 5)); }
+  }
+  .sw__list li { position: relative; min-width: 0; }
+  .sw__tk { position: relative; display: grid; gap: 0.3rem; width: 100%; padding: 0; border: 0; background: none; color: var(--on-dark); font: inherit; text-align: left; cursor: pointer; }
+  .sw__slot { position: relative; display: grid; place-items: center; aspect-ratio: 5; border-radius: 3px;
+    background: rgb(6 22 30 / 0.5); outline: 1.5px dashed rgb(255 214 120 / 0.55); outline-offset: -1.5px; }
+  .sw__where { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--signal); opacity: 0; transition: opacity 0.4s; display: none; }
+  .sw__tk.is-away .sw__where { opacity: 1; }
+  .sw__box { position: absolute; inset: 0; z-index: 1; border-radius: 2px; will-change: transform; box-shadow: 0 3px 5px rgb(0 0 0 / 0.45); transition: box-shadow 0.4s; }
+  .sw__box :global(.ld) { position: absolute; inset: 0; }
+  .sw__roof { position: absolute; inset: 0; background: url(/images/drone/container-600.webp) 0 0 / 100% 100%; filter: var(--tint); }
+  .sw__tk.is-fly .sw__box { box-shadow: 0 26px 22px rgb(0 0 0 / 0.4); }
+  /* phones: the name is a plate on the slot; wider screens: a caption under it */
+  .sw__cap { position: absolute; left: 3%; top: 50%; z-index: 3; translate: 0 -50%; max-width: 78%; display: flex; pointer-events: none; }
+  .sw__nm { padding: 0.22em 0.5em 0.2em; border-radius: 2px; background: rgb(11 18 33 / 0.86); font-weight: 700; text-transform: uppercase; letter-spacing: -0.005em; line-height: 1.05; font-size: 0.62rem; text-wrap: balance; }
+  .sw__hs { display: none; }
+  @media (min-width: 760px) {
+    .sw__where { display: block; }
+    .sw__cap { position: static; translate: none; max-width: none; justify-content: space-between; align-items: baseline; gap: 0.6rem; }
+    .sw__nm { padding: 0; background: none; font-size: clamp(0.7rem, 0.5rem + 0.36vw, 0.9rem); }
+    .sw__hs { display: block; flex: none; font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.1em; color: rgb(243 238 226 / 0.72); }
+  }
+  .sw__tk:hover .sw__slot, .sw__tk.is-on .sw__slot { outline-style: solid; outline-color: var(--signal); background: rgb(240 162 2 / 0.14); }
+  .sw__tk:focus-visible { outline: none; }
+  .sw__tk:focus-visible .sw__slot { outline: 2.5px solid var(--signal); outline-offset: 2px; }
+
+  /* ---------------------------------------------------------------- the ship */
+  .sw__water { position: relative; z-index: 1; display: grid; align-items: center; min-height: 0; }
+  .sw__ship { position: relative; width: 250%; margin-left: -67%; aspect-ratio: 1416 / 250; will-change: transform; }
+  @media (min-width: 760px) { .sw__ship { width: min(100%, 78rem); margin-inline: auto; } }
+  @media (min-width: 760px) { :global(html.motion) :global(.sw.is-pin) .sw__ship { width: min(100%, 78rem, calc(30svh * 5.664)); } }
+  .sw__hull { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: drop-shadow(5px 8px 6px rgb(0 0 0 / 0.38)); }
+  .sw__wake { position: absolute; right: 99%; top: 50%; width: 63.5%; height: auto; translate: 0 -50%; opacity: 0.22; }
+  /* our sixteen cells start empty (the painted boxes under them are covered); each fills when its box lands */
+  .sw__cell { position: absolute; width: 7.77%; height: 8.9%; display: none; background: #8a939a; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.4), inset 0 0 6px rgb(0 0 0 / 0.4); }
+  :global(.sw.is-js.is-hull) .sw__cell { display: block; }
+  .sw__cell.is-hot, .sw__cell.is-on { z-index: 1; box-shadow: 0 0 0 2px var(--signal), 0 0 14px 3px rgb(240 162 2 / 0.8); }
+
+  .sw__cue { position: absolute; left: var(--gutter); bottom: 1rem; z-index: 3; display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.7rem; border-radius: 999px;
+    background: rgb(14 22 40 / 0.82); color: var(--on-dark); font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .sw__led { width: 7px; height: 7px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 8px var(--signal); }
+
+  /* ---------------------------------------------------------------- the manifest sheet */
+  .sw__sheet { position: relative; z-index: 3; grid-column: 1; margin-top: 1.5rem; display: grid; gap: 1.5rem; }
+  .sw__x { display: none; }
+  .sw__man :global(.sw__peek) { margin-bottom: 1.1rem; }
+  .sw__man { padding: 1.3rem 1.4rem 1.5rem; border-radius: 14px; background: rgb(14 22 40 / 0.92); border: 1px solid rgb(243 238 226 / 0.16); }
+  :global(.sw.is-js) .sw__sheet { position: absolute; z-index: 8; margin: 0; left: 0; right: 0; bottom: 0; max-height: 74%; overflow-y: auto; overscroll-behavior: contain;
+    padding: 0.6rem 0.6rem 1rem; border-radius: 16px 16px 0 0; background: rgb(11 18 33 / 0.97); border-top: 1px solid rgb(243 238 226 / 0.2); box-shadow: 0 -18px 40px rgb(0 0 0 / 0.5);
+    translate: 0 105%; visibility: hidden; transition: translate 0.45s var(--ease), visibility 0s 0.45s; }
+  :global(.sw.is-js) .sw__sheet.is-open { translate: 0 0; visibility: visible; transition: translate 0.45s var(--ease), visibility 0s; }
+  :global(.sw.is-js) .sw__man { background: none; border: 0; padding: 0.4rem 0.9rem 0.5rem; }
+  :global(.sw.is-js) .sw__x { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0 0 0 auto; position: sticky; top: 0; z-index: 1; float: right; min-height: var(--tap); padding: 0.3rem 0.9rem; border-radius: 999px;
+    border: 1px solid rgb(243 238 226 / 0.35); background: rgb(11 18 33 / 0.97); color: var(--on-dark); font: inherit; font-size: 0.85rem; cursor: pointer; }
+  .sw__sheet:focus-visible { outline: 2px solid var(--signal); outline-offset: -2px; }
+  @media (min-width: 760px) {
+    :global(.sw.is-js) .sw__sheet { left: auto; right: var(--gutter); top: calc(var(--header-h) + 1rem); bottom: 1rem; width: min(26rem, 44%); max-height: none; border-radius: 16px; border: 1px solid rgb(243 238 226 / 0.2);
+      box-shadow: -18px 0 40px rgb(0 0 0 / 0.45); translate: calc(100% + var(--gutter) + 2rem) 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .sw__sheet, .sw__box, .sw__where { transition: none !important; } }
+</style>

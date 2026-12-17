@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import LabFrame from '../../components/lab/stations/LabFrame.astro';
+import RouteLights from '../../components/lab/stations/RouteLights.astro';
+/* Lab: services → stations, version 3 further (3a). Notes: IDEAS-stations-transition.md. Not linked from the site. */
+---
+<Base title="Lab · Services to stations · 3a Follow the light" description="Design lab: the services road's truck becomes a light, runs to the Dhaka office, and the four licensed stations show on the whole country at night.">
+  <LabFrame k="3a" title="Follow the light"
+    intro="The truck has gone. As the drone climbs it finds the truck again up the road; the truck shrinks to a single light and the drone follows it along the N1 into Dhaka, leaving a trail, to Helen’s Dhaka office in South Kamalapur. Then it pulls out to the whole country at night, and the four licensed stations light up where they are. Tap a station for its photograph and licence."
+    how="Scroll slowly from the services road (the button skips most of it). Station marks work once the scene settles. The night view and the station photographs are generated and illustrative.">
+    <RouteLights variant="follow" />
+  </LabFrame>
+</Base>

@@ -1,0 +1,38 @@
+---
+/*
+  The manifest for one category: the readable text the three lab variants share. Each variant puts one per
+  category inside its tabpanel and styles the frame around it; the scenes themselves are decoration (aria-hidden).
+  Products keep site.ts order, so Fahim's own sub-items come first. Papers are DRAFT, as on the live section.
+*/
+import type { Cat } from './shared';
+import { boxNo } from './shared';
+
+interface Props { c: Cat; i: number; stamp?: string }
+const { c, i, stamp } = Astro.props;
+---
+<div class="pm">
+  <p class="pm__k"><span>{boxNo(c, i)}</span><span>HS {c.hs}</span>{stamp && <span class="pm__stamp">{stamp}</span>}</p>
+  <h4 class="pm__t">{c.name}</h4>
+  <p class="pm__d">{c.blurb}</p>
+  <ol class="pm__list">{c.products.map((p, j) => <li data-j={j}><span class="pm__n" aria-hidden="true">{String(j + 1).padStart(2, '0')}</span><span>{p}</span></li>)}</ol>
+  <p class="pm__dk">Papers on top of the usual set <span class="confirm">draft</span></p>
+  <ul class="pm__docs">{c.docs.map((d) => <li>{d}</li>)}</ul>
+  <a class="pm__go" href={`/contact/?cargo=${c.id}`}>Ask about {c.name.toLowerCase()} <span aria-hidden="true">→</span></a>
+</div>
+
+<style>
+  .pm { color: var(--on-dark); }
+  .pm__k { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--signal); }
+  .pm__stamp { color: #6fe0a8; }
+  .pm__t { font-size: var(--step-2); line-height: 1.05; letter-spacing: -0.03em; font-weight: 500; margin-top: 0.55rem; text-wrap: balance; }
+  .pm__d { color: var(--on-dark-2); margin-top: 0.5rem; max-width: 34rem; }
+  .pm__list { margin-top: 1rem; border-top: 1px solid var(--hair); list-style: none; padding: 0; }
+  .pm__list li { display: grid; grid-template-columns: 2.4rem 1fr; padding: 0.5rem 0; border-bottom: 1px solid var(--hair); transition: background-color 0.3s, color 0.3s; }
+  .pm__list li.is-hit { background: rgb(240 162 2 / 0.16); }
+  .pm__n { font-family: var(--font-mono); font-size: 0.72rem; color: rgb(243 238 226 / 0.55); padding-top: 0.25em; }
+  .pm__dk { margin-top: 1.1rem; font-size: 0.8rem; color: var(--on-dark-2); display: flex; gap: 0.6rem; align-items: center; }
+  .pm__docs { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; list-style: none; padding: 0; }
+  .pm__docs li { font-family: var(--font-mono); font-size: 0.74rem; padding: 0.3rem 0.65rem; border-radius: 999px; background: rgb(243 238 226 / 0.1); border: 1px solid rgb(243 238 226 / 0.22); }
+  .pm__go { display: inline-block; margin-top: 1.2rem; color: var(--signal); font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; padding-bottom: 2px; }
+  .pm__go:hover { color: var(--on-dark); }
+</style>

@@ -1,0 +1,281 @@
+---
+/*
+  Lab A · X-ray scan. Customs' own view of the cargo, borrowing the journey's scanner and its "released" seal.
+  One container (the container-side photo, recoloured per category with the same CSS filter as Yard) stands in a
+  mobile scanner. Pick a box from the queue: it rolls in, the gantry sweeps across it and wherever the beam has
+  passed the steel turns to an X-ray of the load, coloured like a dual-energy scan (orange organic, green mixed,
+  blue metal). Then the CLEARED seal comes down and the manifest sits beside it.
+  - Readable layer: a 16-tab tablist (the queue) and one manifest tabpanel per category. The scene is aria-hidden.
+  - No JS: the queue is a plain list and all 16 manifests are shown; the scene shows the first box, X-rayed.
+  - Reduced motion / no html.motion: no roll or sweep; the X-ray and seal are simply there.
+*/
+import { categories } from '../../../data/site';
+import Pic from '../../Pic.astro';
+import Manifest from './Manifest.astro';
+import { boxNo, xray, light } from './shared';
+const first = categories[0];
+---
+<div class="xr" data-xr>
+  <div class="wrap xr__head">
+    <p class="eyebrow">What we clear</p>
+    <h3 class="xr__title">Every box gets scanned. Here’s what goes through ours.</h3>
+    <p class="xr__lede">Pick a container from the queue and run it through the scanner: {categories.length} cargo types we clear week in, week out, from ball clay by the shipload to a factory line in forty boxes.</p>
+  </div>
+
+  <div class="wrap xr__body">
+    <div class="xr__scene" aria-hidden="true">
+      <div class="xr__count"><span class="xr__led"></span><span data-xr-status>Scan 01 / {categories.length}</span></div>
+      <div class:list={['xr__box', { 'is-light': light.has(first.id) }]} style={`--tint:${first.tint};--p:1`}>
+        <svg class="xr__ray" viewBox="0 0 1000 243" preserveAspectRatio="none">
+          <defs>
+            <pattern id="xr-grid" width="25" height="25" patternUnits="userSpaceOnUse"><path d="M25 0H0V25" fill="none" stroke="rgb(120 190 255 / .08)" /></pattern>
+          </defs>
+          <rect x="8" y="10" width="984" height="223" rx="6" class="xr__bg" />
+          <rect x="8" y="10" width="984" height="223" rx="6" fill="url(#xr-grid)" />
+          <rect x="40" y="22" width="920" height="200" rx="2" class="xr__wall" />
+          <path class="xr__frame" d="M18 14v215M982 14v215M18 22h964M18 222h964" />
+          {categories.map((c, i) => <g class="xr__cargo" data-id={c.id} hidden={i !== 0} set:html={xray(c.id)} />)}
+          <path class="xr__floor" d="M40 216h920" />
+        </svg>
+        <div class="xr__steel">
+          <Pic name="container-side" alt="" sizes="(min-width: 1000px) 56vw, 92vw" class="xr__img" />
+          <span class="xr__no" data-xr-no>{boxNo(first, 0)}</span>
+          <span class="xr__name" data-xr-name>{first.name}</span>
+          <span class="xr__hs" data-xr-hs>HS {first.hs}</span>
+        </div>
+        <div class="xr__gantry"><i class="xr__beam"></i></div>
+        <span class="xr__seal">
+          <svg viewBox="0 0 120 120">
+            <defs>
+              <path id="xr-seal-path" d="M60 60m-43 0a43 43 0 1 1 86 0a43 43 0 1 1 -86 0" />
+              <filter id="xr-seal-ink"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" seed="4" /><feDisplacementMap in="SourceGraphic" scale="2.2" /></filter>
+            </defs>
+            <g filter="url(#xr-seal-ink)">
+              <circle cx="60" cy="60" r="56" fill="none" stroke="currentColor" stroke-width="3.2" />
+              <circle cx="60" cy="60" r="31" fill="none" stroke="currentColor" stroke-width="1.6" />
+              <text font-size="10.5" font-weight="700" letter-spacing="1.6"><textPath href="#xr-seal-path" textLength="262">CUSTOMS · CLEARED · CHATTOGRAM ·</textPath></text>
+              <path d="M45 61l10 10 21-23" fill="none" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" />
+            </g>
+          </svg>
+          <i class="xr__ink"></i>
+        </span>
+      </div>
+      <div class="xr__road"></div>
+      <p class="xr__legend"><span class="o">Organic</span><span class="g">Mixed</span><span class="b">Metal</span><span class="xr__note">illustrative X-ray</span></p>
+    </div>
+
+    <div class="xr__queue-wrap">
+      <p class="xr__qk" id="xr-qk">The queue · {categories.length} boxes</p>
+      <div class="xr__queue" role="tablist" aria-labelledby="xr-qk">
+        {categories.map((c, i) => (
+          <button class:list={['xr__tab', { 'is-light': light.has(c.id) }]} type="button" role="tab" id={`xr-tab-${c.id}`} aria-controls={`xr-pan-${c.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} style={`--tint:${c.tint}`}
+            data-i={i} data-id={c.id} data-name={c.name} data-hs={c.hs} data-no={boxNo(c, i)}>
+            <span class="xr__mini" aria-hidden="true"><Pic name="container-side" alt="" sizes="140px" class="xr__mini-img" /></span>
+            <span class="xr__tn">{c.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="xr__panels">
+      {categories.map((c, i) => (
+        <section class="xr__pan" role="tabpanel" id={`xr-pan-${c.id}`} aria-labelledby={`xr-tab-${c.id}`} tabindex="0">
+          <Manifest c={c} i={i} stamp="Cleared" />
+        </section>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  import { tabs, motionOn } from './tabs';
+  const root = document.querySelector<HTMLElement>('[data-xr]');
+  if (root) {
+    const box = root.querySelector<HTMLElement>('.xr__box')!;
+    const groups = [...root.querySelectorAll<SVGGElement>('.xr__cargo')];
+    const tabEls = [...root.querySelectorAll<HTMLElement>('.xr__tab')];
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    const status = $('[data-xr-status]');
+    const total = tabEls.length;
+    let run = 0;
+    let raf = 0;
+
+    const dress = (i: number) => {
+      const t = tabEls[i].dataset;
+      box.style.setProperty('--tint', tabEls[i].style.getPropertyValue('--tint'));
+      box.classList.toggle('is-light', tabEls[i].classList.contains('is-light'));
+      $('[data-xr-no]').textContent = t.no!;
+      $('[data-xr-name]').textContent = t.name!;
+      $('[data-xr-hs]').textContent = `HS ${t.hs}`;
+      groups.forEach((g) => g.toggleAttribute('hidden', g.dataset.id !== t.id));
+    };
+    const label = (i: number, what: string) => { status.textContent = `${what} ${String(i + 1).padStart(2, '0')} / ${total}`; };
+    const sweep = (id: number, dur: number) => new Promise<boolean>((res) => {
+      const t0 = performance.now();
+      const step = (t: number) => {
+        if (id !== run) return res(false);
+        const k = Math.min(1, (t - t0) / dur);
+        const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+        box.style.setProperty('--p', e.toFixed(4));
+        if (k < 1) raf = requestAnimationFrame(step); else res(true);
+      };
+      raf = requestAnimationFrame(step);
+    });
+    const later = (ms: number, id: number) => new Promise<boolean>((r) => setTimeout(() => r(id === run), ms));
+
+    const play = async (i: number) => {
+      const id = ++run;
+      cancelAnimationFrame(raf);
+      if (!motionOn()) {
+        dress(i); box.style.setProperty('--p', '1'); box.classList.add('is-sealed'); box.classList.remove('is-out', 'is-in', 'is-scan'); label(i, 'Cleared');
+        return;
+      }
+      box.classList.remove('is-sealed', 'is-scan');
+      box.classList.add('is-out');                       // the old box drives off to the left
+      if (!(await later(380, id))) return;
+      dress(i);
+      box.style.setProperty('--p', '0');
+      box.classList.remove('is-out');
+      box.classList.add('is-in');                        // the new one rolls in from the right
+      label(i, 'Arriving');
+      if (!(await later(650, id))) return;
+      box.classList.remove('is-in');
+      box.classList.add('is-scan');
+      label(i, 'Scanning');
+      if (!(await sweep(id, 1700))) return;
+      box.classList.remove('is-scan');
+      box.classList.add('is-sealed');
+      label(i, 'Cleared');
+    };
+
+    const t = tabs(root, (i, how) => { if (how === 'user') play(i); });
+    t.select(0, 'init');
+    if (motionOn()) {
+      box.style.setProperty('--p', '0');
+      label(0, 'Waiting');
+      const io = new IntersectionObserver((es) => {
+        if (es[0].isIntersecting) { io.disconnect(); if (run === 0) play(t.cur); }
+      }, { threshold: 0.6 });
+      io.observe(box);
+    } else {
+      box.classList.add('is-sealed');
+      label(0, 'Cleared');
+    }
+  }
+</script>
+
+<style>
+  .xr { --o: 255 160 70; --g: 100 230 150; --b: 96 184 255; }
+  .xr__head { display: grid; gap: 1rem; margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem); }
+  .xr__title { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; max-width: 16em; text-wrap: balance; }
+  .xr__lede { color: var(--on-dark-2); max-width: 36rem; }
+  @media (min-width: 1000px) {
+    .xr__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 3rem; }
+    .xr__head .eyebrow { grid-column: 1 / -1; }
+  }
+
+  .xr__body > * { min-width: 0; }
+  .xr__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.75rem; }
+  @media (min-width: 1000px) {
+    .xr__body { grid-template-columns: minmax(0, 7fr) minmax(0, 4fr); column-gap: clamp(2rem, 1rem + 3vw, 4rem); align-items: start; }
+    .xr__scene { grid-column: 1; grid-row: 1; }
+    .xr__queue-wrap { grid-column: 1; grid-row: 2; }
+    .xr__panels { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: max(6rem, 12vh); }
+  }
+
+  /* ---------------------------------------------------------------- scene */
+  .xr__scene { position: relative; padding: clamp(2.2rem, 1.5rem + 3vw, 4rem) clamp(0.5rem, 2vw, 1.5rem) 0.75rem; border-radius: 14px;
+    background: radial-gradient(120% 90% at 50% 100%, rgb(96 184 255 / 0.07), transparent 60%), rgb(243 238 226 / 0.03); border: 1px solid var(--hair); overflow: hidden; }
+  .xr__count { position: absolute; left: 1rem; top: 0.8rem; display: flex; gap: 0.5rem; align-items: center; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-dark-2); }
+  .xr__led { width: 7px; height: 7px; border-radius: 50%; background: #6fe0a8; box-shadow: 0 0 8px #6fe0a8; }
+  .xr__scene:has(.is-scan) .xr__led { background: #ff5d5d; box-shadow: 0 0 8px #ff5d5d; }
+
+  .xr__box { position: relative; aspect-ratio: 4.12; --p: 1; }
+  .xr__ray { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+  .xr__bg { fill: #061428; }
+  .xr__wall { fill: none; stroke: rgb(var(--b) / 0.35); stroke-width: 1.2; stroke-dasharray: 2 6; }
+  .xr__frame { fill: none; stroke: rgb(var(--b) / 0.7); stroke-width: 3; }
+  .xr__floor { stroke: rgb(var(--b) / 0.55); stroke-width: 2; }
+  .xr__ray :global(.o) { fill: rgb(var(--o) / 0.26); stroke: rgb(var(--o) / 0.85); }
+  .xr__ray :global(.g) { fill: rgb(var(--g) / 0.26); stroke: rgb(var(--g) / 0.85); }
+  .xr__ray :global(.b) { fill: rgb(var(--b) / 0.28); stroke: rgb(var(--b) / 0.9); }
+  .xr__ray :global(.o), .xr__ray :global(.g), .xr__ray :global(.b) { stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+  .xr__ray :global(.ln) { fill: none; stroke-width: 1.1; opacity: 0.8; }
+  .xr__ray :global(.hole) { fill: #061428; stroke: rgb(var(--b) / 0.5); stroke-width: 1; }
+  .xr__cargo[hidden] { display: none; }
+  .xr__cargo { filter: drop-shadow(0 0 3px rgb(150 210 255 / 0.25)); }
+
+  /* steel: wherever the beam has passed (left of it) the steel is cut away and the X-ray shows */
+  .xr__steel { position: absolute; inset: 0; color: #fff; clip-path: inset(-20% -2% -20% calc(var(--p) * 100%)); }
+  .xr__steel > :global(picture) { position: absolute; inset: 0; }
+  .xr__steel :global(.xr__img) { width: 100%; height: 100%; display: block; filter: var(--tint); }
+  .xr__no, .xr__hs { position: absolute; z-index: 1; font-family: var(--font-mono); letter-spacing: 0.12em; font-size: clamp(0.5rem, 0.4rem + 0.35vw, 0.75rem); opacity: 0.85; }
+  .xr__no { left: 7.5%; top: 16%; }
+  .xr__hs { right: 5.5%; bottom: 17%; }
+  .xr__name { position: absolute; z-index: 1; left: 7.5%; right: 18%; top: 50%; translate: 0 -40%; font-size: clamp(0.85rem, 0.45rem + 1.6vw, 1.9rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.02; text-transform: uppercase; text-wrap: balance; }
+  .xr__box.is-light .xr__steel { color: #1a2030; }
+
+  /* the scanner gantry: a steel leg and boom that ride across the box, with the beam along its edge */
+  .xr__gantry { position: absolute; top: -26%; bottom: -12%; left: calc(var(--p) * 100%); width: clamp(10px, 1.6vw, 20px); translate: -100% 0; opacity: 0; transition: opacity 0.3s; pointer-events: none;
+    background: linear-gradient(90deg, #8d96a0, #e3e7ea 40%, #a3abb3); border-radius: 3px 3px 0 0; box-shadow: 4px 0 10px rgb(0 0 0 / 0.4); }
+  .xr__gantry::before { content: ''; position: absolute; left: -6px; right: -6px; top: 0; height: 14%; background: #f0a202; border-radius: 3px; box-shadow: inset 0 -3px 0 rgb(0 0 0 / 0.2); }
+  .xr__beam { position: absolute; left: 100%; top: 26%; bottom: 12%; width: 3px; background: #ff6262; box-shadow: 0 0 10px 3px rgb(255 80 80 / 0.7), 0 0 40px 10px rgb(255 80 80 / 0.25); }
+  .xr__box.is-scan .xr__gantry { opacity: 1; }
+
+  /* the seal */
+  .xr__seal { position: absolute; right: 1.5%; top: -18%; width: clamp(3.6rem, 17%, 7rem); aspect-ratio: 1; z-index: 3; color: #6fe0a8; opacity: 0; transform: scale(2.4) rotate(-38deg); pointer-events: none; }
+  .xr__seal svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .xr__seal text { fill: currentColor; font-family: var(--font-mono); }
+  .xr__ink { position: absolute; inset: 4%; border-radius: 50%; box-shadow: 0 0 0 3px currentColor; opacity: 0; }
+  .xr__box.is-sealed .xr__seal { opacity: 0.92; transform: scale(1) rotate(-12deg); }
+
+  .xr__road { height: 10px; margin: 6px -3rem 0; background: repeating-linear-gradient(90deg, rgb(243 238 226 / 0.25) 0 26px, transparent 26px 52px) 0 50% / auto 2px no-repeat, linear-gradient(rgb(243 238 226 / 0.06), transparent); }
+  .xr__legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; margin-top: 0.6rem; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-dark-2); }
+  .xr__legend span::before { content: ''; display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 0.4rem; vertical-align: -1px; }
+  .xr__legend .o::before { background: rgb(var(--o)); }
+  .xr__legend .g::before { background: rgb(var(--g)); }
+  .xr__legend .b::before { background: rgb(var(--b)); }
+  .xr__legend .xr__note { margin-left: auto; opacity: 0.7; }
+  .xr__legend .xr__note::before { display: none; }
+
+  /* ---------------------------------------------------------------- queue (tablist) */
+  .xr__qk { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--on-dark-2); margin-bottom: 0.6rem; }
+  .xr__queue { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  @media (min-width: 640px) { .xr__queue { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  /* phones with JS: one sideways strip, so the manifest stays close to the scanner */
+  @media (max-width: 639px) {
+    :global(.xr.is-js) .xr__queue { display: flex; overflow-x: auto; scroll-snap-type: x proximity; padding: 4px 2px 10px; margin-inline: -2px; scrollbar-width: thin; }
+    :global(.xr.is-js) .xr__tab { flex: 0 0 9.5rem; scroll-snap-align: center; }
+  }
+  .xr__tab { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 0.35rem; padding: 6px 6px 8px; border: 1px solid var(--hair); border-radius: 8px; background: rgb(243 238 226 / 0.03); color: var(--on-dark-2); text-align: left; cursor: pointer; font: inherit; transition: border-color 0.25s, background-color 0.25s, color 0.25s; }
+  .xr__tab:hover { border-color: rgb(243 238 226 / 0.35); color: var(--on-dark); }
+  .xr__tab[aria-selected='true'] { border-color: var(--signal); background: rgb(240 162 2 / 0.1); color: var(--on-dark); }
+  .xr__tab:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .xr__mini { display: block; aspect-ratio: 4.12; }
+  .xr__mini :global(picture), .xr__mini :global(img) { display: block; width: 100%; height: 100%; }
+  .xr__mini :global(img) { filter: var(--tint); }
+  .xr__tn { font-size: 0.82rem; line-height: 1.2; }
+
+  /* ---------------------------------------------------------------- manifests */
+  .xr__pan { padding: 1.4rem 1.5rem 1.6rem; border-radius: 14px; background: linear-gradient(180deg, rgb(243 238 226 / 0.07), rgb(243 238 226 / 0.03)); border: 1px solid var(--hair); }
+  .xr__pan + .xr__pan { margin-top: 1rem; }
+  :global(.xr.is-js) .xr__pan + .xr__pan { margin-top: 0; }
+  .xr__pan:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  @media (max-width: 999px) { .xr__panels { order: 3; } }
+
+  /* ---------------------------------------------------------------- motion */
+  :global(html.motion) .xr__box { transition: translate 0.6s cubic-bezier(.3, .6, .2, 1), opacity 0.4s; }
+  :global(html.motion) .xr__box.is-out { translate: -115% 0; opacity: 0; transition-duration: 0.38s, 0.3s; transition-timing-function: cubic-bezier(.6, 0, .9, .4); }
+  :global(html.motion) .xr__box.is-in { animation: xr-in 0.65s cubic-bezier(.2, .7, .2, 1) both; }
+  @keyframes xr-in { from { translate: 110% 0; opacity: 0; } 70% { translate: -1.2% 0; opacity: 1; } to { translate: 0 0; opacity: 1; } }
+  :global(html.motion) .xr__box.is-sealed .xr__seal { animation: xr-seal 0.6s cubic-bezier(.3, .7, .2, 1) both; }
+  :global(html.motion) .xr__box.is-sealed .xr__ink { animation: xr-ink 0.7s ease-out 0.3s; }
+  :global(html.motion) .xr__box.is-sealed { animation: xr-jolt 0.32s ease-out 0.28s; }
+  @keyframes xr-seal { 0% { opacity: 0; transform: scale(2.4) rotate(-38deg); } 50% { opacity: 0.95; transform: scale(0.9) rotate(-10deg); } 72% { transform: scale(1.05) rotate(-13deg); } 100% { opacity: 0.92; transform: scale(1) rotate(-12deg); } }
+  @keyframes xr-ink { from { opacity: 0.55; transform: scale(0.95); } to { opacity: 0; transform: scale(1.55); } }
+  @keyframes xr-jolt { 0%, 100% { translate: 0 0; } 35% { translate: 0 3px; } 65% { translate: 0 -1px; } }
+  :global(html.motion) :global(.xr.is-js) .xr__pan:not([hidden]) > :global(.pm) { animation: xr-pan 0.45s var(--ease) both; }
+  @keyframes xr-pan { from { opacity: 0; translate: 0 10px; } to { opacity: 1; translate: 0 0; } }
+  @media (prefers-reduced-motion: reduce) { .xr__box, .xr__seal { transition: none !important; animation: none !important; } }
+</style>

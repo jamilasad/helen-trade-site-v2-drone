@@ -1,0 +1,230 @@
+---
+/*
+  Lab stations-3, "Night lights": the drone climbs straight up, at night.
+  It opens on the services road's last frame (RoadCopy, joined live). The street lights along the road come on (in
+  the light theme dusk falls), and the drone rises. As it climbs the ground's detail sinks into the dark and the
+  lights carry the picture: the road becomes a thread of lamps, the lamps join the scattered lights of villages, the
+  villages join the glow of Narayanganj and Dhaka, and the drone comes out over the whole country at night (a night
+  satellite view painted over the map's own geography, so stations placed by latitude and longitude sit on the right
+  lights). No clouds, no change of art style, no map card: the night view is the section's background. The four
+  stations light up where they really are, the container's road from Chattogram is traced, and the licence table
+  settles in over the dark beside them.
+  Without motion: the night picture with the four stations marked, and the table.
+  Art: public/images/lab/stations/night-1024.webp (scripts/lab_stations.py, Codex). Village lights are drawn
+  procedurally on two canvases (nightlights.ts), only for the climb.
+*/
+import { stations } from '../../../data/site';
+import RoadCopy from './RoadCopy.astro';
+import map from '../../../data/bd-map.gen.json';
+
+const P = map.projection;
+const VW = map.viewBox[2];
+const S = 1024 / VW, PAD = (1536 / S - map.viewBox[3]) / 2;
+const px = (lat: number, lon: number) => [(lon - P.lon0) * P.kx * S, ((P.lat0 - lat) * P.ky + PAD) * S];
+// station sites (approximate, for the marks only)
+const SITE: Record<string, [number, number]> = { chattogram: [22.31, 91.8], 'dhaka-airport': [23.85, 90.4], 'icd-kamalapur': [23.73, 90.43], pangaon: [23.665, 90.355] };
+const KIND: Record<string, string> = { chattogram: 'Seaport', 'dhaka-airport': 'Air cargo', 'icd-kamalapur': 'Rail', pangaon: 'River' };
+const pts = stations.map((s) => px(...SITE[s.slug]));
+const GATE = [23.64, 90.58] as const;
+const ROAD: [number, number][] = [[22.31, 91.8], [22.42, 91.79], [22.63, 91.66], [22.8, 91.55], [23.01, 91.4], [23.22, 91.27], [23.45, 91.18], [23.52, 90.93], [23.56, 90.72], [23.64, 90.58]];
+const road = ROAD.map(([a, b]) => px(a, b).map((n) => n.toFixed(1)).join(' ')).join(' L');
+const cfg = { gate: px(...GATE), gateLL: GATE, pts, S, PAD, P };
+const pad = (i: number) => String(i + 1).padStart(2, '0');
+// lamps along the road edges (road units, 10 = 1 m; lane centre at y 0), lit as night falls
+const LAMPS = Array.from({ length: 26 }, (_, k) => [-4200 + k * 340, k % 2 ? 80 : -52]);
+---
+<section class="nl" id="stations" aria-labelledby="nl-title" data-cfg={JSON.stringify(cfg)}>
+  <div class="nl__body" data-st-body>
+    <div class="nl__sticky" data-st-sticky>
+      <div class="nl__scene" aria-hidden="true">
+        <div class="nl__sat" data-nl-sat>
+          <img class="nl__satimg" data-src="/images/lab/stations/night-1024.webp" width="1024" height="1536" alt="" decoding="async" />
+          <svg class="nl__route" viewBox="0 0 1024 1536" width="1024" height="1536">
+            <path d={`M${road}`} pathLength="1" class="nl__route-glow" data-nl-route />
+            <path d={`M${road}`} pathLength="1" class="nl__route-line" data-nl-route />
+          </svg>
+        </div>
+        <canvas class="nl__lights nl__lights--far" data-nl-far></canvas>
+        <canvas class="nl__lights nl__lights--near" data-nl-near></canvas>
+        <div class="nl__road" data-nl-road>
+          <RoadCopy>
+            {LAMPS.map(([x, y]) => <i class="nl__lamp" style={`left:${x}px;top:${y}px`}></i>)}
+          </RoadCopy>
+          <i class="nl__dusk" data-nl-dusk></i>
+        </div>
+        <i class="nl__vignette" data-nl-vig></i>
+        <span class="nl__gate" data-nl-gate><i></i><b>Your gate</b></span>
+        <svg class="nl__leads" data-nl-leads>{stations.map(() => <line />)}</svg>
+        {stations.map((s, i) => (
+          <span class={`nl__pin nl__pin--${s.slug}`} data-nl-pin={i}>
+            <i class="nl__dot"></i>
+            <span class="nl__tag"><b class="mono">{pad(i)}</b> <span class="nl__tagname">{s.short}</span> <span class="nl__taglic mono">{s.licence}</span></span>
+          </span>
+        ))}
+        <div class="nl__hud mono" data-nl-hud><span class="nl__live"><i></i></span><span data-nl-place>On the road · your gate</span><span>Alt <b data-nl-alt>89 m</b></span></div>
+      </div>
+
+      <div class="nl__final" data-nl-final>
+        <figure class="nl__fig">
+          <img src="/images/lab/stations/night-1024.webp" width="1024" height="1536" alt="Bangladesh at night seen from orbit, with the four stations marked: Chattogram on the south-east coast and three around Dhaka. Illustrative image." loading="lazy" decoding="async" />
+          {stations.map((s, i) => <span class="nl__figpin mono" style={`left:${(pts[i][0] / 10.24).toFixed(2)}%;top:${(pts[i][1] / 15.36).toFixed(2)}%`}>{pad(i)}</span>)}
+          <figcaption class="mono">Illustrative night view</figcaption>
+        </figure>
+        <div class="nl__text">
+          <header class="nl__head" data-nl-head>
+            <p class="eyebrow">Where we work</p>
+            <h2 id="nl-title">Licensed at four customs stations.</h2>
+            <p class="nl__lede">Every licence number is printed here so you can check it. Licences in Bangladesh are issued per customs station.</p>
+          </header>
+          <table class="nl__table" data-nl-table>
+            <caption class="visually-hidden">Customs agent licences by station</caption>
+            <thead><tr><th scope="col">Station</th><th scope="col">Licence no.</th><th scope="col">Since</th></tr></thead>
+            <tbody>
+              {stations.map((s, i) => (
+                <tr data-nl-row={i}>
+                  <th scope="row"><span class="nl__no mono">{pad(i)}</span><a href={`/where-we-work/${s.slug}/`}>{s.name}</a><span class="nl__place">{s.place} · {KIND[s.slug]}</span></th>
+                  <td class="mono nl__lic">{s.licence}</td>
+                  <td class="mono">{s.since}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p class="nl__note" data-nl-note>
+            <span class="confirm">confirm all</span>
+            Numbers are read from the Chattogram and Dhaka customs agents’ association lists and must be checked against Helen’s licence papers before launch. AIN to be added. Night view is illustrative.
+            <a class="link-arrow" href="/where-we-work/">Stations, routes and offices</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initNightLights } from './nightlights';
+  initNightLights();
+</script>
+
+<style>
+  /* ---------- plain layout ---------- */
+  .nl { background: #04070b; color: var(--on-dark); padding-block: var(--section); }
+  .nl__scene { display: none; }
+  .nl__final { max-width: var(--max); margin-inline: auto; padding-inline: var(--gutter); display: grid; gap: 2.5rem; }
+  @media (min-width: 900px) { .nl__final { grid-template-columns: 5fr 7fr; gap: 4rem; align-items: center; } }
+  .nl__fig { position: relative; margin: 0; max-width: 30rem; justify-self: center; border-radius: 12px; overflow: hidden; }
+  .nl__fig img { display: block; width: 100%; height: auto; }
+  .nl__figpin {
+    position: absolute; transform: translate(-50%, -50%); display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%;
+    background: var(--signal); color: var(--ink-fixed); font-size: 0.72rem; font-weight: 600; box-shadow: 0 0 0 4px rgb(240 162 2 / 0.25), 0 0 18px rgb(255 200 90 / 0.8);
+  }
+  .nl__fig figcaption { position: absolute; left: 0.8rem; bottom: 0.6rem; font-size: 0.7rem; color: rgb(201 209 205 / 0.7); letter-spacing: 0.06em; text-transform: uppercase; }
+  .nl__text { display: grid; gap: 1.5rem; }
+  .nl__head { display: grid; gap: 0.8rem; }
+  .nl__head .eyebrow { color: var(--signal); }
+  .nl__head h2 { font-size: var(--step-3); line-height: 1.02; letter-spacing: var(--tracking-display); font-weight: 500; max-width: 16ch; }
+  .nl__lede { color: var(--on-dark-2); font-size: var(--step-1); line-height: 1.4; max-width: 34rem; }
+  .nl__table { width: 100%; border-collapse: collapse; }
+  .nl__table th, .nl__table td { text-align: left; padding: 0.9rem 1rem 0.9rem 0; border-bottom: 1px solid rgb(245 242 234 / 0.18); font-weight: 400; vertical-align: baseline; }
+  .nl__table thead th { font-family: var(--font-mono); font-size: var(--step--1); color: var(--on-dark-2); text-transform: uppercase; letter-spacing: 0.04em; padding-block: 0.4rem; }
+  .nl__table tbody th { font-size: var(--step-1); }
+  .nl__table tbody th a { color: var(--on-dark); text-decoration: none; }
+  .nl__table tbody th a:hover { color: var(--signal); text-decoration: underline; }
+  .nl__no { color: var(--signal); font-size: 0.8rem; margin-right: 0.7rem; letter-spacing: 0.06em; }
+  .nl__place { display: block; font-size: var(--step--1); color: var(--on-dark-2); margin-top: 0.2rem; padding-left: 2.15rem; }
+  .nl__lic { font-size: var(--step-1); color: #fff; font-weight: 600; white-space: nowrap; }
+  .nl__table td:last-child { color: var(--on-dark-2); }
+  .nl__note { color: var(--on-dark-2); font-size: var(--step--1); line-height: 1.5; }
+  .nl__note .confirm { margin: 0 0.4em 0 0; color: var(--on-dark-2); border-color: var(--on-dark-2); }
+  .nl__note .link-arrow { color: var(--signal); display: flex; min-height: 0; margin-top: 0.5rem; }
+  @media (max-width: 699px) {
+    .nl__table tbody th { font-size: 1.05rem; }
+    .nl__place { padding-left: 0; }
+    .nl__no { display: inline-block; width: 1.6rem; margin-right: 0.3rem; }
+  }
+
+  /* ---------- motion ---------- */
+  :global(html.motion) .nl.is-pinned { padding-block: 0; position: relative; z-index: 1; }
+  :global(html.motion) .nl.is-pinned.is-joined { background: transparent; }
+  :global(html.motion) .nl.is-pinned .nl__body { height: calc(var(--st-vh, 6.5) * 100svh); position: relative; }
+  :global(html.motion) .nl.is-pinned .nl__sticky { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; background: #03060a; box-shadow: 0 calc(-1 * var(--header-h)) 0 0 #03060a; }
+  :global(html.motion) .nl.is-pinned .nl__scene { display: block; position: absolute; inset: 0; overflow: hidden; }
+  .nl__sat { position: absolute; left: 0; top: 0; width: 1024px; height: 1536px; transform-origin: 0 0; opacity: 0; visibility: hidden; }
+  .nl__satimg {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block; max-width: none;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 88%, transparent), linear-gradient(180deg, transparent, #000 4%, #000 96%, transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 6%, #000 88%, transparent), linear-gradient(180deg, transparent, #000 4%, #000 96%, transparent);
+    mask-composite: intersect;
+  }
+  .nl__route { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+  .nl__route path { fill: none; vector-effect: non-scaling-stroke; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+  .nl__route-glow { stroke: rgb(255 190 80 / 0.35); stroke-width: 7; filter: blur(2px); }
+  .nl__route-line { stroke: #ffc65a; stroke-width: 2; }
+  .nl__lights { position: absolute; left: 0; top: 0; transform-origin: 0 0; opacity: 0; visibility: hidden; mix-blend-mode: screen; }
+  .nl__road { position: absolute; inset: 0; }
+  /* as the drone climbs the road strip shrinks inside the dark: no flat fill round it, and its far edges fade
+     (only outside what the services frame shows, so the opening frame is untouched) */
+  .nl :global(.rc) { background: transparent; }
+  .nl :global(.rc__strip) {
+    -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 54%, transparent 72%), linear-gradient(180deg, transparent, #000 21%, #000 66%, transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 14%, #000 54%, transparent 72%), linear-gradient(180deg, transparent, #000 21%, #000 66%, transparent);
+    mask-composite: intersect;
+  }
+  .nl__lamp {
+    position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; opacity: var(--lamp, 0); mix-blend-mode: screen;
+    background: radial-gradient(circle, rgb(255 236 190 / 0.95) 0 5%, rgb(255 196 110 / 0.5) 14%, rgb(255 180 90 / 0.14) 40%, transparent 70%);
+  }
+  .nl__dusk { position: absolute; inset: 0; background: #071022; opacity: 0; mix-blend-mode: multiply; pointer-events: none; }
+  .nl__vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 45% 50%, transparent 35%, rgb(2 4 8 / 0.8)); }
+  .nl__gate { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: 0.5rem; opacity: 0; pointer-events: none; will-change: transform, opacity; }
+  .nl__gate i { width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 3px rgb(240 162 2 / 0.3), 0 0 14px rgb(255 200 90 / 0.9); }
+  .nl__gate b { font: 600 0.68rem/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-dark); background: rgb(4 8 12 / 0.7); padding: 0.3rem 0.45rem; border-radius: 4px; transform: translateY(-50%); }
+  .nl__leads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .nl__leads line { stroke: rgb(255 214 140 / 0.55); stroke-width: 1; opacity: 0; }
+  .nl__pin { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform, opacity; pointer-events: none; }
+  .nl__dot { position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px; border-radius: 50%; background: #fff3d6; box-shadow: 0 0 0 3px rgb(240 162 2 / 0.55), 0 0 22px 6px rgb(255 190 80 / 0.65); }
+  .nl__tag {
+    position: absolute; white-space: nowrap; display: inline-flex; align-items: baseline; gap: 0.45rem; padding: 0.35rem 0.6rem; border-radius: 6px;
+    background: rgb(4 8 12 / 0.72); border: 1px solid rgb(255 214 140 / 0.28); font-size: 0.85rem; color: var(--on-dark);
+  }
+  .nl__tag b { color: var(--signal); font-size: 0.72rem; font-weight: 600; }
+  .nl__taglic { color: #fff; font-weight: 600; }
+  .nl__hud {
+    position: absolute; left: var(--gutter); top: clamp(0.9rem, 0.6rem + 1vw, 1.4rem); display: flex; align-items: center; gap: 0.9rem; opacity: 0;
+    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-dark-2); background: rgb(4 8 12 / 0.55); padding: 0.45rem 0.75rem; border-radius: 999px;
+  }
+  .nl__hud b { color: var(--on-dark); font-weight: 600; }
+  .nl__live i { display: block; width: 7px; height: 7px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 8px #e5484d; }
+
+  :global(html.motion) .nl.is-pinned .nl__final { position: absolute; inset: 0; max-width: none; margin: 0; padding: 0; display: block; pointer-events: none; }
+  :global(html.motion) .nl.is-pinned .nl__fig { display: none; }
+  :global(html.motion) .nl.is-pinned .nl__text {
+    position: absolute; right: 0; top: 0; bottom: 0; width: min(46rem, 50%); padding: clamp(1.2rem, 0.6rem + 2vw, 2.6rem) var(--gutter) 1.2rem clamp(2rem, 1rem + 3vw, 4rem);
+    align-content: center; gap: clamp(0.9rem, 0.6rem + 1vw, 1.5rem);
+    background: linear-gradient(90deg, transparent, rgb(3 6 10 / 0.72) 22%, rgb(3 6 10 / 0.86));
+    opacity: var(--scrim, 0);
+  }
+  :global(html.motion) .nl.is-pinned .nl__head h2 { font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3.3rem); }
+  :global(html.motion) .nl.is-pinned .nl__lede { font-size: clamp(1rem, 0.9rem + 0.35vw, 1.2rem); }
+  :global(html.motion) .nl.is-pinned .nl__head, :global(html.motion) .nl.is-pinned .nl__note, :global(html.motion) .nl.is-pinned tr { will-change: transform, opacity; }
+  :global(html.motion) .nl.is-pinned.is-end .nl__text { pointer-events: auto; }
+  @media (max-width: 899px) {
+    /* phones: heading over the dark north at the top, the table over the dark Bay at the bottom, the map between */
+    :global(html.motion) .nl.is-pinned .nl__text {
+      inset: 0; width: auto; padding: 0.9rem var(--gutter) 0.8rem; gap: 0.6rem; display: flex; flex-direction: column;
+      background: linear-gradient(180deg, rgb(3 6 10 / 0.88), rgb(3 6 10 / 0.5) 15%, transparent 24%, transparent 50%, rgb(3 6 10 / 0.86) 60%, rgb(3 6 10 / 0.94));
+    }
+    :global(html.motion) .nl.is-pinned .nl__table { margin-top: auto; }
+    :global(html.motion) .nl.is-pinned .nl__head h2 { font-size: 1.6rem; }
+    :global(html.motion) .nl.is-pinned .nl__lede { display: none; }
+    :global(html.motion) .nl.is-pinned .nl__table th, :global(html.motion) .nl.is-pinned .nl__table td { padding-block: 0.5rem; }
+    :global(html.motion) .nl.is-pinned .nl__table thead th { padding-block: 0.2rem; font-size: 0.7rem; white-space: nowrap; }
+    :global(html.motion) .nl.is-pinned .nl__table tbody th { font-size: 0.98rem; }
+    :global(html.motion) .nl.is-pinned .nl__place { font-size: 0.75rem; }
+    :global(html.motion) .nl.is-pinned .nl__lic { font-size: 1.02rem; }
+    :global(html.motion) .nl.is-pinned .nl__note { font-size: 0.74rem; line-height: 1.35; }
+    :global(html.motion) .nl.is-pinned .nl__note .link-arrow { margin-top: 0.2rem; }
+    .nl__tagname { display: none; }
+  }
+</style>

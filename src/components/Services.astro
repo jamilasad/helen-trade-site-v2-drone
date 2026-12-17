@@ -1,0 +1,231 @@
+---
+import { services } from '../data/site';
+import Pic from './Pic.astro';
+import gen from '../data/drone.gen.json';
+import { STRIP, ROAD_START, ROAD_COPIES, STRIP_LEFT, ROAD_SUN } from '../scripts/handoff';
+
+/*
+  Services: the road. It picks up where the drone journey ends. On desktop the journey's tail zooms onto our truck
+  at the factory dock and this section fades in over that exact frame (src/scripts/handoff.ts); on phones its own
+  first phase zooms from the journey's last frame onto the truck and dissolves the map into the road. The truck
+  drives on along a country road; the five services come along the roadside one at a time and dock in a stack on
+  the left, each arriving full size and folding to its title row as the next one comes. "OUR SERVICES" is painted
+  on the oncoming lane. src/scripts/svcroad.ts runs it (transform and opacity only). Without motion, with reduced
+  motion or Save-Data this is a plain heading and a grid of the five service cards.
+*/
+const ICONS: Record<string, string> = {
+  import: 'M3 15h18l-2.4 4.5H5.4z M7 15V9.5h4V15 M12 15v-3h6v3 M12 3v6.5 M9.5 7l2.5 2.5L14.5 7',
+  export: 'M3 15h18l-2.4 4.5H5.4z M7 15V9.5h4V15 M12 15v-3h6v3 M12 9.5V3 M9.5 5.5L12 3l2.5 2.5',
+  transport: 'M2.5 16.5V7h11v9.5 M13.5 10h4l3 3.5v3h-7 M6 18.5a1.8 1.8 0 1 0 0 .01 M17 18.5a1.8 1.8 0 1 0 0 .01 M2.5 16.5h1.7 M8 16.5h7.2',
+  air: 'M21 15.5l-8-4V5.5a1.5 1.5 0 0 0-3 0v6l-7 4v2l7-2v3.5l-2 1.5v1.5l3.5-1 3.5 1v-1.5l-2-1.5V15.5l8 2z',
+  icd: 'M3 19.5h18 M5 19.5v-8h14v8 M5 11.5l7-5 7 5 M9 19.5v-4.5h6v4.5 M2.5 22c2-1 4-1 6 0s4 1 6 0 4-1 6 0',
+};
+const truck = gen.parts.truck, cont = gen.parts.container;
+---
+
+<section class="section services svr" id="services" aria-labelledby="services-title">
+  <div class="svr__body">
+    <div class="svr__sticky">
+      <div class="svr__scene" aria-hidden="true">
+        <!-- 1. (only if the journey failed) its last frame: map tiles 4-5 and the country road; the truck drives off. Loaded on demand (svcroad.ts). -->
+        <div class="svr__map">
+          <div class="svr__cam" data-svr-map>
+            {gen.slices.slice(3).map((sl) => (
+              <img class="svr__tile" data-src={`/images/drone/map-${sl.i}-1536.webp`} width="1536" height="1024" alt="" decoding="async" loading="lazy"
+                style={`left:${sl.x}px;top:0;width:${sl.w}px;height:${sl.h}px`} />
+            ))}
+            {Array.from({ length: ROAD_COPIES }, (_, k) => (
+              <img class={`svr__tile${k ? '' : ' svr__tile--feather'}`} data-src={STRIP.src} alt="" decoding="async" loading="lazy"
+                style={`left:${ROAD_START + k * STRIP.w}px;top:0;width:${STRIP.w}px;height:${STRIP.h}px`} />
+            ))}
+            <div class="svr__maptruck" data-svr-maptruck>
+              <img class="svr__truck" data-src="/images/drone/truck-660.webp" alt="" decoding="async" loading="lazy"
+                style={`left:${(-truck.seat.cx).toFixed(1)}px;top:${(-truck.seat.cy).toFixed(1)}px;width:${truck.world.w}px;height:${truck.world.h}px`} />
+              <img class="svr__box" data-src="/images/drone/container-600.webp" alt="" decoding="async" loading="lazy"
+                style={`left:${(-cont.world.w / 2).toFixed(1)}px;top:${(-cont.world.h / 2).toFixed(1)}px;width:${cont.world.w}px;height:${cont.world.h}px`} />
+              <i class="svr__beam"></i>
+            </div>
+          </div>
+        </div>
+        <!-- 2. the night road: everything in road units (10 = 1 m, the truck's lane centre at y 0) -->
+        <div class="svr__road">
+          <div class="svr__cam" data-svr-road>
+            <div class="svr__strip" data-svr-strip style={`left:${STRIP_LEFT}px`}></div>
+            <span class="svr__paint" data-svr-paint>OUR SERVICES</span>
+            <div class="svr__rig" data-svr-rig>
+              <i class="svr__beam"></i>
+              <!-- sun shadows as the journey leaves them at the end of its drive (ROAD_SUN), both on the road under the rig, in the journey's order -->
+              <i class="svr__sh svr__sh--truck" style={`left:${(-truck.seat.cx - truck.shadowPadW + ROAD_SUN.truck[0]).toFixed(2)}px;top:${(-truck.seat.cy - truck.shadowPadW + ROAD_SUN.truck[1]).toFixed(2)}px;width:${(truck.world.w + 2 * truck.shadowPadW).toFixed(2)}px;height:${(truck.world.h + 2 * truck.shadowPadW).toFixed(2)}px`}></i>
+              <i class="svr__sh svr__sh--box" style={`left:${(-cont.world.w / 2 - cont.shadowPadW + ROAD_SUN.box[0]).toFixed(2)}px;top:${(-cont.world.h / 2 - cont.shadowPadW + ROAD_SUN.box[1]).toFixed(2)}px;width:${(cont.world.w + 2 * cont.shadowPadW).toFixed(2)}px;height:${(cont.world.h + 2 * cont.shadowPadW).toFixed(2)}px`}></i>
+              <picture><source type="image/avif" srcset="/images/drone/truck-660.avif" /><img class="svr__truck" src="/images/drone/truck-660.webp" alt="" decoding="async" loading="lazy"
+                style={`left:${(-truck.seat.cx).toFixed(1)}px;top:${(-truck.seat.cy).toFixed(1)}px;width:${truck.world.w}px;height:${truck.world.h}px`} /></picture>
+
+              <picture><source type="image/avif" srcset="/images/drone/container-600.avif" /><img class="svr__box" src="/images/drone/container-600.webp" alt="" decoding="async" loading="lazy"
+                style={`left:${(-cont.world.w / 2).toFixed(1)}px;top:${(-cont.world.h / 2).toFixed(1)}px;width:${cont.world.w}px;height:${cont.world.h}px`} /></picture>
+            </div>
+          </div>
+        </div>
+        <i class="svr__fade" data-svr-fade></i>
+      </div>
+
+      <header class="svr__head" data-svr-head>
+        <p class="eyebrow">Services</p>
+        <h2 id="services-title">Clearance and delivery, handled by one team.</h2>
+      </header>
+      <p class="svr__count mono" aria-hidden="true" data-svr-count><b>01</b> / 0{services.length}</p>
+
+      <ol class="svr__list">
+        {services.map((s, i) => (
+          <li class="svr__card" data-svr-card={i}>
+            <a href={`/services/${s.slug}/`}>
+              <span class="svr__top">
+                <span class="svr__no mono">{String(i + 1).padStart(2, '0')}</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ICONS[s.art]} /></svg>
+                <span class="svr__title">{s.title}</span>
+              </span>
+              <span class="svr__bot">
+                <span class="svr__pic"><Pic name={`svc-${s.art}`} alt="" sizes="(max-width: 699px) 40vw, 16rem" ratio={4 / 3} /></span>
+                <span class="svr__txt">
+                  <span class="svr__short">{s.short}</span>
+                  <span class="link-arrow svr__more">Read more</span>
+                </span>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ol>
+      <a class="link-arrow svr__all" href="/services/">All services</a>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initServiceRoad } from '../scripts/svcroad';
+  initServiceRoad();
+</script>
+
+<style>
+  .svr { background: var(--night); color: var(--on-dark); padding-block: var(--section); }
+  .svr__scene, .svr__count, .svr__fade { display: none; }
+  .svr__head { max-width: var(--max); margin: 0 auto clamp(2rem, 1rem + 3vw, 3.5rem); padding-inline: var(--gutter); display: grid; gap: 1rem; }
+  .svr__head h2 { font-size: var(--step-3); max-width: 20ch; color: var(--on-dark); }
+  .svr__head .eyebrow { color: var(--signal); }
+  .svr__list {
+    max-width: var(--max); margin: 0 auto; padding-inline: var(--gutter);
+    display: grid; gap: 1rem; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr));
+  }
+  .svr__card a {
+    display: grid; gap: 0.9rem; align-content: start;
+    padding: 1.1rem; border-radius: 16px; text-decoration: none; color: var(--on-dark);
+    background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.12);
+    transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  }
+  .svr__card a:hover { background: rgb(255 255 255 / 0.09); border-color: rgb(255 255 255 / 0.26); }
+  .svr__top { display: flex; align-items: center; gap: 0.7rem; }
+  .svr__top svg { flex: none; width: 24px; height: 24px; fill: none; stroke: var(--on-dark-2); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .svr__no { flex: none; color: var(--signal); font-size: 0.85rem; letter-spacing: 0.08em; }
+  .svr__title { font-size: var(--step-1); line-height: 1.15; }
+  .svr__bot { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1.1rem; align-items: start; }
+  .svr__pic { display: block; border-radius: 10px; overflow: hidden; aspect-ratio: 4 / 3; background: rgb(255 255 255 / 0.06); }
+  .svr__pic :global(img) { width: 100%; height: 100%; object-fit: cover; }
+  .svr__txt { display: grid; gap: 0.6rem; }
+  .svr__short { color: var(--on-dark-2); font-size: 0.95rem; line-height: 1.5; }
+  .svr__more { color: var(--signal); font-size: 0.92rem; justify-self: start; }
+  .svr__all { display: inline-flex; margin: 2rem var(--gutter) 0; color: var(--signal); }
+  @media (min-width: 1240px) { .svr__all { margin-left: calc((100vw - var(--max)) / 2 + var(--gutter)); } }
+
+  /* ---------- Motion: the pinned road ---------- */
+  :global(html.motion) .svr.is-road { padding-block: 0; }
+  :global(html.motion) .svr.is-road.is-handoff { background: transparent; position: relative; z-index: 1; }
+  :global(html.motion) .svr.is-road .svr__body { height: calc(var(--svr-vh, 6) * 100svh); position: relative; }
+  :global(html.motion) .svr.is-road .svr__sticky {
+    position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden;
+  }
+  :global(html.motion) .svr.is-road .svr__scene { display: block; position: absolute; inset: 0; overflow: hidden; background: #24301f; }
+  :global(html.motion) .svr.is-road .svr__fade { display: block; position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgb(5 10 9 / 0.55)); pointer-events: none; }
+  .svr__map, .svr__road { position: absolute; inset: 0; overflow: hidden; }
+  .svr__road { opacity: 0; }
+  :global([data-theme='dark']) .svr__beam { display: block; }
+  :global([data-theme='dark']) .svr__tile { filter: var(--jnight, brightness(0.45) saturate(0.75)); }
+  .svr__cam { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+  .svr__tile, .svr__truck, .svr__box { position: absolute; display: block; max-width: none; }
+  .svr__maptruck { position: absolute; left: 0; top: 0; will-change: transform; }
+  .svr__tile--feather { -webkit-mask: linear-gradient(90deg, transparent, #000 160px); mask: linear-gradient(90deg, transparent, #000 160px); }
+  .svr__map .svr__truck { filter: drop-shadow(3px 4px 3px rgb(0 0 0 / 0.45)); }
+  .svr__sh { position: absolute; display: block; background: 0 0 / 100% 100% no-repeat; pointer-events: none; }
+  .svr__sh--truck { background-image: url(/images/drone/truck-sh.webp); opacity: 0.6; }   /* as .jsh-truck */
+  .svr__sh--box { background-image: url(/images/drone/container-sh.webp); opacity: 0.72; }   /* as .jsh-container */
+  /* night: the rig takes the journey's grade too, so the hand-off doesn't change its colour */
+  :global([data-theme='dark']) .svr__box { filter: var(--jnight, brightness(0.45) saturate(0.75)); }
+  :global([data-theme='dark']) .svr__map .svr__truck { filter: drop-shadow(3px 4px 3px rgb(0 0 0 / 0.45)) var(--jnight, brightness(0.45) saturate(0.75)); }
+  :global([data-theme='dark']) .svr__rig .svr__truck, :global([data-theme='dark']) .svr__sh { filter: var(--jnight, brightness(0.45) saturate(0.75)); }
+
+  /* the road strip: the country road of map tile 3 (same orthophoto as the journey), cut (world x 3800-4560, full height) and
+     mirrored into a seamless 1520-unit repeat. Its north lane centre (world y 513) is road y 0. */
+  .svr__strip {
+    position: absolute; top: -513px; width: 7000px; height: 1024px; will-change: transform;
+    background: url(/images/svc-road.webp) 0 0 / 1520px 1024px repeat-x;
+    background-image: image-set(url(/images/svc-road.avif) type('image/avif'), url(/images/svc-road.webp) type('image/webp'));
+  }
+  /* moving version: the road picture is fetched only as the section nears (svcroad.ts), not with the page */
+  :global(html.motion #services:not(.is-near)) .svr__strip { background-image: none; }
+  :global([data-theme='dark']) .svr__strip { filter: var(--jnight, brightness(0.45) saturate(0.75)); }
+  .svr__rig { position: absolute; left: 0; top: 0; }
+  .svr__beam {
+    display: none; position: absolute; left: 102.9px; top: -32px; width: 150px; height: 64px; mix-blend-mode: screen;   /* as .jbeams in the journey */
+    background: radial-gradient(farthest-side at 0 50%, rgb(255 242 212 / 0.9), rgb(255 228 168 / 0.32) 45%, rgb(255 220 150 / 0) 100%);
+    -webkit-mask: linear-gradient(90deg, transparent, #000 18%), conic-gradient(from 0deg at -18% 50%, transparent 62deg, #000 76deg, #000 104deg, transparent 118deg);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 18%), conic-gradient(from 0deg at -18% 50%, transparent 62deg, #000 76deg, #000 104deg, transparent 118deg);
+    mask-composite: intersect;
+  }
+
+  /* "OUR SERVICES" painted on the oncoming lane like a road marking; the truck drives past it */
+  .svr__paint {
+    position: absolute; left: 0; top: 23px; height: 28px; line-height: 28px; white-space: nowrap; pointer-events: none;
+    font: 700 32px/28px var(--font-sans, system-ui); letter-spacing: 0.04em; transform-origin: 0 50%;
+    color: rgb(242 238 228 / 0.8); scale: 1 0.9; filter: blur(0.25px); will-change: transform;
+  }
+  :global(html.motion) .svr.is-road .svr__head {
+    position: absolute; left: 0; right: 0; top: 0; z-index: 3; margin: 0; max-width: none;
+    padding: clamp(1.2rem, 0.8rem + 1.5vw, 2.2rem) var(--gutter) 0; pointer-events: none; will-change: transform, opacity;
+  }
+  :global(html.motion) .svr.is-road .svr__head h2 { font-size: clamp(2rem, 1.2rem + 3vw, 4rem); max-width: 16ch; text-shadow: 0 2px 24px rgb(0 0 0 / 0.5); }
+  :global(html.motion) .svr.is-road .svr__count {
+    display: block; position: absolute; right: var(--gutter); top: clamp(1.2rem, 0.8rem + 1.5vw, 2.2rem); z-index: 3;
+    color: var(--on-dark-2); font-size: 0.85rem; letter-spacing: 0.1em; opacity: 0; transition: opacity 0.4s var(--ease);
+  }
+  :global(html.motion) .svr.is-road .svr__count b { color: var(--signal); font-weight: 600; }
+  :global(html.motion) .svr.is-road .svr__list { position: absolute; inset: 0; z-index: 2; display: block; max-width: none; padding: 0; margin: 0; pointer-events: none; }
+  /* the stack: cards dock top left; the script folds the earlier ones (clip to the title row, scale down) */
+  :global(html.motion) .svr.is-road .svr__card {
+    position: absolute; left: 0; top: 0; width: min(42rem, 46vw); opacity: 0; transform-origin: 0 0; will-change: transform, opacity;
+  }
+  :global(html.motion) .svr.is-road .svr__card a {
+    pointer-events: auto; padding: 1.4rem 1.5rem; gap: 1.1rem; background: rgb(12 22 19 / 0.8); border-color: rgb(255 255 255 / 0.16);
+    -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 20px 50px -20px rgb(0 0 0 / 0.7);
+  }
+  :global(html.motion) .svr.is-road .svr__top svg { width: 28px; height: 28px; }
+  :global(html.motion) .svr.is-road .svr__no { font-size: 0.95rem; }
+  :global(html.motion) .svr.is-road .svr__title { font-size: clamp(1.6rem, 1rem + 1.3vw, 2.3rem); }
+  :global(html.motion) .svr.is-road .svr__bot { grid-template-columns: 17rem minmax(0, 1fr); gap: 1.5rem; }
+  :global(html.motion) .svr.is-road .svr__short { font-size: clamp(1.05rem, 0.85rem + 0.4vw, 1.25rem); }
+  :global(html.motion) .svr.is-road .svr__more { font-size: 1rem; }
+  :global(html.motion) .svr.is-road .svr__all {
+    position: absolute; right: var(--gutter); bottom: 1.4rem; z-index: 3; margin: 0; opacity: 0; transition: opacity 0.4s var(--ease);
+  }
+  :global(html.motion) .svr.is-road.is-end .svr__all { opacity: 1; }
+
+  @media (max-width: 699px) {
+    :global(html.motion) .svr.is-road .svr__card { width: calc(100vw - 2 * var(--gutter)); }
+    /* phones: no backdrop blur (it re-blurs every card every frame as the road moves under them); denser instead */
+    :global(html.motion) .svr.is-road .svr__card a { padding: 1rem 1.05rem; gap: 0.8rem; -webkit-backdrop-filter: none; backdrop-filter: none; background: rgb(12 22 19 / 0.9); }
+    :global(html.motion) .svr.is-road .svr__title { font-size: 1.4rem; }
+    :global(html.motion) .svr.is-road .svr__bot { grid-template-columns: 8rem minmax(0, 1fr); gap: 0.9rem; }
+    :global(html.motion) .svr.is-road .svr__short { font-size: 0.95rem; }
+    .svr__card a { padding: 0.85rem; gap: 0.7rem; }
+    .svr__bot { grid-template-columns: 6.5rem minmax(0, 1fr); gap: 0.8rem; }
+    .svr__short { font-size: 0.88rem; }
+    :global(html.motion) .svr.is-road .svr__head h2 { font-size: 1.75rem; }
+  }
+</style>

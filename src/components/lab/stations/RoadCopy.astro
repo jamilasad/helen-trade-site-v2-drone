@@ -1,0 +1,65 @@
+---
+/*
+  A copy of the services road's road layer (Services.astro: .svr__road + .svr__fade), so a lab section can open on the
+  services road's exact last frame and carry on from it. Same road units (10 = 1 m, origin at the truck's container
+  seat), same strip, same rig, same night grade. engine.ts mirrors the live services transforms onto
+  [data-rc-cam], [data-rc-strip] and [data-rc-rig] while the services frame is on screen.
+  Slot: anything else that lives in road units (lamps, extra ground), drawn above the strip and below the rig.
+*/
+import gen from '../../../data/drone.gen.json';
+import { STRIP_LEFT, ROAD_SUN } from '../../../scripts/handoff';
+
+interface Props { blur?: boolean; extend?: boolean }
+const { blur = false, extend = false } = Astro.props;
+const truck = gen.parts.truck, cont = gen.parts.container;
+---
+<div class="rc" data-rc>
+  <div class="rc__cam" data-rc-cam>
+    {extend && <div class="rc__strip rc__strip--up2" data-rc-strip-x style={`left:${STRIP_LEFT}px`}></div>}
+    {extend && <div class="rc__strip rc__strip--up" data-rc-strip-x style={`left:${STRIP_LEFT}px`}></div>}
+    <div class="rc__strip" data-rc-strip style={`left:${STRIP_LEFT}px`}></div>
+    {blur && <div class="rc__strip rc__strip--blur" data-rc-blur style={`left:${STRIP_LEFT}px`}></div>}
+    <slot />
+    <div class="rc__rig" data-rc-rig>
+      <i class="rc__beam"></i>
+      <i class="rc__sh rc__sh--truck" style={`left:${(-truck.seat.cx - truck.shadowPadW + ROAD_SUN.truck[0]).toFixed(2)}px;top:${(-truck.seat.cy - truck.shadowPadW + ROAD_SUN.truck[1]).toFixed(2)}px;width:${(truck.world.w + 2 * truck.shadowPadW).toFixed(2)}px;height:${(truck.world.h + 2 * truck.shadowPadW).toFixed(2)}px`}></i>
+      <i class="rc__sh rc__sh--box" style={`left:${(-cont.world.w / 2 - cont.shadowPadW + ROAD_SUN.box[0]).toFixed(2)}px;top:${(-cont.world.h / 2 - cont.shadowPadW + ROAD_SUN.box[1]).toFixed(2)}px;width:${(cont.world.w + 2 * cont.shadowPadW).toFixed(2)}px;height:${(cont.world.h + 2 * cont.shadowPadW).toFixed(2)}px`}></i>
+      <picture><source type="image/avif" srcset="/images/drone/truck-660.avif" /><img class="rc__truck" src="/images/drone/truck-660.webp" alt="" decoding="async" loading="lazy"
+        style={`left:${(-truck.seat.cx).toFixed(1)}px;top:${(-truck.seat.cy).toFixed(1)}px;width:${truck.world.w}px;height:${truck.world.h}px`} /></picture>
+      <picture><source type="image/avif" srcset="/images/drone/container-600.avif" /><img class="rc__box" src="/images/drone/container-600.webp" alt="" decoding="async" loading="lazy"
+        style={`left:${(-cont.world.w / 2).toFixed(1)}px;top:${(-cont.world.h / 2).toFixed(1)}px;width:${cont.world.w}px;height:${cont.world.h}px`} /></picture>
+    </div>
+  </div>
+  <i class="rc__fade"></i>
+</div>
+
+<style>
+  .rc { position: absolute; inset: 0; overflow: hidden; background: #24301f; }
+  .rc__cam { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
+  .rc__strip {
+    position: absolute; top: -513px; width: 7000px; height: 1024px; will-change: transform;
+    background: url(/images/svc-road.webp) 0 0 / 1520px 1024px repeat-x;
+    background-image: image-set(url(/images/svc-road.avif) type('image/avif'), url(/images/svc-road.webp) type('image/webp'));
+  }
+  /* more country north of the road: the strip mirrored upwards (fields and tree lines), as the climb lab does */
+  .rc__strip--up { top: -1537px; transform: scaleY(-1); }
+  .rc__strip--up2 { top: -2561px; }
+  .rc__strip--blur { background: url(/images/lab/stations/road-blur.webp) 0 0 / 1520px 1024px repeat-x; opacity: 0; }
+  :global([data-theme='dark']) .rc__strip { filter: var(--jnight, brightness(0.45) saturate(0.75)); }
+  .rc__rig { position: absolute; left: 0; top: 0; }
+  .rc__truck, .rc__box { position: absolute; display: block; max-width: none; }
+  .rc__sh { position: absolute; display: block; background: 0 0 / 100% 100% no-repeat; pointer-events: none; }
+  .rc__sh--truck { background-image: url(/images/drone/truck-sh.webp); opacity: 0.6; }
+  .rc__sh--box { background-image: url(/images/drone/container-sh.webp); opacity: 0.72; }
+  :global([data-theme='dark']) .rc__box, :global([data-theme='dark']) .rc__truck, :global([data-theme='dark']) .rc__sh { filter: var(--jnight, brightness(0.45) saturate(0.75)); }
+  .rc__beam {
+    display: none; position: absolute; left: 102.9px; top: -32px; width: 150px; height: 64px; mix-blend-mode: screen;
+    background: radial-gradient(farthest-side at 0 50%, rgb(255 242 212 / 0.9), rgb(255 228 168 / 0.32) 45%, rgb(255 220 150 / 0) 100%);
+    -webkit-mask: linear-gradient(90deg, transparent, #000 18%), conic-gradient(from 0deg at -18% 50%, transparent 62deg, #000 76deg, #000 104deg, transparent 118deg);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 18%), conic-gradient(from 0deg at -18% 50%, transparent 62deg, #000 76deg, #000 104deg, transparent 118deg);
+    mask-composite: intersect;
+  }
+  :global([data-theme='dark']) .rc__beam { display: block; }
+  .rc__fade { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, transparent 40%, rgb(5 10 9 / 0.55)); pointer-events: none; }
+</style>

@@ -1,0 +1,191 @@
+---
+import { company, nav } from '../data/site';
+const path = Astro.url.pathname;
+const isCurrent = (href: string) => path.startsWith(href);
+---
+<header class="site-header">
+  <div class="wrap site-header__inner">
+    <a class="brand" href="/" aria-label={`${company.name}, home`}>
+      <span class="brand__mark" aria-hidden="true"></span>
+      <span class="brand__name">Helen Trade <span class="brand__sub">International</span></span>
+    </a>
+
+    <nav class="nav" aria-label="Main">
+      <ul>
+        {nav.map((n) => <li><a href={n.href} aria-current={isCurrent(n.href) ? 'page' : undefined}>{n.label}</a></li>)}
+      </ul>
+    </nav>
+
+    <div class="header-actions">
+      <div class="lang" role="group" aria-label="Language">
+        <span aria-current="true">EN</span>
+        <span class="lang__off" lang="bn" title="Bangla version in preparation">বাংলা</span>
+      </div>
+      <button class="theme-toggle" type="button" aria-pressed="false" aria-label="Switch to dark mode"><svg class="theme-toggle__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ti-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g><path class="ti-moon" d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg></button>
+      <a class="btn btn--quiet" href={company.whatsappHref}>WhatsApp</a>
+      <a class="btn btn--primary" href="/contact/">Get a quote</a>
+    </div>
+
+    <details class="mobile-nav">
+      <summary aria-label="Menu"><span></span><span></span></summary>
+      <div class="mobile-nav__panel">
+        <ul>
+          {nav.map((n) => <li><a href={n.href} aria-current={isCurrent(n.href) ? 'page' : undefined}>{n.label}</a></li>)}
+        </ul>
+        <button class="theme-toggle theme-toggle--row" type="button" aria-pressed="false" aria-label="Switch to dark mode"><svg class="theme-toggle__icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g class="ti-sun"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></g><path class="ti-moon" d="M20 14.2A8.2 8.2 0 0 1 9.8 4a8.2 8.2 0 1 0 10.2 10.2z"/></svg><span class="theme-toggle__label">Dark mode</span></button>
+        <div class="mobile-nav__actions">
+          <a class="btn" href={company.phoneHref}>Call</a>
+          <a class="btn" href={company.whatsappHref}>WhatsApp</a>
+          <a class="btn btn--primary" href="/contact/">Get a quote</a>
+        </div>
+      </div>
+    </details>
+  </div>
+</header>
+
+<style>
+  .site-header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    height: var(--header-h);
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--line);
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  }
+  /* Over a photo hero: sits on top of the hero, transparent until scrolled 80 px */
+  :global(body[data-hero='photo']) .site-header { margin-bottom: calc(var(--header-h) * -1); }
+  /* Over the aerial photo hero (both themes): light text on a dark top fade, as in the photo's own veil */
+:global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) {
+    background: linear-gradient(180deg, rgb(6 14 30 / 0.5), transparent) border-box;   /* border-box: no repeat into the 1px border */
+    border-bottom-color: transparent;
+    color: var(--on-dark);
+  }
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .brand__sub,
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .lang__off { color: var(--on-dark-2); }
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .nav a:hover,
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .nav a[aria-current] { background: rgb(245 242 234 / 0.16); color: var(--on-dark); }
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .btn--quiet { border-color: var(--on-dark); color: var(--on-dark); }
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .btn--quiet:hover { background: var(--on-dark); color: var(--ink-fixed); }
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .brand__mark { border-color: var(--on-dark); box-shadow: inset 6px 0 0 -4px var(--on-dark), inset -6px 0 0 -4px var(--on-dark); }
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .mobile-nav summary span { background: var(--on-dark); }
+  .site-header__inner {
+    height: 100%;
+    display: flex;
+    align-items: center;
+    gap: 1.5rem;
+    min-height: var(--header-h);
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    text-decoration: none;
+    margin-right: auto;
+    min-height: var(--tap);
+  }
+  .brand__mark {
+    width: 26px;
+    height: 16px;
+    background: var(--signal);
+    border: 1.5px solid var(--ink);
+    border-radius: 2px;
+    box-shadow: inset 6px 0 0 -4px var(--ink), inset -6px 0 0 -4px var(--ink);
+  }
+  .brand__name { font-size: 1.15rem; letter-spacing: -0.02em; line-height: 1; }
+  .brand__sub { color: var(--ink-2); }
+
+  .nav ul { display: flex; gap: 0.25rem; }
+  .nav a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--tap);
+    padding: 0 0.7rem;
+    border-radius: 999px;
+    text-decoration: none;
+    transition: background-color var(--dur-fast) var(--ease);
+  }
+  .nav a:hover { background: var(--paper-2); }
+  .nav a[aria-current] { background: var(--paper-2); color: var(--primary); }
+
+  .header-actions { display: flex; align-items: center; gap: 0.5rem; }
+  .btn--quiet { border-color: var(--line-strong); }
+
+  .theme-toggle {
+    display: inline-grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    padding: 0;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  }
+  .theme-toggle:hover { background: var(--paper-2); }
+  /* Icon shows the mode it switches to: moon in light mode, sun in dark mode */
+  .theme-toggle .ti-sun { display: none; }
+  :global([data-theme='dark']) .theme-toggle .ti-sun { display: inline; }
+  :global([data-theme='dark']) .theme-toggle .ti-moon { display: none; }
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .theme-toggle { border-color: var(--on-dark); }
+  :global(body[data-hero='photo']) .site-header:not(.is-solid):not(:has(.mobile-nav[open])) .theme-toggle:hover { background: rgb(245 242 234 / 0.16); }
+  .theme-toggle--row { display: none; }
+
+  .lang {
+    display: flex;
+    gap: 0.5rem;
+    margin-right: 0.5rem;
+    font-size: var(--step--1);
+  }
+  .lang [aria-current] { text-decoration: underline; text-underline-offset: 0.3em; }
+  /* System font here so one Bangla word does not pull the 150 KB Bangla web font onto English pages. */
+  .lang__off { color: var(--ink-2); font-family: system-ui, sans-serif; }
+
+  .mobile-nav { display: none; }
+
+  @media (max-width: 1100px) {
+    .nav, .header-actions .lang, .header-actions .btn--quiet { display: none; }
+  }
+  @media (max-width: 760px) {
+    .header-actions { display: none; }
+    .mobile-nav { display: block; }
+    .mobile-nav summary {
+      list-style: none;
+      display: grid;
+      place-content: center;
+      gap: 6px;
+      width: var(--tap);
+      height: var(--tap);
+      cursor: pointer;
+    }
+    .mobile-nav summary::-webkit-details-marker { display: none; }
+    .mobile-nav summary span { display: block; width: 22px; height: 1.5px; background: var(--ink); transition: transform var(--dur-fast) var(--ease); }
+    .mobile-nav[open] summary span:first-child { transform: translateY(3.75px) rotate(45deg); }
+    .mobile-nav[open] summary span:last-child { transform: translateY(-3.75px) rotate(-45deg); }
+    .mobile-nav__panel {
+      position: absolute;
+      left: 0; right: 0; top: 100%;
+      background: var(--paper);
+      border-bottom: 1px solid var(--line);
+      padding: 0.5rem var(--gutter) 1.5rem;
+    }
+    .mobile-nav__panel li a {
+      display: flex;
+      align-items: center;
+      min-height: 3.25rem;
+      font-size: var(--step-1);
+      text-decoration: none;
+      border-bottom: 1px solid var(--line);
+    }
+    .theme-toggle--row {
+      display: flex; justify-content: flex-start; gap: 0.75rem; width: 100%;
+      height: 3.25rem; padding: 0 0.25rem; border: 0; border-radius: 0;
+      border-bottom: 1px solid var(--line); font-size: var(--step-1);
+    }
+    .theme-toggle--row:hover { background: transparent; }
+    .mobile-nav__actions { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; margin-top: 1rem; }
+    .mobile-nav__actions .btn--primary { grid-column: 1 / -1; }
+  }
+</style>

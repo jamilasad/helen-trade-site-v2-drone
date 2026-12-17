@@ -1,0 +1,297 @@
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: var(--step-0);
+  line-height: 1.55;
+  font-weight: 400;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+:lang(bn) { font-family: var(--font-bn); letter-spacing: 0; }
+
+h1, h2, h3, h4 {
+  margin: 0;
+  font-weight: 400;
+  letter-spacing: var(--tracking-display);
+  line-height: 1.04;
+  text-wrap: balance;
+}
+p { margin: 0; text-wrap: pretty; }
+ul, ol { margin: 0; padding: 0; list-style: none; }
+img, svg { display: block; max-width: 100%; }
+/* Themed images (Pic.astro): show only the picture for the active theme; the other is never fetched */
+[data-theme='dark'] picture.pic--day,
+:root:not([data-theme='dark']) picture.pic--night { display: none !important; }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+button, input, select { font: inherit; color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+.wrap {
+  width: 100%;
+  max-width: var(--max);
+  margin-inline: auto;
+  padding-inline: var(--gutter);
+}
+
+.section { padding-block: var(--section); }
+
+.eyebrow {
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+}
+
+.mono { font-family: var(--font-mono); letter-spacing: 0; }
+.muted { color: var(--ink-2); }
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px; height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link {
+  position: absolute;
+  left: var(--gutter);
+  top: -100px;
+  z-index: 100;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+}
+.skip-link:focus { top: 0.75rem; }
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: var(--tap);
+  padding: 0.6rem 1.15rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--ink);
+  background: transparent;
+  text-decoration: none;
+  font-size: var(--step-0);
+  line-height: 1.1;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.btn:hover { background: var(--ink); color: var(--paper); }
+.btn--primary { background: var(--primary); border-color: var(--primary); color: var(--primary-ink); }
+.btn--primary:hover { background: var(--ink); border-color: var(--ink); }
+.btn--signal { background: var(--signal); border-color: var(--signal); color: var(--ink-fixed); }
+.btn--signal:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+
+.link-arrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4em;
+  min-height: var(--tap);
+  color: var(--primary);
+  text-decoration: underline;
+}
+.link-arrow::after { content: '→'; transition: transform var(--dur-fast) var(--ease); }
+.link-arrow:hover::after { transform: translateX(4px); }
+
+/* Placeholder marker for facts Helen must confirm before launch */
+.confirm {
+  display: inline-block;
+  vertical-align: 0.15em;
+  margin-left: 0.35em;
+  padding: 0.05em 0.45em;
+  border: 1px dashed var(--ink-2);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  line-height: 1.5;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+/* Grey placeholder for images that will be real photos or final art */
+.placeholder {
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: repeating-linear-gradient(135deg, var(--paper-2) 0 12px, var(--mobile-bar) 12px 13px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  text-align: center;
+}
+
+/* Slot for a real photograph Helen will supply (no generated people, offices or vehicles) */
+.photo-slot {
+  position: relative;
+  display: grid;
+  align-items: end;
+  aspect-ratio: 4 / 3;
+  padding: 1rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: linear-gradient(160deg, #1B2F2A, var(--night));
+  border: 1px solid rgb(245 242 234 / 0.14);
+  color: var(--on-dark-2);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+}
+.photo-slot::before {
+  content: 'Photograph to come';
+  position: absolute;
+  top: 0.9rem;
+  left: 1rem;
+  padding-left: 1.6rem;
+  font-size: var(--step--1);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+  color: var(--on-dark-2);
+  background:
+    no-repeat left center / 1.15rem 1.15rem
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23C9D1CD' stroke-width='1.5'%3E%3Cpath d='M3 8h4l2-3h6l2 3h4v11H3z'/%3E%3Ccircle cx='12' cy='13' r='3.5'/%3E%3C/svg%3E");
+}
+.photo-slot span { position: relative; }
+.photo-slot--tall { aspect-ratio: auto; min-height: 100%; }
+
+/* Page hero used by inner pages */
+.crumbs { display: flex; flex-wrap: wrap; gap: 0.4rem; font-size: var(--step--1); color: var(--ink-2); }
+.crumbs a { color: var(--ink-2); }
+.crumbs a:hover { color: var(--primary); }
+.crumbs li + li::before { content: '/'; margin-right: 0.4rem; opacity: 0.6; }
+
+/* Prose for guides and detail pages */
+.prose { display: grid; gap: 1rem; max-width: 46rem; }
+.prose p { color: var(--ink-2); }
+.prose ul.bullets { display: grid; gap: 0.5rem; }
+.prose ul.bullets li { position: relative; padding-left: 1.5rem; }
+.prose ul.bullets li::before { content: ''; position: absolute; left: 0; top: 0.6em; width: 0.6rem; height: 0.35rem; background: var(--signal); border: 1px solid var(--ink); }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--step-0); }
+.data-table th, .data-table td { text-align: left; padding: 0.85rem 1rem 0.85rem 0; border-bottom: 1px solid var(--line); vertical-align: top; font-weight: 400; }
+.data-table thead th { font-family: var(--font-mono); font-size: var(--step--1); color: var(--ink-2); text-transform: uppercase; letter-spacing: 0.02em; }
+.data-table tbody td:first-child { font-weight: 500; }
+.table-scroll { overflow-x: auto; }
+
+/* Section heading pattern: 4/8 split */
+.section-head {
+  display: grid;
+  gap: 1rem 2rem;
+  margin-bottom: clamp(2rem, 1rem + 3vw, 4rem);
+}
+.section-head h2 { font-size: var(--step-3); }
+.section-head p { max-width: 36rem; color: var(--ink-2); font-size: var(--step-1); line-height: 1.4; }
+@media (min-width: 900px) {
+  .section-head { grid-template-columns: 4fr 8fr; align-items: end; }
+  .section-head > :first-child { grid-column: 1; }
+  .section-head > h2 { grid-column: 2; }
+  .section-head > p { grid-column: 2; }
+}
+
+/* Reveal: fade and settle. Content visible by default; only the motion classes animate it.
+   Fade only without .cinema (phones); scale from 1.03 with .cinema. Nothing slides in. */
+html.motion .reveal--js { opacity: 0; transition: opacity 0.8s var(--ease), transform 0.8s var(--ease); }
+html.motion.cinema .reveal--js { transform: scale(1.03); }
+html.motion .reveal--js.is-in { opacity: 1; transform: none; }
+@supports (animation-timeline: view()) {
+  html.motion .reveal {
+    animation: reveal-fade linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 40%;
+  }
+  html.motion.cinema .reveal { animation-name: reveal-settle; }
+  @keyframes reveal-fade { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes reveal-settle { from { opacity: 0; transform: scale(1.03); } to { opacity: 1; transform: none; } }
+}
+
+/* Page changes: 250 ms cross-fade, no JavaScript */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 250ms; }
+}
+
+/* Dark band: night background, paper text */
+.band-dark { background: var(--night); color: var(--on-dark); }
+.band-dark .eyebrow, .band-dark .muted, .band-dark .section-head p { color: var(--on-dark-2); }
+.band-dark .link-arrow { color: var(--signal); }
+.band-dark :focus-visible, .on-photo :focus-visible { outline-color: var(--signal); }
+.band-dark .btn:not(.btn--primary):not(.btn--signal), .on-photo .btn:not(.btn--primary):not(.btn--signal) { border-color: var(--on-dark); }
+.band-dark .btn:not(.btn--primary):not(.btn--signal):hover, .on-photo .btn:not(.btn--primary):not(.btn--signal):hover { background: var(--on-dark); color: var(--ink-fixed); }
+
+/* Paper text on a photograph, always over the scrim */
+.on-photo { position: relative; color: var(--on-dark); }
+.on-photo::before { content: ''; position: absolute; inset: 0; background: var(--scrim); pointer-events: none; z-index: 0; }
+.on-photo > * { position: relative; z-index: 1; }
+.on-photo .eyebrow, .on-photo .muted { color: var(--on-dark-2); }
+
+/* Glass panel: blur on desktop (cinema) only; solid night elsewhere */
+.glass { background: var(--glass-solid); color: var(--on-dark); border: 1px solid rgb(245 242 234 / 0.14); border-radius: var(--radius); }
+html.cinema .glass { background: var(--glass); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+
+/* Fine film grain over a photograph (cinema only). Put on a positioned element. */
+html.cinema .grain { position: relative; }
+html.cinema .grain::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url('/images/grain.png') repeat;
+  opacity: 0.12;
+  mix-blend-mode: soft-light;
+  pointer-events: none;
+}
+
+/* Hull-curve bands: a dark band whose top edge rises in one long gentle arc and whose bottom edge
+   bellies out the same way, like a ship's hull. One mask (two arc strips and a body), no layout shift:
+   the band overlaps its neighbours by --hull on each side and adds --hull of its own padding, so the
+   neighbours' colour shows in the corners and nothing moves. Works in both themes (no colour in the mask). */
+:root { --hull: clamp(1.5rem, 0.9rem + 2.8vw, 3.75rem); }
+.hull {
+  --hull-t: var(--hull);
+  --hull-b: var(--hull);
+  position: relative;
+  z-index: 1;
+  margin-block: calc(var(--hull-t) * -1) calc(var(--hull-b) * -1);
+  -webkit-mask:
+    top / 100% calc(var(--hull-t) + 3px) no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 43' preserveAspectRatio='none'%3E%3Cpath d='M0 43V40Q50 -40 100 40V43Z'/%3E%3C/svg%3E"),
+    bottom / 100% calc(var(--hull-b) + 3px) no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -3 100 43' preserveAspectRatio='none'%3E%3Cpath d='M0 -3V0Q50 80 100 0V-3Z'/%3E%3C/svg%3E"),
+    center / 100% calc(100% - var(--hull-t) - var(--hull-b) + 2px) no-repeat linear-gradient(#000, #000);
+          mask:
+    top / 100% calc(var(--hull-t) + 3px) no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 43' preserveAspectRatio='none'%3E%3Cpath d='M0 43V40Q50 -40 100 40V43Z'/%3E%3C/svg%3E"),
+    bottom / 100% calc(var(--hull-b) + 3px) no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -3 100 43' preserveAspectRatio='none'%3E%3Cpath d='M0 -3V0Q50 80 100 0V-3Z'/%3E%3C/svg%3E"),
+    center / 100% calc(100% - var(--hull-t) - var(--hull-b) + 2px) no-repeat linear-gradient(#000, #000);
+}
+/* last thing before the footer: the footer's tide layers take over the bottom edge */
+main > .hull:last-child { --hull-b: 0px; }
+
+/* Shipping-route line: thin amber dashed line that draws itself as you scroll (CSS scroll timeline).
+   Tablet and desktop with motion only. Markup: components/RouteLine.astro (aria-hidden, zero height). */
+.route { display: none; }
+@media (min-width: 700px) {
+  html.motion .route { display: block; position: relative; height: 0; z-index: 2; pointer-events: none; }
+}

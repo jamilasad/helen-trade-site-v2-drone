@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import LabFrame from '../../components/lab/stations/LabFrame.astro';
+import RouteLights from '../../components/lab/stations/RouteLights.astro';
+/* Lab: services → stations, version 3 further (3d, the light's tour). Notes: IDEAS-stations-transition.md. Not linked from the site. */
+---
+<Base title="Lab · Services to stations · 3d The light's tour" description="Design lab: the services truck turns into a light as the drone climbs, runs to the Dhaka office and on to each licensed station while its card stacks up beside the map.">
+  <LabFrame k="3d" title="The light’s tour"
+    intro="The scene takes over while the truck is still on the services road. The drone locks onto it and climbs as it drives on, and the truck turns into a light that runs up the N1 to Helen’s Dhaka office. Pulled out over the whole country, the light goes on to each station in turn: down the N1 to Chattogram, a flight to Dhaka airport, the railway to ICD Kamalapur, the road to Pangaon. Each station’s card opens on the right under “We serve you from …”, then folds into its row, and the rows become the licence table."
+    how="Scroll slowly from the services road (the button skips most of it). Station marks work once the scene settles. The night view and the station photographs are generated and illustrative.">
+    <RouteLights variant="tour" />
+  </LabFrame>
+</Base>

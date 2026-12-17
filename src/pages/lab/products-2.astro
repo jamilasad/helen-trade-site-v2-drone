@@ -1,0 +1,69 @@
+---
+/*
+  Lab, round 2: five more ways to show "what we clear". Not linked from the site.
+  1 Stowed (loads onto the journey's own ship)  2 Block trains  3 Unfold  4 The rack  5 The tariff ruler.
+  Same `categories` data as the live section; papers are still drafts. Round 1 is /lab/products/.
+*/
+import Base from '../../layouts/Base.astro';
+import ShipStow from '../../components/lab/products/ShipStow.astro';
+import Trains from '../../components/lab/products/Trains.astro';
+import Unfold from '../../components/lab/products/Unfold.astro';
+import Rack from '../../components/lab/products/Rack.astro';
+import TariffRuler from '../../components/lab/products/TariffRuler.astro';
+
+const variants = [
+  { id: '1', short: 'Stowed', idea: 'Stowed: the sixteen boxes are lowered onto the journey’s own ship as you scroll, then it sails off into the journey.' },
+  { id: '2', short: 'Block trains', idea: 'Block trains: every product stencilled on its own container, sixteen trains rolling past each other.' },
+  { id: '3', short: 'Unfold', idea: 'Unfold: a 3D container folds flat, and its walls, roof and floor are the manifest.' },
+  { id: '4', short: 'The rack', idea: 'The rack: pick a box, the stacker crane fetches it and the printer issues its manifest ticket.' },
+  { id: '5', short: 'Tariff ruler', idea: 'The tariff ruler: scroll the customs tariff from chapter 01 to 97; a giant counter rolls and our cargo appears at its chapters.' },
+];
+---
+<Base title="Lab · What we clear, round 2" description="Design lab: five more versions of the products section.">
+  <div class="lab-intro wrap">
+    <p class="eyebrow">Design lab · round 2 · not linked from the site</p>
+    <h1>What we clear: five new directions</h1>
+    <p>Same 16 categories and data. Idea 1 also has its own page, where it runs straight into the real journey: <a href="/lab/products-ship/">see the hand-off</a>. Round 1 is <a href="/lab/products/">here</a>. Ideas 1 and 3 combined, on a live sea, are in <a href="/lab/products-3/">round 3</a>.</p>
+    <nav aria-label="Variants on this page"><ul>{variants.map((v) => <li><a href={`#v-${v.id}`}><b>{v.id}</b> {v.short}</a></li>)}</ul></nav>
+  </div>
+
+  {variants.map((v) => (
+    <section class="lab-band" id={`v-${v.id}`} aria-labelledby={`v-${v.id}-t`}>
+      <header class="lab-tag wrap">
+        <h2 id={`v-${v.id}-t`}><span class="lab-tag__k">{v.id}</span><span>{v.idea}</span></h2>
+      </header>
+      {v.id === '1' && <ShipStow />}
+      {v.id === '2' && <Trains />}
+      {v.id === '3' && <Unfold />}
+      {v.id === '4' && <Rack />}
+      {v.id === '5' && <TariffRuler />}
+    </section>
+  ))}
+</Base>
+
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) clamp(2rem, 1.5rem + 2vw, 3.5rem); display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-4); line-height: 1; letter-spacing: -0.035em; font-weight: 500; }
+  .lab-intro p { color: var(--ink-2); max-width: 44rem; }
+  .lab-intro ul { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0.5rem 0 0; }
+  .lab-intro nav a { display: inline-flex; gap: 0.5rem; align-items: center; padding: 0.5rem 0.9rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); text-decoration: none; min-height: var(--tap); }
+  .lab-intro nav a:hover { background: var(--ink); color: var(--paper); }
+  .lab-intro b { font-family: var(--font-mono); }
+
+  /* the clients band, minus its hull and belly: same ground, hairlines and focus colour */
+  .lab-band {
+    --band: #0E1628;
+    --hair: rgb(243 238 226 / 0.13);
+    background: var(--band); color: var(--on-dark);
+    padding-block: clamp(3rem, 2rem + 4vw, 6rem) clamp(4rem, 3rem + 5vw, 8rem);
+    overflow: clip;
+    border-top: 1px solid rgb(243 238 226 / 0.08);
+  }
+  :global([data-theme='dark']) .lab-band { --band: #0A1120; }
+  .lab-band :global(.eyebrow) { color: var(--signal); }
+  .lab-band :global(.confirm) { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  .lab-band :global(:focus-visible) { outline-color: var(--signal); }
+  .lab-tag { margin-bottom: clamp(2rem, 1.5rem + 2vw, 3rem); }
+  .lab-tag h2 { display: flex; gap: 1rem; align-items: center; font-size: var(--step-0); font-weight: 500; color: var(--on-dark-2); padding: 0.8rem 1rem; border: 1px dashed rgb(243 238 226 / 0.3); border-radius: 10px; max-width: 56rem; }
+  .lab-tag__k { flex: none; display: grid; place-items: center; min-width: 2.6rem; height: 2.6rem; padding-inline: 0.5rem; border-radius: 8px; background: var(--signal); color: var(--ink-fixed); font-family: var(--font-mono); font-weight: 600; }
+</style>

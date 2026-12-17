@@ -1,0 +1,50 @@
+{
+ "machinery": {
+  "fill": 0.93
+ },
+ "ceramic": {
+  "fill": 0.93
+ },
+ "electrical": {
+  "fill": 0.93
+ },
+ "chemicals": {
+  "fill": 0.93
+ },
+ "textiles": {
+  "fill": 0.93
+ },
+ "food": {
+  "fill": 0.93
+ },
+ "feed": {
+  "fill": 0.93
+ },
+ "wood": {
+  "fill": 0.93
+ },
+ "paper": {
+  "fill": 0.89
+ },
+ "plastics": {
+  "fill": 0.93
+ },
+ "metals": {
+  "fill": 0.93
+ },
+ "glass": {
+  "fill": 0.93
+ },
+ "bags": {
+  "fill": 0.93
+ },
+ "medical": {
+  "fill": 0.93
+ },
+ "vehicles": {
+  "fill": 0.93
+ },
+ "fitout": {
+  "fill": 0.93
+ }
+}

@@ -1,0 +1,18 @@
+---
+/*
+  Hero lab, variant 2: Night shift. The home page with its hero swapped for HeroNightShift; everything under it is the
+  real home page (LabHomeRest). Not linked from the site. Index of the variants: /lab/hero/.
+*/
+import Base from '../../layouts/Base.astro';
+import HeroNightShift from '../../components/lab/hero/HeroNightShift.astro';
+import LabHomeRest from '../../components/lab/hero/LabHomeRest.astro';
+import LabSwitch from '../../components/lab/hero/LabSwitch.astro';
+---
+<Base title="Lab · Hero 2, Night shift" hero="photo" description="Design lab: a hero where the clock runs from 02:10 to 09:10 while the desk's night work ticks off and the ship sails in at dawn.">
+  <Fragment slot="head">
+    <link rel="preload" as="image" type="image/avif" imagesrcset="/images/j1-plate-night-1920.avif 1920w, /images/j1-plate-night-1280.avif 1280w" imagesizes="(max-width: 699px) 330vw, 100vw" fetchpriority="high" />
+  </Fragment>
+  <HeroNightShift />
+  <LabHomeRest />
+  <LabSwitch current={2} />
+</Base>

@@ -1,0 +1,133 @@
+---
+/*
+  Scale (round 10): one tiny container for every bill of entry Helen lodged at Chattogram in the last 12 months
+  (about 2,000, from their own NBR list). The wall fills as it scrolls into view, grouped and coloured by cargo
+  type; the legend highlights a type. Totals and shares only: no client, value or volume is shown. CONFIRM.
+  Drawn on one canvas. Without JS or motion: the full wall is drawn at once (or, with no JS, the legend and number stand alone).
+*/
+const TOTAL = 2000;
+// approximate shares of bills of entry by cargo type, 2025-26 (a bill can carry several types; normalised)
+const mix = [
+  { k: 'Machinery', n: 948, c: '#5B8FC9' },
+  { k: 'Electrical', n: 468, c: '#6A72C4' },
+  { k: 'Metals', n: 286, c: '#8C9099' },
+  { k: 'Plastics & rubber', n: 272, c: '#2FA3A0' },
+  { k: 'Chemicals', n: 268, c: '#46A56A' },
+  { k: 'Ceramics', n: 203, c: '#F59B04' },
+  { k: 'Textiles', n: 152, c: '#B5577A' },
+  { k: 'Medical', n: 115, c: '#DCE6EE' },
+  { k: 'Wood', n: 97, c: '#9A6440' },
+  { k: 'Paper', n: 81, c: '#CFC8B8' },
+  { k: 'Food & feed', n: 59, c: '#E57A3E' },
+  { k: 'Glass', n: 48, c: '#A8D8D2' },
+  { k: 'Vehicles', n: 44, c: '#C2453A' },
+  { k: 'Other', n: 167, c: '#4A5368' },
+];
+const sum = mix.reduce((a, m) => a + m.n, 0);
+let left = TOTAL;
+const parts = mix.map((m, i) => {
+  const v = i === mix.length - 1 ? left : Math.round((m.n / sum) * TOTAL);
+  left -= v;
+  return { k: m.k, c: m.c, v };
+});
+---
+<div class="scale" data-scale={JSON.stringify(parts)}>
+  <div class="scale__head">
+    <p class="eyebrow">Scale, in boxes</p>
+    <p class="scale__n"><span data-scale-n>2,000</span><span class="scale__plus">+</span></p>
+    <p class="scale__l">bills of entry lodged at Chattogram in the last twelve months. One box each. <span class="confirm">confirm</span></p>
+  </div>
+  <div class="scale__wall">
+    <canvas class="scale__cv" aria-hidden="true"></canvas>
+  </div>
+  <ul class="scale__key" aria-label="By cargo type">
+    {parts.map((p, i) => <li><button type="button" data-k={i} style={`--c:${p.c}`}><i aria-hidden="true"></i>{p.k}</button></li>)}
+  </ul>
+  <p class="scale__foot"><b>450+</b> importers <span aria-hidden="true">·</span> <b>1</b> port of the 4 we clear at <span aria-hidden="true">·</span> <b>since 1986</b></p>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-scale]');
+  if (root) {
+    const parts = JSON.parse(root.dataset.scale!) as { k: string; c: string; v: number }[];
+    const total = parts.reduce((a, p) => a + p.v, 0);
+    const cat = new Uint8Array(total);
+    let o = 0; parts.forEach((p, i) => { cat.fill(i, o, o + p.v); o += p.v; });
+    const cv = root.querySelector<HTMLCanvasElement>('canvas')!;
+    const ctx = cv.getContext('2d')!;
+    const numEl = root.querySelector<HTMLElement>('[data-scale-n]')!;
+    const motion = document.documentElement.classList.contains('motion');
+    let cols = 50, rows = 40, cw = 0, ch = 0, dpr = 1, shown = motion ? 0 : total, focus = -1, drawn = -1;
+
+    const layout = () => {
+      const w = cv.parentElement!.clientWidth;
+      cols = w < 560 ? 25 : w < 900 ? 40 : 50;
+      rows = Math.ceil(total / cols);
+      cw = w / cols; ch = cw * 0.46;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      cv.width = Math.round(w * dpr); cv.height = Math.round(rows * ch * dpr);
+      cv.style.height = `${rows * ch}px`;
+      drawn = -1; draw();
+    };
+    const draw = () => {
+      const n = Math.round(shown);
+      if (n === drawn && focus === (draw as unknown as { f?: number }).f) return;
+      drawn = n; (draw as unknown as { f?: number }).f = focus;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      const gx = Math.max(1, cw * 0.14), gy = Math.max(1, ch * 0.22);
+      for (let i = 0; i < n; i++) {
+        const x = (i % cols) * cw, y = Math.floor(i / cols) * ch, k = cat[i];
+        ctx.globalAlpha = focus < 0 || focus === k ? 1 : 0.14;
+        ctx.fillStyle = parts[k].c;
+        ctx.fillRect(x, y, cw - gx, ch - gy);
+        if (cw > 14) { ctx.fillStyle = 'rgba(0,0,0,0.18)'; ctx.fillRect(x + (cw - gx) * 0.5, y, 1, ch - gy); }   // door seam
+      }
+      ctx.globalAlpha = 1;
+      numEl.textContent = (focus < 0 ? n : parts[focus].v).toLocaleString('en-US');
+    };
+    new ResizeObserver(layout).observe(cv.parentElement!);
+
+    if (motion) {
+      let raf = 0;
+      const onScroll = () => {
+        raf = 0;
+        const r = cv.getBoundingClientRect();
+        const p = Math.min(1, Math.max(0, (innerHeight * 0.92 - r.top) / (r.height + innerHeight * 0.35)));
+        const want = total * (1 - Math.pow(1 - p, 1.6));
+        if (want > shown) { shown = want; draw(); }                    // fills once; never empties on the way back
+      };
+      addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(onScroll); }, { passive: true });
+      onScroll();
+    }
+    root.querySelectorAll<HTMLButtonElement>('[data-k]').forEach((b) => {
+      const k = Number(b.dataset.k);
+      const on = () => { focus = k; shown = total; draw(); root.classList.add('is-focus'); b.classList.add('is-on'); };
+      const off = () => { focus = -1; draw(); root.classList.remove('is-focus'); b.classList.remove('is-on'); };
+      b.addEventListener('pointerenter', on); b.addEventListener('pointerleave', off);
+      b.addEventListener('focus', on); b.addEventListener('blur', off);
+    });
+  }
+</script>
+
+<style>
+  .scale { margin-top: clamp(4.5rem, 3rem + 5vw, 9rem); }
+  .scale__head { display: grid; gap: 0.6rem; margin-bottom: clamp(1.5rem, 1rem + 2vw, 2.5rem); }
+  @media (min-width: 900px) { .scale__head { grid-template-columns: auto minmax(0, 22rem); align-items: end; column-gap: 2.5rem; } .scale__head .eyebrow { grid-column: 1 / -1; } }
+  .scale__n { font-family: var(--font-mono); font-size: clamp(4.5rem, 2.2rem + 9vw, 10.5rem); line-height: 0.85; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; }
+  .scale__plus { color: var(--signal); }
+  .scale__l { color: var(--on-dark-2); }
+  .scale__wall { position: relative; }
+  .scale__cv { display: block; width: 100%; }
+  .scale__key { display: flex; flex-wrap: wrap; gap: 0.35rem 0.4rem; margin-top: 1.25rem; }
+  .scale__key button {
+    display: inline-flex; align-items: center; gap: 0.45rem; font: inherit; font-size: 0.78rem; color: var(--on-dark-2);
+    background: none; border: 1px solid var(--hair); border-radius: 999px; padding: 0.3rem 0.7rem; cursor: default;
+    transition: color 0.2s var(--ease), border-color 0.2s var(--ease);
+  }
+  .scale__key i { width: 12px; height: 6px; border-radius: 1px; background: var(--c); }
+  .scale__key button.is-on { color: var(--on-dark); border-color: var(--c); }
+  .scale__foot { margin-top: 1.5rem; color: var(--on-dark-2); font-size: var(--step-0); }
+  .scale__foot b { color: var(--on-dark); font-weight: 600; }
+  .scale__foot span { color: var(--signal); margin-inline: 0.35rem; }
+</style>

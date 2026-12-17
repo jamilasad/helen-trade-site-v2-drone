@@ -1,0 +1,206 @@
+---
+/*
+  Lab 2 · Block trains. Kinetic type on steel: every product is stencilled on its own container (the container-side
+  photo, recoloured per category), and each of the sixteen categories is a train of them on its own track. The trains
+  roll past each other in opposite directions, a little faster as you scroll, so the whole range reads at one glance
+  as a moving wall of cargo. It is also true to the route: boxes for ICD Kamalapur leave Chattogram by rail.
+  - The first box on each track is the category's name board and a button: the train stops and its platform opens
+    underneath with the full manifest (products, draft papers, contact). One platform open at a time.
+  - Hover or focus a track and it stops. "Stop the trains" pauses everything (motion lasts longer than 5 s).
+  - The first copy of each train is the real list; the copies that make the loop are aria-hidden.
+  - Reduced motion / no html.motion: nothing rolls; each train is shunted onto as many lines as it needs, so every
+    product is on screen. No JS: the same, with every platform open.
+*/
+import { categories } from '../../../data/site';
+import Manifest from './Manifest.astro';
+import Load from './Load.astro';
+import { boxNo, light } from './shared';
+const COPIES = 3;
+---
+<div class="tr" data-tr>
+  <div class="wrap tr__head">
+    <p class="eyebrow">What we clear</p>
+    <h3 class="tr__title">Everything we clear, rolling past.</h3>
+    <div class="tr__side">
+      <p class="tr__lede">{categories.length} trains, one per cargo type, a box for every product. Stop any train at its name board to read the manifest.</p>
+      <button class="tr__pause" type="button" data-tr-pause aria-pressed="false" hidden><span class="tr__pi" aria-hidden="true"></span><span data-tr-pl>Stop the trains</span></button>
+    </div>
+  </div>
+
+  <ol class="tr__yard">
+    {categories.map((c, i) => (
+      <li class:list={['tr__track', { 'is-light': light.has(c.id), 'is-rev': i % 2 === 1 }]} style={`--tint:${c.tint};--n:${c.products.length};--i:${i}`}>
+        <div class="tr__line">
+          <button class="tr__lead" type="button" aria-expanded="false" aria-controls={`tr-plat-${c.id}`}>
+            <span class="tr__no">{boxNo(c, i)}</span>
+            <span class="tr__name">{c.name}</span>
+            <span class="tr__hs">HS {c.hs}</span>
+            <span class="tr__plus" aria-hidden="true"></span>
+          </button>
+          <div class="tr__vp">
+            <div class="tr__shift">
+              <div class="tr__run">
+                {Array.from({ length: COPIES }, (_, k) => (
+                  <ul class="tr__rake" aria-hidden={k > 0 ? 'true' : undefined} aria-label={k === 0 ? `${c.name}: products` : undefined}>
+                    {c.products.map((p) => <li class="wg"><span class="wg__t">{p}</span></li>)}
+                  </ul>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="tr__plat" id={`tr-plat-${c.id}`}>
+          <Load id={c.id} sizes="(min-width: 900px) 56rem, 92vw" class="tr__peek" />
+          <Manifest c={c} i={i} stamp="At the platform" />
+        </div>
+      </li>
+    ))}
+  </ol>
+</div>
+
+<script>
+  const root = document.querySelector<HTMLElement>('[data-tr]');
+  if (root) {
+    const tracks = [...root.querySelectorAll<HTMLElement>('.tr__track')];
+    const motion = document.documentElement.classList.contains('motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    root.classList.add('is-js');
+    let open = -1;
+    const set = (i: number) => {
+      open = open === i ? -1 : i;
+      tracks.forEach((t, j) => {
+        const on = j === open;
+        t.classList.toggle('is-open', on);
+        t.querySelector('.tr__lead')!.setAttribute('aria-expanded', String(on));
+        t.querySelector<HTMLElement>('.tr__plat')!.hidden = !on;
+      });
+    };
+    tracks.forEach((t, i) => {
+      t.querySelector<HTMLElement>('.tr__plat')!.hidden = true;
+      t.querySelector('.tr__lead')!.addEventListener('click', () => set(i));
+    });
+    if (motion) {
+      const btn = root.querySelector<HTMLButtonElement>('[data-tr-pause]')!;
+      const label = root.querySelector<HTMLElement>('[data-tr-pl]')!;
+      btn.hidden = false;
+      btn.addEventListener('click', () => {
+        const stop = !root.classList.contains('is-stopped');
+        root.classList.toggle('is-stopped', stop);
+        btn.setAttribute('aria-pressed', String(stop));
+        label.textContent = stop ? 'Start the trains' : 'Stop the trains';
+      });
+      // only the tracks on screen run
+      const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('is-off', !e.isIntersecting)), { rootMargin: '10% 0px' });
+      tracks.forEach((t) => { t.classList.add('is-off'); io.observe(t); });
+    }
+  }
+</script>
+
+<style>
+  /* --wh: how far the wagon shows under its box (the wagon photo is 8.19:1, 12% longer than the box, deck 17% down) */
+  .tr { --bh: clamp(3.1rem, 2.2rem + 2.6vw, 4.6rem); --bw: calc(var(--bh) * 4.12); --wgap: calc(var(--bw) * 0.13); --wh: calc(var(--bw) * 0.1137); }
+  .tr__head { display: grid; gap: 1rem; margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem); }
+  .tr__title { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; max-width: 16em; text-wrap: balance; }
+  .tr__side { display: grid; gap: 1rem; justify-items: start; }
+  .tr__lede { color: var(--on-dark-2); max-width: 36rem; }
+  @media (min-width: 1000px) {
+    .tr__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 3rem; }
+    .tr__head .eyebrow { grid-column: 1 / -1; }
+  }
+  .tr__pause { display: inline-flex; align-items: center; gap: 0.55rem; min-height: var(--tap); padding: 0.4rem 1rem; border-radius: 999px; border: 1px solid rgb(243 238 226 / 0.35); background: none; color: var(--on-dark); font: inherit; font-size: 0.9rem; cursor: pointer; }
+  .tr__pause[hidden] { display: none; }
+  .tr__pause:hover { background: rgb(243 238 226 / 0.08); }
+  .tr__pause:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .tr__pi { width: 10px; height: 11px; border-inline: 3px solid currentColor; }
+  .tr__pause[aria-pressed='true'] .tr__pi { width: 0; height: 0; border: 6px solid transparent; border-left: 10px solid currentColor; border-right: 0; }
+
+  /* ---------------------------------------------------------------- the yard: one track per category */
+  .tr__yard { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: clamp(12px, 1.4vw, 20px); }
+  .tr__line { position: relative; display: flex; align-items: flex-end; padding-bottom: var(--wh); }
+  /* rail and sleepers */
+  .tr__line::after { content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 6px; z-index: 3; pointer-events: none;
+    background: linear-gradient(#c3cad1 0 2px, #5b646e 2px 3px, transparent 3px), repeating-linear-gradient(90deg, rgb(243 238 226 / 0.2) 0 6px, transparent 6px 24px); }
+  .tr__vp { flex: 1; min-width: 0; overflow: hidden; padding-bottom: var(--wh); margin-bottom: calc(var(--wh) * -1);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 3.5rem); mask-image: linear-gradient(90deg, transparent, #000 3.5rem); }
+  .tr__run { display: flex; width: max-content; }
+  .tr__rake { display: flex; list-style: none; margin: 0; padding: 0 0 0 var(--wgap); gap: var(--wgap); }
+
+  /* a box on its flat wagon */
+  .wg, .tr__lead { position: relative; flex: none; height: var(--bh); width: var(--bw); display: grid; align-items: center; color: #fff; isolation: isolate; }
+  .wg::before, .tr__lead::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(/images/container-side-800.webp) 50% 50% / 100% 100%; filter: var(--tint); }
+  .wg::after, .tr__lead::after { content: ''; position: absolute; left: -6%; width: 112%; top: calc(100% - var(--bw) * 0.0231); height: calc(var(--bw) * 0.1368); z-index: -2;      /* the flat wagon (Codex cut-out) */
+    background: url(/images/lab/wagon-550.webp) 0 0 / 100% 100% no-repeat; }
+  @media (min-resolution: 1.5dppx) { .wg::after, .tr__lead::after { background-image: url(/images/lab/wagon-1100.webp); } }
+  .wg__t { padding: 0 9% 0 8.5%; font-weight: 700; text-transform: uppercase; letter-spacing: -0.012em; line-height: 1.02; text-wrap: balance; font-size: calc(var(--bh) * 0.25); text-shadow: 0 1px 0 rgb(0 0 0 / 0.25); }
+  .tr__track.is-light .wg, .tr__track.is-light .tr__lead { color: #1a2030; }
+  .tr__track.is-light .wg__t, .tr__track.is-light .tr__name { text-shadow: 0 1px 0 rgb(255 255 255 / 0.25); }
+
+  /* the name board: first box on the track, and the button */
+  .tr__lead { z-index: 2; border: 0; padding: 0; background: none; font: inherit; text-align: left; cursor: pointer; width: min(var(--bw), 46vw); align-content: center; gap: 0.2em; filter: drop-shadow(8px 0 8px rgb(0 0 0 / 0.5)); }
+  .tr__no { display: none; }
+  .tr__hs { padding: 0 20% 0 8.5%; font-family: var(--font-mono); letter-spacing: 0.1em; font-size: calc(var(--bh) * 0.15); opacity: 0.9; }
+  .tr__name { padding: 0 20% 0 8.5%; font-weight: 700; text-transform: uppercase; letter-spacing: -0.015em; line-height: 1; text-wrap: balance; font-size: calc(var(--bh) * 0.27); text-shadow: 0 1px 0 rgb(0 0 0 / 0.25); }
+  .tr__plus { position: absolute; right: 6%; top: 50%; width: calc(var(--bh) * 0.42); aspect-ratio: 1; translate: 0 -50%; border-radius: 50%; background: rgb(14 22 40 / 0.85); transition: rotate 0.35s var(--ease), background-color 0.25s; }
+  .tr__plus::before, .tr__plus::after { content: ''; position: absolute; left: 50%; top: 50%; width: 46%; height: 2px; translate: -50% -50%; background: #fff; }
+  .tr__plus::after { rotate: 90deg; }
+  .tr__lead[aria-expanded='true'] .tr__plus { rotate: 45deg; background: var(--signal); }
+  .tr__lead[aria-expanded='true'] .tr__plus::before, .tr__lead[aria-expanded='true'] .tr__plus::after { background: var(--ink-fixed); }
+  .tr__lead:focus-visible { outline: 3px solid var(--signal); outline-offset: 3px; }
+  /* phones: the name board is a slim plate over its track, so the train has the full width */
+  @media (max-width: 639px) {
+    .tr { --bh: 3rem; }
+    .tr__line { flex-direction: column; align-items: stretch; gap: 5px; }
+    .tr__lead { width: auto; align-self: stretch; height: 2.5rem; margin-inline: var(--gutter); display: flex; align-items: center; gap: 0.6rem; padding: 0 3rem 0 0.8rem; filter: none; border-radius: 3px; overflow: hidden; }
+    .tr__lead::before { background: #e9940a; }
+    .tr__lead::after { display: none; }
+    .tr__name { padding: 0; font-size: 0.82rem; }
+    .tr__hs { padding: 0; font-size: 0.58rem; white-space: nowrap; }
+    .tr__plus { right: 0.5rem; width: 1.5rem; }
+    .tr__vp { -webkit-mask-image: none; mask-image: none; }
+    .wg__t { font-size: 0.76rem; }
+    .tr__plat { margin-inline: var(--gutter); }
+  }
+
+  /* the platform: the manifest, under the stopped train */
+  .tr__plat { margin-top: 12px; padding: 1.3rem 1.4rem 1.5rem; border-radius: 4px 4px 14px 14px; background: linear-gradient(180deg, rgb(243 238 226 / 0.09), rgb(243 238 226 / 0.03)); border: 1px solid var(--hair);
+    border-top: 6px solid transparent; border-image: repeating-linear-gradient(-45deg, var(--signal) 0 10px, #1b2230 10px 20px) 6 / 6px 0 0 0; }
+  .tr__plat :global(.pm) { max-width: 60rem; }
+  .tr__plat :global(.tr__peek) { max-width: 60rem; margin-bottom: 1.3rem; }
+  @media (min-width: 900px) {
+    .tr__plat :global(.pm) { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); column-gap: 3rem; align-items: start; }
+    .tr__plat :global(.pm__list) { grid-column: 2; grid-row: 1 / span 6; margin-top: 0; }
+    .tr__plat :global(.pm > :not(.pm__list)) { grid-column: 1; }
+  }
+
+  /* ---------------------------------------------------------------- motion: the trains roll (html.motion only) */
+  :global(html.motion) :global(.tr.is-js) .tr__run { animation: tr-run calc(var(--n) * 9s) linear infinite; }
+  :global(html.motion) :global(.tr.is-js) .tr__track.is-rev .tr__run { animation-direction: reverse; }
+  :global(html.motion) :global(.tr.is-js) .tr__track:hover .tr__run,
+  :global(html.motion) :global(.tr.is-js) .tr__track:focus-within .tr__run,
+  :global(html.motion) :global(.tr.is-js) .tr__track.is-open .tr__run,
+  :global(html.motion) :global(.tr.is-js) .tr__track.is-off .tr__run,
+  :global(html.motion) :global(.tr.is-js.is-stopped) .tr__run { animation-play-state: paused; }
+  @keyframes tr-run { to { transform: translateX(calc(-100% / 3)); } }
+  @supports (animation-timeline: view()) {
+    /* a little extra way with the scroll, opposite for neighbours */
+    :global(html.motion) :global(.tr.is-js) .tr__shift { animation: tr-shift linear both; animation-timeline: view(); }
+    :global(html.motion) :global(.tr.is-js) .tr__track.is-rev .tr__shift { animation-name: tr-shift-r; }
+  }
+  @keyframes tr-shift { from { transform: translateX(0); } to { transform: translateX(-9rem); } }
+  @keyframes tr-shift-r { from { transform: translateX(-9rem); } to { transform: translateX(0); } }
+  :global(html.motion) :global(.tr.is-js) .tr__track.is-open .tr__plat { animation: tr-plat 0.45s var(--ease) both; }
+  @keyframes tr-plat { from { opacity: 0; translate: 0 -8px; } to { opacity: 1; translate: 0 0; } }
+
+  /* ---------------------------------------------------------------- still: shunted onto as many lines as needed */
+  :global(html:not(.motion)) .tr__line, :global(.tr:not(.is-js)) .tr__line { align-items: flex-start; }
+  :global(html:not(.motion)) .tr__vp, :global(.tr:not(.is-js)) .tr__vp { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+  :global(html:not(.motion)) .tr__run, :global(.tr:not(.is-js)) .tr__run { width: auto; }
+  :global(html:not(.motion)) .tr__rake, :global(.tr:not(.is-js)) .tr__rake { flex-wrap: wrap; row-gap: calc(var(--wh) + 10px); }
+  :global(html:not(.motion)) .tr__rake[aria-hidden], :global(.tr:not(.is-js)) .tr__rake[aria-hidden] { display: none; }
+  @media (prefers-reduced-motion: reduce) {
+    .tr__run, .tr__shift { animation: none !important; }
+    .tr__vp { overflow: visible; -webkit-mask-image: none; mask-image: none; }
+    .tr__run { width: auto; }
+    .tr__rake { flex-wrap: wrap; row-gap: calc(var(--wh) + 10px); }
+    .tr__rake[aria-hidden] { display: none; }
+  }
+</style>

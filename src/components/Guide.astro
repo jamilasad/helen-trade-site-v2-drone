@@ -1,0 +1,53 @@
+---
+import { guides } from '../data/guides';
+import Pic from './Pic.astro';
+const featured = guides.slice(0, 6);
+---
+<section class="section guide" id="guide" aria-labelledby="guide-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Customs guide</p>
+      <h2 id="guide-title">Know what you need before you ship.</h2>
+      <p>Plain guides written by people who clear cargo every day, each with a “last checked” date.</p>
+    </div>
+    <div class="guide__layout">
+    <ul class="guide__list">
+      {featured.map((g) => (
+        <li>
+          <a href={`/customs-guide/${g.slug}/`}>
+            <span class="guide__title">{g.title}</span>
+            <span class="guide__text">{g.summary}</span>
+            <span class="mono guide__date">Last checked · to be added</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+    <div class="guide__photo reveal">
+      <Pic name="guide-documents" alt="Shipping documents, a stamp and a pen on a desk in morning light." ratio={1.5} sizes="(min-width: 900px) 40vw, 100vw" />
+    </div>
+    </div>
+    <a class="link-arrow guide__all" href="/customs-guide/">The full customs guide</a>
+  </div>
+</section>
+
+<style>
+  .guide__layout { display: grid; gap: 2rem; }
+  @media (min-width: 900px) { .guide__layout { grid-template-columns: 7fr 5fr; gap: 4rem; align-items: start; } .guide__photo { position: sticky; top: calc(var(--header-h) + 2rem); } }
+  .guide__photo { border-radius: var(--radius); overflow: hidden; background: var(--paper-2); }
+  .guide__photo :global(img) { width: 100%; height: auto; }
+  .guide__list { display: grid; border-top: 1px solid var(--line); }
+  @media (max-width: 899px) { .guide__photo { order: -1; } }
+  .guide__list a {
+    display: grid;
+    gap: 0.4rem;
+    padding: 1.5rem 0;
+    border-bottom: 1px solid var(--line);
+    text-decoration: none;
+  }
+  .guide__title { font-size: var(--step-1); }
+  .guide__title::after { content: ' →'; color: var(--primary); transition: margin var(--dur-fast) var(--ease); }
+  .guide__list a:hover .guide__title::after { margin-left: 0.3em; }
+  .guide__text { color: var(--ink-2); }
+  .guide__all { margin-top: 1.5rem; }
+  .guide__date { font-size: 0.8rem; color: var(--ink-2); }
+</style>

@@ -1,0 +1,224 @@
+---
+import { clients, clientsMore } from '../../../data/site';
+import PartnersHead from './PartnersHead.astro';
+import Pic from '../../Pic.astro';
+/*
+  Lab C: "Out through the gate". The last stage of the drone flight, seen from the roadside at night: a convoy of
+  trucks, each carrying a box painted with a client's mark, pulls up to the port's out-gate one at a time. The OCR
+  portal reads it, the barrier lifts, the truck rolls out, the barrier drops for the next. Uses the site's own
+  cutouts (truck-side-empty, container-side recoloured with a CSS filter, barrier-arm); the rest is CSS.
+  - Motion (JS): stop-and-go timing in a requestAnimationFrame loop; it pauses off-screen and while hovered.
+  - ink: light logos are painted straight onto a dark box; dark logos and plates get a painted cream panel;
+    HATIL keeps its red box.
+  Reduced motion or no JS: the trucks are parked in a grid, no gate.
+*/
+const darkTints = [
+  'hue-rotate(200deg) saturate(.9) brightness(.62)',   // deep blue
+  'hue-rotate(95deg) saturate(.7) brightness(.6)',     // dark green
+  'hue-rotate(-18deg) saturate(.75) brightness(.5)',   // brown
+  'hue-rotate(305deg) saturate(.6) brightness(.55)',   // plum
+  'saturate(0) brightness(.55)',                        // graphite
+];
+const anyTints = [
+  'hue-rotate(178deg) saturate(.75) brightness(.92)',  // sea blue
+  'hue-rotate(-28deg) saturate(1.1) brightness(.82)',  // red
+  'none',                                               // amber
+  'saturate(0) brightness(1.05)',                       // grey
+  'hue-rotate(60deg) saturate(.6) brightness(.8)',     // olive
+];
+let di = 0, ai = 0;
+const trucks = clients.map((c) => ({ ...c, tint: c.ink === 'light' ? darkTints[di++ % darkTints.length] : anyTints[ai++ % anyTints.length] }));
+---
+<section class="gatev" aria-labelledby="gate-title">
+  <div class="wrap">
+    <PartnersHead id="gate-title" />
+  </div>
+
+  <div class="gate" data-gate>
+    <div class="gate__scene">
+      <div class="gate__yard" aria-hidden="true"></div>
+      <div class="gate__post gate__post--back" aria-hidden="true"></div>
+      <div class="gate__road" aria-hidden="true"></div>
+
+      <ul class="gate__lane" aria-label="Clients">
+        {trucks.map((t, i) => (
+          <li class:list={['trk', `trk--${t.ink}`]} style={`--tint:${t.tint}`} data-name={t.name}>
+            <span class="trk__box">
+              <Pic name="container-side" alt="" sizes="(min-width: 1000px) 30vw, 70vw" class="trk__boximg" />
+              <span class="trk__decal"><img class="trk__logo" src={`/images/clients/${t.logo}`} alt={t.name} loading="lazy" decoding="async" /></span>
+            </span>
+            <Pic name="truck-side-empty" alt="" sizes="(min-width: 1000px) 38vw, 82vw" class="trk__img" />
+          </li>
+        ))}
+        <li class="trk trk--more" style="--tint:none" data-name={`+${clientsMore.n} more`}>
+          <span class="trk__box">
+            <Pic name="container-side" alt="" sizes="(min-width: 1000px) 30vw, 70vw" class="trk__boximg" />
+            <span class="trk__stencil"><b>+{clientsMore.n}</b> {clientsMore.label}</span>
+          </span>
+          <Pic name="truck-side-empty" alt="" sizes="(min-width: 1000px) 38vw, 82vw" class="trk__img" />
+        </li>
+      </ul>
+
+      <!-- the out-gate: OCR portal (beam and near post) and the barrier, in front of the lane -->
+      <div class="gate__portal" aria-hidden="true">
+        <div class="gate__beam">
+          <span class="gate__label">Gate 2 · Out</span>
+          <span class="gate__led"><span class="gate__state" data-gate-state>Next</span><span class="gate__name" data-gate-name>{trucks[0].name}</span></span>
+          <span class="gate__count">Out <b data-gate-count>0000</b></span>
+        </div>
+        <div class="gate__post gate__post--front"></div>
+        <div class="gate__barrier"><Pic name="barrier-arm" alt="" sizes="20rem" class="gate__arm" /></div>
+        <span class="gate__lamp" data-gate-lamp></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const motion = document.documentElement.classList.contains('motion');
+  const ease = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
+  const DWELL = 1.15, LIFT = 0.6, DRIVE = 2.0, LOWER = 0.45;
+  const STEP = DWELL + LIFT + DRIVE;
+
+  if (motion) document.querySelectorAll<HTMLElement>('[data-gate]').forEach((gate) => {
+    const scene = gate.querySelector<HTMLElement>('.gate__scene')!;
+    const trucks = [...gate.querySelectorAll<HTMLElement>('.trk')];
+    const portal = gate.querySelector<HTMLElement>('.gate__portal')!;
+    const state = gate.querySelector<HTMLElement>('[data-gate-state]')!;
+    const name = gate.querySelector<HTMLElement>('[data-gate-name]')!;
+    const count = gate.querySelector<HTMLElement>('[data-gate-count]')!;
+    const N = trucks.length;
+    gate.classList.add('gate--live');
+
+    let W = 0, P = 0, G = 0;
+    const measure = () => {
+      W = trucks[0].offsetWidth;
+      P = W + Math.max(28, W * 0.09);
+      const sw = scene.clientWidth;
+      G = Math.min(sw - 28, Math.max(sw * 0.6, W + 18));        // where a waiting truck's nose stops
+      portal.style.left = `${G}px`;
+      scene.style.setProperty('--gx', `${G + 16}px`);
+    };
+    measure();
+    new ResizeObserver(measure).observe(scene);
+
+    let t = 0, last = 0, raf = 0, seen = -1, visible = false, hover = false;
+    const frame = (now: number) => {
+      raf = 0;
+      if (last) t += Math.min(0.05, (now - last) / 1000);
+      last = now;
+      const n = Math.floor(t / STEP), u = t - n * STEP;
+      let s = n, arm = 0, st = 'Next';
+      if (u < DWELL) arm = n > 0 && u < LOWER ? 1 - ease(u / LOWER) : 0;
+      else if (u < DWELL + LIFT) { arm = ease((u - DWELL) / LIFT); st = 'Released'; }
+      else { arm = 1; st = 'Released'; s = n + ease((u - DWELL - LIFT) / DRIVE); }
+      // every truck from the stop position; ones that have left wrap round to the back of the queue
+      trucks.forEach((el, k) => {
+        let rel = (((k - s) % N) + N) % N;
+        if (rel > N - 2) rel -= N;
+        el.style.transform = `translate3d(${G - W - rel * P}px,0,0)`;
+      });
+      gate.style.setProperty('--arm', String(arm));
+      const k = n % N;
+      if (k !== seen || state.textContent !== st) {
+        if (st === 'Released' && state.textContent !== st) count.textContent = String(n + 1).padStart(4, '0');
+        seen = k;
+        state.textContent = st;
+        name.textContent = trucks[k].dataset.name!;
+        gate.classList.toggle('is-open', st === 'Released');
+      }
+      if (visible && !hover) raf = requestAnimationFrame(frame);
+    };
+    const run = () => { if (!raf && visible && !hover) { last = 0; raf = requestAnimationFrame(frame); } };
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }, { rootMargin: '60px' }).observe(scene);
+    scene.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') hover = true; });
+    scene.addEventListener('pointerleave', () => { hover = false; run(); });
+    frame(performance.now());
+  });
+</script>
+
+<style>
+  .gatev {
+    --band: #0E1628;
+    background: var(--band);
+    padding-block: clamp(4rem, 2.5rem + 5vw, 7.5rem) clamp(3rem, 2rem + 4vw, 6rem);
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .gatev { --band: #0A1120; }
+
+  /* ------------------------------------------------------------ a truck with a painted box */
+  .trk { position: relative; list-style: none; aspect-ratio: 3.4693; }   /* truck 3.934:1 plus the box riding above it */
+  .trk :global(picture) { display: contents; }
+  .trk :global(.trk__img) { position: absolute; left: 0; bottom: 0; width: 100%; height: auto; display: block; }
+  .trk__box { position: absolute; left: 2.3%; width: 76.8%; top: 0; height: 64.5%; display: grid; place-items: center; }
+  .trk__box :global(.trk__boximg) { position: absolute; inset: 0; width: 100%; height: 100%; filter: var(--tint); }
+  .trk__decal { position: relative; z-index: 1; display: block; box-sizing: border-box; width: 60%; height: 56%; translate: 3% 0; }   /* fixed box: viewBox-only SVGs have no width of their own */
+  .trk__logo { display: block; width: 100%; height: 100%; object-fit: contain; }
+  /* paint on corrugated steel: the ribs show through a little */
+  .trk__decal::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.07) 0 2px, transparent 2px 9px); }
+  .trk--dark .trk__decal, .trk--plate .trk__decal { width: 54%; height: 62%; padding: 0.4em 0.8em; background: linear-gradient(180deg, #F3EEE1, #E4DCC9); border-radius: 2px; }
+  .trk--dark .trk__logo, .trk--plate .trk__logo { mix-blend-mode: multiply; }
+  .trk--light .trk__logo { opacity: 0.95; }
+  .trk__stencil { position: relative; z-index: 1; display: grid; justify-items: center; text-align: center; font-family: var(--font-mono); font-size: clamp(0.55rem, 0.4rem + 0.45vw, 0.85rem); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-fixed); line-height: 1.2; }
+  .trk__stencil b { font-size: 2.6em; letter-spacing: -0.04em; line-height: 1; }
+
+  /* ------------------------------------------------------------ static: the trucks parked in rows */
+  .gate { padding-inline: var(--gutter); max-width: var(--max); margin-inline: auto; }
+  .gate__lane { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.6rem 1rem; }
+  @media (min-width: 700px) { .gate__lane { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2.2rem 1.6rem; } }
+  @media (min-width: 1100px) { .gate__lane { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .gate__yard, .gate__road, .gate__post, .gate__portal { display: none; }
+
+  /* ------------------------------------------------------------ live: one lane through the out-gate */
+  .gate--live { padding: 0; max-width: none; }
+  .gate--live .gate__scene {
+    --tw: clamp(18.5rem, 12rem + 24vw, 34rem);              /* truck width */
+    --th: calc(var(--tw) / 3.4693);
+    position: relative;
+    height: calc(var(--th) + clamp(5.5rem, 4rem + 4vw, 8rem));
+  }
+  .gate--live .gate__lane { display: block; position: absolute; left: 0; right: 0; bottom: clamp(1.2rem, 0.8rem + 1vw, 2rem); height: var(--th); }
+  .gate--live .trk { position: absolute; left: 0; bottom: 0; width: var(--tw); will-change: transform; }
+
+  /* road and yard */
+  .gate--live .gate__road { display: block; position: absolute; left: 0; right: 0; bottom: 0; height: clamp(2.2rem, 1.6rem + 1.6vw, 3.4rem); background: linear-gradient(180deg, #1A2232, #121927); border-top: 1px solid rgb(243 238 226 / 0.12); }
+  .gate--live .gate__road::after { content: ''; position: absolute; left: 0; right: 0; bottom: 30%; height: 3px; background: repeating-linear-gradient(90deg, rgb(243 238 226 / 0.35) 0 34px, transparent 34px 70px); }
+  .gate--live .gate__yard {
+    display: block; position: absolute; left: 0; right: 0; bottom: clamp(2.2rem, 1.6rem + 1.6vw, 3.4rem); height: 70%;
+    background:
+      repeating-linear-gradient(90deg, rgb(243 238 226 / 0.09) 0 1px, transparent 1px 14px) left bottom / 100% 34% no-repeat,   /* fence */
+      linear-gradient(rgb(243 238 226 / 0.12), rgb(243 238 226 / 0.12)) left calc(100% - 34%) / 100% 1px no-repeat,
+      linear-gradient(90deg, #18233A 0 9%, transparent 9% 11%, #1C2941 11% 22%, transparent 22% 25%, #162038 25% 33%, transparent 33% 58%, #1A2640 58% 70%, transparent 70% 72%, #172238 72% 86%, transparent 86%) left bottom / 100% 62% no-repeat,
+      linear-gradient(90deg, transparent 0 4%, #1A2640 4% 15%, transparent 15% 27%, #18233A 27% 39%, transparent 39% 62%, #1B2842 62% 77%, transparent 77% 88%, #18233A 88% 97%, transparent 97%) left bottom / 100% 88% no-repeat;
+    opacity: 0.9;
+  }
+
+  /* the portal: beam with the LED readout, posts either side of the lane, barrier on the near side */
+  .gate--live .gate__portal { display: block; position: absolute; top: 0; bottom: 0; width: 0; z-index: 2; pointer-events: none; }
+  .gate__beam {
+    position: absolute; top: 0; left: calc(var(--tw) * -0.5); width: calc(var(--tw) * 0.62); transform: translateX(10%);
+    display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.6rem;
+    padding: 0.5rem 0.7rem; border-radius: 3px;
+    background: linear-gradient(180deg, #2A3242, #1B2230); box-shadow: 0 8px 18px rgb(0 0 0 / 0.45), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+    font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .gate__label, .gate__count { font-size: 0.62rem; color: var(--on-dark-2); white-space: nowrap; }
+  .gate__count b { color: var(--signal); font-weight: 600; }
+  .gate__led { display: grid; min-width: 0; padding: 0.3rem 0.55rem; border-radius: 2px; background: #07090D; box-shadow: inset 0 0 8px rgb(0 0 0 / 0.8); }
+  .gate__state { font-size: 0.58rem; color: rgb(240 162 2 / 0.75); }
+  .gate__name { font-size: clamp(0.72rem, 0.6rem + 0.4vw, 0.95rem); color: var(--signal); text-shadow: 0 0 8px rgb(240 162 2 / 0.6); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gate--live.is-open .gate__state { color: #6BD69B; }
+  .gate--live .gate__post { display: block; position: absolute; width: 12px; border-radius: 2px; background: linear-gradient(90deg, #3A4354, #586276 45%, #2A3140); }
+  .gate__post--back { top: 2.4rem; bottom: calc(clamp(2.2rem, 1.6rem + 1.6vw, 3.4rem) + 6px); }
+  .gate--live .gate__post--back { left: var(--gx, 60%); opacity: 0.7; }
+  .gate__post--front { top: 2.4rem; bottom: 0.4rem; left: 14px; z-index: 1; }
+  .gate__barrier { position: absolute; left: 20px; bottom: calc(var(--th) * 0.42 + clamp(1.2rem, 0.8rem + 1vw, 2rem)); width: calc(var(--tw) * 0.3); transform-origin: calc(100% - 4%) 50%; translate: -100% 0; rotate: calc(var(--arm, 0) * 84deg); }
+  .gate__barrier :global(picture) { display: contents; }
+  .gate__barrier :global(.gate__arm) { display: block; width: 100%; height: auto; transform: scaleX(-1); filter: drop-shadow(0 3px 3px rgb(0 0 0 / 0.5)); }
+  .gate__lamp { position: absolute; left: 10px; top: 3.2rem; width: 20px; height: 20px; border-radius: 50%; background: #E3402F; box-shadow: 0 0 14px #E3402F; z-index: 2; transition: background 0.2s, box-shadow 0.2s; }
+  .gate--live.is-open .gate__lamp { background: #4FD18B; box-shadow: 0 0 14px #4FD18B; }
+  @media (max-width: 699px) {
+    .gate__beam { left: auto; right: -14px; transform: none; width: min(15rem, 80vw); }
+    .gate__label { display: none; }
+  }
+</style>

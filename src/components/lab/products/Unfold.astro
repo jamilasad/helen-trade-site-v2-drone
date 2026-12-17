@@ -1,0 +1,215 @@
+---
+/*
+  Lab 3 · Unfold. The box is the brochure. A real 3D container (CSS 3D; its outside faces are the site's own
+  container photos, recoloured per category) stands on the floor. Pick a cargo and it folds flat like a carton
+  net while the camera swings overhead: the roof and the far wall fold back, the near wall folds forward, the ends
+  drop. What is left is one flat sheet whose panels are the manifest: roof = name and HS chapters, far wall = the
+  products, floor = what it is for, near wall = the draft papers and the way to ask.
+  - Readable layer: a 16-tab tablist; each tabpanel is one net, and the net's panels are ordinary text in reading
+    order (roof, wall, floor, wall). The two end flaps are decoration.
+  - Phones: the same net, shorter box; the end flaps fall away off-screen.
+  - Reduced motion / no html.motion: the nets are simply flat. No JS: sixteen flat cards, no 3D.
+*/
+import { categories } from '../../../data/site';
+import Load from './Load.astro';
+import { boxNo, n2, light } from './shared';
+---
+<div class="uf" data-uf>
+  <div class="wrap uf__head">
+    <p class="eyebrow">What we clear</p>
+    <h3 class="uf__title">Open any box flat. The manifest is written on the inside.</h3>
+    <p class="uf__lede">{categories.length} cargo types we clear week in, week out. Pick one and its box unfolds.</p>
+  </div>
+
+  <div class="wrap">
+    <p class="uf__pk" id="uf-pk">Pick a box · {categories.length}</p>
+    <div class="uf__tabs" role="tablist" aria-labelledby="uf-pk">
+      {categories.map((c, i) => (
+        <button class="uf__tab" type="button" role="tab" id={`uf-tab-${c.id}`} aria-controls={`uf-pan-${c.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1} style={`--tint:${c.tint}`}>
+          <span class="uf__end" aria-hidden="true"></span><span>{c.name}</span>
+        </button>
+      ))}
+    </div>
+
+    <div class="uf__stage">
+      {categories.map((c, i) => (
+        <section class:list={['uf__pan', { 'is-light': light.has(c.id) }]} role="tabpanel" id={`uf-pan-${c.id}`} aria-labelledby={`uf-tab-${c.id}`} tabindex="0" style={`--tint:${c.tint}`}>
+          <div class="uf__cam">
+            <div class="uf__net">
+              <div class="f uf__n">
+                <div class="f uf__roof">
+                  <i class="f__out f__out--top" aria-hidden="true"></i>
+                  <div class="f__in f__in--roof">
+                    <p class="uf__k"><span>{boxNo(c, i)}</span><span>HS {c.hs}</span></p>
+                    <h4 class="uf__t">{c.name}</h4>
+                    <p class="uf__d">{c.blurb}</p>
+                  </div>
+                </div>
+                <i class="f__out f__out--side f__out--n" aria-hidden="true"></i>
+                <div class="f__in f__in--wall">
+                  <p class="uf__lab">Inside</p>
+                  <ol class="uf__list">{c.products.map((p, j) => <li><span class="uf__n2" aria-hidden="true">{n2(j + 1)}</span><span>{p}</span></li>)}</ol>
+                </div>
+              </div>
+              <div class="f uf__floor">
+                <div class="f__in f__in--floor">
+                  <Load id={c.id} sizes="(min-width: 760px) 52rem, 200vw" class="uf__load" />
+                  <p class="uf__lab uf__lab--floor">On the floor</p>
+                </div>
+              </div>
+              <div class="f uf__s">
+                <i class="f__out f__out--side f__out--s" aria-hidden="true"></i>
+                <div class="f__in f__in--wall">
+                  <p class="uf__lab">Papers on top of the usual set <span class="confirm">draft</span></p>
+                  <ul class="uf__docs">{c.docs.map((d) => <li>{d}</li>)}</ul>
+                  <a class="uf__go" href={`/contact/?cargo=${c.id}`}>Ask about {c.name.toLowerCase()} <span aria-hidden="true">→</span></a>
+                </div>
+              </div>
+              <div class="f uf__e uf__e--l" aria-hidden="true"><i class="f__out f__out--end f__out--el"></i><div class="f__in f__in--end"><b>{n2(i + 1)}</b><span>of {categories.length}</span></div></div>
+              <div class="f uf__e uf__e--r" aria-hidden="true"><i class="f__out f__out--end f__out--er"></i><div class="f__in f__in--end"><span>HS</span><b>{c.hs.replace(/\D.*/, '')}</b></div></div>
+            </div>
+          </div>
+        </section>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  import { tabs, motionOn } from './tabs';
+  const root = document.querySelector<HTMLElement>('[data-uf]');
+  if (root) {
+    const nets = [...root.querySelectorAll<HTMLElement>('.uf__net')];
+    let run = 0;
+    const play = (i: number) => {
+      const id = ++run;
+      const net = nets[i];
+      if (!motionOn()) { net.classList.remove('is-shut', 'is-snap'); return; }
+      net.classList.add('is-snap', 'is-shut');             // stand the box up at once…
+      void net.offsetWidth;
+      net.classList.remove('is-snap');
+      setTimeout(() => { if (id === run) net.classList.remove('is-shut'); }, 520);   // …hold a beat, then unfold
+    };
+    const t = tabs(root, (i, how) => { if (how === 'user') play(i); });
+    t.select(0, 'init');
+    if (motionOn()) {
+      nets[0].classList.add('is-snap', 'is-shut');
+      void nets[0].offsetWidth;
+      nets[0].classList.remove('is-snap');
+      const io = new IntersectionObserver((es) => {
+        if (!es[0].isIntersecting) return;
+        io.disconnect();
+        if (!run) setTimeout(() => { if (!run) nets[t.cur].classList.remove('is-shut'); }, 350);
+      }, { threshold: 0.45 });
+      io.observe(root.querySelector('.uf__stage')!);
+    }
+  }
+</script>
+
+<style>
+  .uf__head { display: grid; gap: 1rem; margin-bottom: clamp(1.5rem, 1rem + 2vw, 3rem); }
+  .uf__title { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; max-width: 16em; text-wrap: balance; }
+  .uf__lede { color: var(--on-dark-2); max-width: 36rem; }
+  @media (min-width: 1000px) {
+    .uf__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 3rem; }
+    .uf__head .eyebrow { grid-column: 1 / -1; }
+  }
+
+  /* ---------------------------------------------------------------- pick (tablist) */
+  .uf__pk { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--on-dark-2); margin-bottom: 0.6rem; }
+  .uf__tabs { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (max-width: 759px) { :global(.uf.is-js) .uf__tabs { flex-wrap: nowrap; overflow-x: auto; padding: 3px 2px 10px; scrollbar-width: thin; scroll-snap-type: x proximity; } }
+  .uf__tab { flex: none; display: flex; align-items: center; gap: 0.5rem; min-height: var(--tap); padding: 0.3rem 0.8rem 0.3rem 0.4rem; border: 1px solid var(--hair); border-radius: 8px; background: rgb(243 238 226 / 0.03); color: var(--on-dark-2); font: inherit; font-size: 0.84rem; cursor: pointer; scroll-snap-align: center; }
+  .uf__tab:hover { color: var(--on-dark); border-color: rgb(243 238 226 / 0.35); }
+  .uf__tab[aria-selected='true'] { color: var(--on-dark); border-color: var(--signal); background: rgb(240 162 2 / 0.12); }
+  .uf__tab:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .uf__end { flex: none; width: 1.5rem; aspect-ratio: 0.863; background: url(/images/container-end-320.webp) center / contain no-repeat; filter: var(--tint); }
+
+  /* ---------------------------------------------------------------- no JS: sixteen plain cards */
+  .uf__stage { margin-top: clamp(1.5rem, 1rem + 2vw, 3rem); container-type: inline-size; }
+  .uf__pan { --ink: #1b2230; color: var(--ink); }
+  .uf__pan + .uf__pan { margin-top: 1.5rem; }
+  .uf__pan:focus-visible { outline: 2px solid var(--signal); outline-offset: 6px; }
+  .f__out, .uf__e { display: none; }
+  .f__in { position: relative; padding: 1rem 1.2rem; }
+  /* inner steel: the site's own container photo under a cream wash, so the corrugation is real */
+  .f__in--roof, .f__in--wall { background: linear-gradient(rgb(240 236 226 / 0.87), rgb(236 231 219 / 0.87)), url(/images/container-side-800.webp) 50% 50% / 100% 100%, #e6e1d5; }
+  .f__in--floor { background: repeating-linear-gradient(0deg, #c9a273 0 33%, #b98f5f 33% 34%); color: #23160c; }
+  /* a painted stripe in the box's own colour along each panel's top edge */
+  .f__in::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 6px; background: #f59b04; filter: var(--tint); }
+  .uf__k { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: #3e4b47; }
+  .uf__t { font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.6rem); line-height: 1; letter-spacing: -0.03em; font-weight: 600; text-transform: uppercase; margin-top: 0.35rem; text-wrap: balance; }
+  .uf__lab { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase; color: #3e4b47; display: flex; gap: 0.5rem; align-items: center; }
+  .f__in--floor .uf__lab { color: #3b2817; }
+  .uf__lab--floor { position: relative; z-index: 1; justify-self: start; align-self: end; padding: 0.2rem 0.5rem; border-radius: 2px; background: rgb(246 241 228 / 0.9); }
+  .f__in--floor :global(.uf__load) { aspect-ratio: auto; margin-bottom: 0.5rem; }
+  .f__in--floor :global(.uf__load)::before, .f__in--floor :global(.uf__load)::after { display: none; }
+  .f__in--floor :global(.uf__load img) { position: static; width: 100%; height: auto; }
+  .uf__pan .confirm { color: var(--ink) !important; border-color: var(--ink) !important; }
+  .uf__list { list-style: none; margin: 0.45rem 0 0; padding: 0; columns: 2; column-gap: 1.25rem; font-size: 0.86rem; line-height: 1.2; font-weight: 500; }
+  .uf__list li { display: grid; grid-template-columns: 1.5rem 1fr; padding: 0.22rem 0; break-inside: avoid; }
+  .uf__n2 { font-family: var(--font-mono); font-size: 0.64rem; color: #8a5a00; padding-top: 0.2em; }
+  .uf__d { margin-top: 0.45rem; font-size: 0.95rem; line-height: 1.3; max-width: 44rem; color: #3e4b47; }
+  .uf__docs { list-style: none; margin: 0.45rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.35rem; }
+  .uf__docs li { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.22rem 0.6rem; border-radius: 999px; border: 1px solid rgb(27 34 48 / 0.45); background: rgb(255 255 255 / 0.4); }
+  .uf__go { display: inline-block; margin-top: 0.6rem; color: #0b5d4b; font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; }
+  .uf__go:hover { color: #10201c; }
+  .uf__go:focus-visible { outline: 2px solid #0b5d4b !important; outline-offset: 2px; }
+
+  /* ---------------------------------------------------------------- with JS: the 3D net */
+  :global(.uf.is-js) .uf__pan { --H: 10.75rem; --L: 100cqw; padding-block: 0.5rem 1.5rem; margin-top: 0; }
+  @container (min-width: 760px) { :global(.uf.is-js) .uf__pan { --H: 11.5rem; --L: min(52rem, calc(100cqw - 2 * var(--H) - 1rem)); } }
+  :global(.uf.is-js) .uf__cam { display: grid; justify-content: center; perspective: 2400px; perspective-origin: 50% 45%; }
+  :global(.uf.is-js) .uf__net { position: relative; width: calc(var(--L) + 2 * var(--H)); height: calc(4 * var(--H)); transform-style: preserve-3d; transform-origin: 50% 62.5%; }
+  :global(.uf.is-js) .f { position: absolute; transform-style: preserve-3d; }
+  :global(.uf.is-js) .uf__n { left: var(--H); top: var(--H); width: var(--L); height: var(--H); transform-origin: 50% 100%; }
+  :global(.uf.is-js) .uf__roof { left: 0; top: calc(-1 * var(--H)); width: 100%; height: var(--H); transform-origin: 50% 100%; }
+  :global(.uf.is-js) .uf__floor { left: var(--H); top: calc(2 * var(--H)); width: var(--L); height: var(--H); }
+  :global(.uf.is-js) .uf__s { left: var(--H); top: calc(3 * var(--H)); width: var(--L); height: var(--H); transform-origin: 50% 0; }
+  :global(.uf.is-js) .uf__e { display: block; top: calc(2 * var(--H)); width: var(--H); height: var(--H); }
+  :global(.uf.is-js) .uf__e--l { left: 0; transform-origin: 100% 50%; }
+  :global(.uf.is-js) .uf__e--r { left: calc(var(--H) + var(--L)); transform-origin: 0 50%; }
+  :global(.uf.is-js) .f__in, :global(.uf.is-js) .f__out { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  :global(.uf.is-js) .f__in { overflow: hidden; box-shadow: inset 0 0 0 1px rgb(27 34 48 / 0.35); display: grid; align-content: center; }
+  :global(.uf.is-js) .f__in--floor { box-shadow: inset 0 0 0 1px rgb(27 34 48 / 0.35), inset 0 0 40px rgb(60 30 0 / 0.25); padding: 0; align-content: stretch; }
+  :global(.uf.is-js) .f__in--floor::before { display: none; }
+  :global(.uf.is-js) .f__in--floor :global(.uf__load) { position: absolute; inset: 0; margin: 0; }
+  :global(.uf.is-js) .f__in--floor :global(.uf__load img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 0 50%; }
+  :global(.uf.is-js) .uf__lab--floor { margin: 0 0 0.6rem 0.7rem; }
+  /* outside faces: back to back with the inside, each turned so the photo is upright from outside (see notes in the code) */
+  :global(.uf.is-js) .f__out { display: block; filter: var(--tint); background-color: #e9940a; background-size: 100% 100%; }   /* the photos have soft clear edges: paint the steel under them */
+  .f__out--side { background-image: url(/images/container-side-800.webp); }
+  .f__out--top { background-image: url(/images/drone/container-600.webp); }
+  .f__out--end { background-image: url(/images/container-end-320.webp); }
+  :global(.uf.is-js) .f__out--n { transform: rotateY(180deg); }
+  :global(.uf.is-js) .f__out--s, :global(.uf.is-js) .f__out--top { transform: rotateX(180deg); }
+  :global(.uf.is-js) .f__out--el { transform: rotateZ(-90deg) rotateY(180deg); }
+  :global(.uf.is-js) .f__out--er { transform: rotateZ(90deg) rotateY(180deg); }
+  .f__in--end { display: grid; place-items: center; align-content: center; text-align: center; background: linear-gradient(rgb(240 236 226 / 0.87), rgb(236 231 219 / 0.87)), url(/images/container-end-320.webp) 50% 50% / 100% 100%, #e6e1d5; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: 0.7rem; color: #3e4b47; }
+  .f__in--end b { font-size: 3.4rem; line-height: 1; letter-spacing: -0.04em; color: var(--ink); }
+  @container (min-width: 760px) {
+    .uf__list { columns: 3; font-size: 0.95rem; }
+    :global(.uf.is-js) .f__in { padding: 1rem 1.6rem; }
+  }
+  @container (max-width: 759px) {
+    :global(.uf.is-js) .f__in { padding: 0.8rem 0.9rem; }
+    .uf__list { font-size: 0.8rem; column-gap: 0.8rem; }
+    .uf__d { font-size: 0.86rem; }
+    :global(.uf.is-js) .uf__net:not(.is-shut) .uf__e { opacity: 0; }                  /* the end flaps fall away off-screen */
+  }
+
+  /* shut: every panel folded up about its hinge, and the camera off to one side */
+  :global(.uf.is-js) .uf__net.is-shut { transform: translateY(calc(-0.35 * var(--H))) rotateX(60deg) rotateZ(30deg) scale(1.12); }
+  :global(.uf.is-js) .uf__net.is-shut .uf__n, :global(.uf.is-js) .uf__net.is-shut .uf__roof { transform: rotateX(-90deg); }
+  :global(.uf.is-js) .uf__net.is-shut .uf__s { transform: rotateX(90deg); }
+  :global(.uf.is-js) .uf__net.is-shut .uf__e--l { transform: rotateY(90deg); }
+  :global(.uf.is-js) .uf__net.is-shut .uf__e--r { transform: rotateY(-90deg); }
+  :global(.uf.is-js) .uf__net.is-shut .uf__e { opacity: 1; }
+  :global(html.motion) :global(.uf.is-js) .uf__net { transition: transform 1.25s cubic-bezier(.62, 0, .2, 1); }
+  :global(html.motion) :global(.uf.is-js) .f { transition: transform 1.05s cubic-bezier(.55, 0, .2, 1), opacity 0.5s 0.7s; }
+  :global(html.motion) :global(.uf.is-js) .uf__roof { transition-delay: 0s, 0.7s; }
+  :global(html.motion) :global(.uf.is-js) .uf__n, :global(html.motion) :global(.uf.is-js) .uf__s { transition-delay: 0.16s, 0.7s; }
+  :global(html.motion) :global(.uf.is-js) .uf__e { transition-delay: 0.3s, 0.9s; }
+  :global(.uf.is-js) .uf__net.is-snap, :global(.uf.is-js) .uf__net.is-snap .f { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) { .uf__net, .f { transition: none !important; } }
+</style>

@@ -1,0 +1,50 @@
+---
+/*
+  Hero lab: a small switcher pinned to the bottom left while the hero is on screen, to jump between the variants and
+  the current home hero. Lab only; it fades away once the hero has scrolled off.
+*/
+interface Props { current: 1 | 2 | 3 }
+const { current } = Astro.props;
+const items = [
+  { n: 1, href: '/lab/hero-1/', label: 'Descent' },
+  { n: 2, href: '/lab/hero-2/', label: 'Night shift' },
+  { n: 3, href: '/lab/hero-3/', label: 'Desk view' },
+];
+---
+<nav class="labsw" aria-label="Hero lab variants">
+  <a class="labsw__home" href="/lab/hero/">Hero lab</a>
+  {items.map((i) => (
+    <a href={i.href} aria-current={i.n === current ? 'page' : undefined}><b>{i.n}</b> <span>{i.label}</span></a>
+  ))}
+  <a href="/" class="labsw__now">Current</a>
+</nav>
+
+<script>
+  const sw = document.querySelector<HTMLElement>('.labsw');
+  const hero = document.getElementById('top');
+  if (sw && hero) {
+    new IntersectionObserver((es) => sw.classList.toggle('is-away', !es[0].isIntersecting), { threshold: 0 }).observe(hero);
+  }
+</script>
+
+<style>
+  .labsw {
+    position: fixed; z-index: 70; left: 12px; bottom: 12px;
+    display: flex; align-items: center; gap: 2px; padding: 4px;
+    border-radius: 999px; background: rgb(8 14 20 / 0.72); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    border: 1px solid rgb(255 255 255 / 0.14);
+    font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.03em; text-transform: uppercase;
+    transition: opacity 0.3s var(--ease), transform 0.3s var(--ease);
+  }
+  .labsw.is-away { opacity: 0; transform: translateY(8px); pointer-events: none; }
+  .labsw a { color: rgb(245 242 234 / 0.82); text-decoration: none; padding: 0.42rem 0.7rem; border-radius: 999px; white-space: nowrap; }
+  .labsw a:hover { background: rgb(255 255 255 / 0.1); color: #fff; }
+  .labsw a[aria-current='page'] { background: #F7B544; color: #10201C; }
+  .labsw b { font-weight: 600; }
+  .labsw__home { color: #F7B544 !important; }
+  @media (max-width: 699px) {
+    .labsw { left: 8px; right: 8px; bottom: 8px; justify-content: space-between; }
+    .labsw span, .labsw__home { display: none; }
+    .labsw a { padding: 0.42rem 0.8rem; }
+  }
+</style>

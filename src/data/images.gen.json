@@ -1,0 +1,732 @@
+{
+  "hero-harbour": {
+    "widths": [
+      1920,
+      1280,
+      960
+    ],
+    "ratio": 1.77778,
+    "avg": "#9ca1aa",
+    "alpha": false,
+    "standin": false
+  },
+  "j1-still": {
+    "widths": [
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#9a9796",
+    "alpha": false,
+    "standin": false
+  },
+  "j2-still": {
+    "widths": [
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#a69a95",
+    "alpha": false,
+    "standin": false
+  },
+  "j3-still": {
+    "widths": [
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#b3a194",
+    "alpha": false,
+    "standin": false
+  },
+  "j4-still": {
+    "widths": [
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#93857e",
+    "alpha": false,
+    "standin": false
+  },
+  "j5-still": {
+    "widths": [
+      1920,
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#998b77",
+    "alpha": false,
+    "standin": false
+  },
+  "hero-harbour-m": {
+    "widths": [
+      1080,
+      750,
+      480
+    ],
+    "ratio": 0.8,
+    "avg": "#849aaf",
+    "alpha": false,
+    "standin": false
+  },
+  "j1-plate": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.5,
+    "avg": "#a3a9af",
+    "alpha": false,
+    "standin": false
+  },
+  "j2-plate": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.5,
+    "avg": "#a79c9b",
+    "alpha": false,
+    "standin": false
+  },
+  "j3-plate": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.5,
+    "avg": "#baaca6",
+    "alpha": false,
+    "standin": false
+  },
+  "j4-plate": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.5,
+    "avg": "#978885",
+    "alpha": false,
+    "standin": false
+  },
+  "j5-aerial": {
+    "widths": [
+      1080,
+      720
+    ],
+    "ratio": 0.56221,
+    "avg": "#606948",
+    "alpha": false,
+    "standin": false
+  },
+  "ship-side": {
+    "widths": [
+      1600,
+      1100
+    ],
+    "ratio": 3.9604,
+    "avg": "#66514e",
+    "alpha": true,
+    "standin": false
+  },
+  "container-end": {
+    "widths": [
+      480,
+      320
+    ],
+    "ratio": 0.86331,
+    "avg": "#d88c18",
+    "alpha": true,
+    "standin": false
+  },
+  "spreader-end": {
+    "widths": [
+      480,
+      320
+    ],
+    "ratio": 0.96774,
+    "avg": "#c4910c",
+    "alpha": true,
+    "standin": false
+  },
+  "trolley-side": {
+    "widths": [
+      480,
+      320
+    ],
+    "ratio": 2.02532,
+    "avg": "#416994",
+    "alpha": true,
+    "standin": false
+  },
+  "truck-side": {
+    "widths": [
+      1100,
+      760
+    ],
+    "ratio": 3.72881,
+    "avg": "#bc8126",
+    "alpha": true,
+    "standin": false
+  },
+  "truck-front": {
+    "widths": [
+      640,
+      440
+    ],
+    "ratio": 0.74419,
+    "avg": "#807867",
+    "alpha": true,
+    "standin": false
+  },
+  "barrier-arm": {
+    "widths": [
+      900,
+      600
+    ],
+    "ratio": 17.30769,
+    "avg": "#df7973",
+    "alpha": true,
+    "standin": false
+  },
+  "truck-top": {
+    "widths": [
+      360,
+      240
+    ],
+    "ratio": 0.20737,
+    "avg": "#dc8f25",
+    "alpha": true,
+    "standin": false
+  },
+  "svc-import": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#9a8c87",
+    "alpha": false,
+    "standin": false
+  },
+  "svc-export": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#9b887c",
+    "alpha": false,
+    "standin": false
+  },
+  "svc-transport": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#958569",
+    "alpha": false,
+    "standin": false
+  },
+  "svc-air": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#a89894",
+    "alpha": false,
+    "standin": false
+  },
+  "svc-icd": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#a39590",
+    "alpha": false,
+    "standin": false
+  },
+  "stn-chattogram": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#8a8780",
+    "alpha": false,
+    "standin": false
+  },
+  "stn-dhaka-airport": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#a89991",
+    "alpha": false,
+    "standin": false
+  },
+  "stn-icd-kamalapur": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#a69085",
+    "alpha": false,
+    "standin": false
+  },
+  "stn-pangaon": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#a89c93",
+    "alpha": false,
+    "standin": false
+  },
+  "band-quay-wide": {
+    "widths": [
+      1920,
+      1280,
+      768
+    ],
+    "ratio": 2.33293,
+    "avg": "#b5b5bc",
+    "alpha": false,
+    "standin": false
+  },
+  "guide-documents": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#b09474",
+    "alpha": false,
+    "standin": false
+  },
+  "guide-port-yard": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#837265",
+    "alpha": false,
+    "standin": false
+  },
+  "nf-lost-container": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#ccaa7a",
+    "alpha": false,
+    "standin": false
+  },
+  "map-texture": {
+    "widths": [
+      1024,
+      640
+    ],
+    "ratio": 1.0,
+    "avg": "#5b7425",
+    "alpha": false,
+    "standin": false
+  },
+  "hero-harbour-night": {
+    "widths": [
+      1920,
+      1280,
+      960
+    ],
+    "ratio": 1.77943,
+    "avg": "#1b385d",
+    "alpha": false,
+    "standin": false
+  },
+  "hero-harbour-m-night": {
+    "widths": [
+      1080,
+      750,
+      480
+    ],
+    "ratio": 0.8,
+    "avg": "#153457",
+    "alpha": false,
+    "standin": false
+  },
+  "j1-still-night": {
+    "widths": [
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#36425e",
+    "alpha": false,
+    "standin": false
+  },
+  "j2-still-night": {
+    "widths": [
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#474e60",
+    "alpha": false,
+    "standin": false
+  },
+  "j3-still-night": {
+    "widths": [
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#6a6a6e",
+    "alpha": false,
+    "standin": false
+  },
+  "j4-still-night": {
+    "widths": [
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#64636b",
+    "alpha": false,
+    "standin": false
+  },
+  "j5-still-night": {
+    "widths": [
+      1920,
+      1536,
+      1024,
+      768,
+      480
+    ],
+    "ratio": 1.5,
+    "avg": "#58564d",
+    "alpha": false,
+    "standin": false
+  },
+  "j1-plate-night": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.5,
+    "avg": "#224b77",
+    "alpha": false,
+    "standin": false
+  },
+  "j2-plate-night": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.5,
+    "avg": "#828871",
+    "alpha": false,
+    "standin": true
+  },
+  "j3-plate-night": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.5,
+    "avg": "#848972",
+    "alpha": false,
+    "standin": true
+  },
+  "j4-plate-night": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.5,
+    "avg": "#828871",
+    "alpha": false,
+    "standin": true
+  },
+  "j5-aerial-night": {
+    "widths": [
+      1080,
+      720
+    ],
+    "ratio": 0.5625,
+    "avg": "#828871",
+    "alpha": false,
+    "standin": true
+  },
+  "band-quay-wide-night": {
+    "widths": [
+      1920,
+      1280,
+      768
+    ],
+    "ratio": 2.33293,
+    "avg": "#1e3c62",
+    "alpha": false,
+    "standin": false
+  },
+  "hero-clouds": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.77943,
+    "avg": "#050403",
+    "alpha": false,
+    "standin": false
+  },
+  "hero-glitter": {
+    "widths": [
+      1920,
+      1280
+    ],
+    "ratio": 1.77943,
+    "avg": "#040302",
+    "alpha": false,
+    "standin": false
+  },
+  "truck-side-empty": {
+    "widths": [
+      1200,
+      800
+    ],
+    "ratio": 3.93443,
+    "avg": "#64625d",
+    "alpha": true,
+    "standin": false
+  },
+  "container-side": {
+    "widths": [
+      1200,
+      800
+    ],
+    "ratio": 4.12371,
+    "avg": "#f59b04",
+    "alpha": true,
+    "standin": false
+  },
+  "spreader-side": {
+    "widths": [
+      1200,
+      800
+    ],
+    "ratio": 3.72671,
+    "avg": "#d48c10",
+    "alpha": true,
+    "standin": false
+  },
+  "truck-wheel": {
+    "widths": [
+      512,
+      256
+    ],
+    "ratio": 0.98084,
+    "avg": "#504d4b",
+    "alpha": true,
+    "standin": false
+  },
+  "container-doors": {
+    "widths": [
+      1536,
+      1024,
+      768
+    ],
+    "ratio": 1.5,
+    "avg": "#d68a18",
+    "alpha": false,
+    "standin": false
+  },
+  "cloth-khadi": {
+    "widths": [
+      768,
+      512
+    ],
+    "ratio": 1.0,
+    "avg": "#e1d6bf",
+    "alpha": false,
+    "standin": false
+  },
+  "cloth-indigo": {
+    "widths": [
+      768,
+      512
+    ],
+    "ratio": 1.0,
+    "avg": "#181f2e",
+    "alpha": false,
+    "standin": false
+  },
+  "hero-aerial": {
+    "widths": [
+      1664,
+      1280,
+      960,
+      640
+    ],
+    "ratio": 1.77778,
+    "avg": "#666d74",
+    "alpha": false,
+    "standin": false
+  },
+  "hero-aerial-night": {
+    "widths": [
+      1664,
+      1280,
+      960,
+      640
+    ],
+    "ratio": 1.77778,
+    "avg": "#3d3f41",
+    "alpha": false,
+    "standin": false
+  },
+  "crane-load-40": {
+    "widths": [
+      1400,
+      1000,
+      700
+    ],
+    "ratio": 1.28913,
+    "avg": "#d8862e",
+    "alpha": true,
+    "standin": false
+  },
+  "sector-garments": {
+    "widths": [
+      1600,
+      1200,
+      800,
+      500
+    ],
+    "ratio": 1.49953,
+    "avg": "#998471",
+    "alpha": false,
+    "standin": false
+  },
+  "sector-machinery": {
+    "widths": [
+      1600,
+      1200,
+      800,
+      500
+    ],
+    "ratio": 1.49953,
+    "avg": "#ac9d95",
+    "alpha": false,
+    "standin": false
+  },
+  "sector-construction": {
+    "widths": [
+      1600,
+      1200,
+      800,
+      500
+    ],
+    "ratio": 1.49953,
+    "avg": "#a59d98",
+    "alpha": false,
+    "standin": false
+  },
+  "sector-trading": {
+    "widths": [
+      1600,
+      1200,
+      800,
+      500
+    ],
+    "ratio": 1.49953,
+    "avg": "#a1846d",
+    "alpha": false,
+    "standin": false
+  },
+  "about-river": {
+    "widths": [
+      1920,
+      1280,
+      768
+    ],
+    "ratio": 2.33293,
+    "avg": "#acadb2",
+    "alpha": false,
+    "standin": false
+  },
+  "contact-desk": {
+    "widths": [
+      1920,
+      1280,
+      768
+    ],
+    "ratio": 2.33293,
+    "avg": "#a98d69",
+    "alpha": false,
+    "standin": false
+  },
+  "guide-process": {
+    "widths": [
+      1280,
+      960,
+      640,
+      480
+    ],
+    "ratio": 1.50059,
+    "avg": "#9a8168",
+    "alpha": false,
+    "standin": false
+  }
+}

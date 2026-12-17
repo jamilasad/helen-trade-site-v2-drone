@@ -1,0 +1,578 @@
+---
+/*
+  Station map in Nakshi kantha style (home page, Stations section).
+  The real outline of Bangladesh and its main rivers (Natural Earth 1:10m, public domain; projected and
+  simplified by scripts/bd_map.py into src/data/bd-map.gen.json) are sewn in running stitch on indigo
+  handloom cloth, the night view, in both themes (texture: art-prompts/63; the khadi tile, 62, is unused here).
+  Stations are lazy-daisy flowers, offices are small cross-stitch squares. The Dhaka stations sit within
+  a few kilometres of each other, so a round embroidery hoop in the Bay of Bengal shows them enlarged.
+  The outline and rivers stitch in as the cloth scrolls up (scroll-driven where supported). The amber routes
+  are sewn stitch by stitch, in order along each route, once the map is well in view (time-driven, so every
+  stitch can be seen): each route's stitch pattern is fitted to a whole number of stitches, its mask grows
+  one stitch per step (steps(n)), and a needle leads it, dipping once per stitch. Without html.motion
+  everything is simply drawn.
+  Labels are HTML over the SVG so they stay real, selectable text in the site fonts.
+  Optional `highlight` dims every station except the one named.
+*/
+import map from '../data/bd-map.gen.json';
+
+interface Props { highlight?: string }
+const { highlight } = Astro.props;
+
+type XY = [number, number];
+const [, , W, H] = map.viewBox;
+const P = map.projection;
+/** lat/lon (degrees) to map units: equirectangular, x scaled by cos(mean latitude) */
+const pt = (lat: number, lon: number): XY => [(lon - P.lon0) * P.kx, (P.lat0 - lat) * P.ky];
+const r1 = (n: number) => Math.round(n * 10) / 10;
+/** Smooth curve through points (Catmull-Rom as cubic Béziers) */
+const smooth = (p: XY[]) => {
+  let d = `M${r1(p[0][0])} ${r1(p[0][1])}`;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i - 1] ?? p[i], b = p[i], c = p[i + 1], e = p[i + 2] ?? c;
+    d += `C${r1(b[0] + (c[0] - a[0]) / 6)} ${r1(b[1] + (c[1] - a[1]) / 6)} ${r1(c[0] - (e[0] - b[0]) / 6)} ${r1(c[1] - (e[1] - b[1]) / 6)} ${r1(c[0])} ${r1(c[1])}`;
+  }
+  return d;
+};
+const pct = (v: number, t: number) => `${((v / t) * 100).toFixed(3)}%`;
+/** Arc length of the smooth() curve through p (each cubic sampled in 24 steps) */
+const lengthOf = (p: XY[]) => {
+  let len = 0;
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i - 1] ?? p[i], b = p[i], c = p[i + 1], e = p[i + 2] ?? c;
+    const c1 = [b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6];
+    const c2 = [c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6];
+    let [px, py] = b;
+    for (let k = 1; k <= 24; k++) {
+      const t = k / 24, u = 1 - t;
+      const x = u * u * u * b[0] + 3 * u * u * t * c1[0] + 3 * u * t * t * c2[0] + t * t * t * c[0];
+      const y = u * u * u * b[1] + 3 * u * u * t * c1[1] + 3 * u * t * t * c2[1] + t * t * t * c[1];
+      len += Math.hypot(x - px, y - py); px = x; py = y;
+    }
+  }
+  return len;
+};
+/* One running stitch plus its gap, in map units, per route type. Each route path gets pathLength = n * 10,
+   so its dash pattern (in tenths of a period, see .rm-amber) repeats exactly n times along it. */
+const PERIOD = { road: 9.4, rail: 5.6, river: 12.6 } as const;
+const route = (id: keyof typeof PERIOD, p: XY[]) => ({ id, d: smooth(p), n: Math.max(4, Math.round(lengthOf(p) / PERIOD[id])) });
+
+/* Places (approximate WGS84). Chattogram port 22.31N 91.80E; head office, Agrabad 22.325N 91.81E;
+   Hazrat Shahjalal airport 23.843N 90.398E; ICD Kamalapur 23.732N 90.426E; Dhaka office,
+   South Kamalapur 23.728N 90.428E; Pangaon ICT, Keraniganj 23.67N 90.36E. */
+const LL = {
+  chattogram: [22.31, 91.8],
+  headOffice: [22.325, 91.81],
+  airport: [23.843, 90.398],
+  kamalapur: [23.732, 90.426],
+  dhakaOffice: [23.728, 90.428],
+  pangaon: [23.67, 90.36],
+} as const;
+const at = (k: keyof typeof LL) => pt(LL[k][0], LL[k][1]);
+
+/* Routes Chattogram to Dhaka (waypoints lat, lon): highway N1 via Feni, Comilla and the Meghna bridge;
+   the railway via Laksam, Comilla, Akhaura, Bhairab and Tongi; barges across the Meghna estuary,
+   up the Meghna and Dhaleshwari to Pangaon. */
+const ROAD: [number, number][] = [[22.31, 91.8], [22.42, 91.79], [22.63, 91.66], [22.8, 91.55], [23.01, 91.4], [23.22, 91.27], [23.45, 91.18], [23.52, 90.93], [23.56, 90.72], [23.64, 90.58], [23.71, 90.47], [23.732, 90.426]];
+const RAIL: [number, number][] = [[22.31, 91.8], [22.45, 91.825], [22.66, 91.7], [22.83, 91.59], [23.01, 91.43], [23.13, 91.24], [23.27, 91.12], [23.46, 91.155], [23.66, 91.14], [23.86, 91.17], [24.05, 90.98], [23.94, 90.74], [23.9, 90.55], [23.86, 90.43], [23.79, 90.42], [23.732, 90.426]];
+const RIVER: [number, number][] = [[22.31, 91.8], [22.25, 91.76], [22.28, 91.55], [22.39, 91.3], [22.53, 91.0], [22.64, 90.83], [22.77, 90.73], [22.9, 90.68], [23.05, 90.63], [23.22, 90.625], [23.38, 90.59], [23.5, 90.565], [23.56, 90.51], [23.61, 90.44], [23.67, 90.36]];
+const routes = [
+  route('road', ROAD.map(([a, b]) => pt(a, b))),
+  route('rail', RAIL.map(([a, b]) => pt(a, b))),
+  route('river', RIVER.map(([a, b]) => pt(a, b))),
+];
+
+/* Dhaka cluster: a small stitched ring on the map, enlarged in a hoop in the Bay of Bengal */
+const ring = { c: pt(23.757, 90.396).map(r1) as XY, r: 17 };
+const hoop = { c: [240, 634] as XY, r: 74, k: 5.5, ll: [23.756, 90.394] as const };
+const hp = (lat: number, lon: number): XY => [
+  hoop.c[0] + (lon - hoop.ll[1]) * P.kx * hoop.k,
+  hoop.c[1] + (hoop.ll[0] - lat) * P.ky * hoop.k,
+];
+const H_AIR = hp(...LL.airport), H_ICD = hp(...LL.kamalapur), H_PAN = hp(...LL.pangaon);
+// The office is a few hundred metres south of the ICD gate: drawn just beside it so the two stay readable.
+const H_OFF: XY = [H_ICD[0] + 10, H_ICD[1] + 10];
+const hoopRoutes = [
+  route('road', [[23.64, 90.64], [23.7, 90.52], [23.713, 90.46], [23.732, 90.426]].map(([a, b]) => hp(a, b))),
+  route('rail', [[23.97, 90.405], [23.9, 90.412], [23.845, 90.421], [23.78, 90.424], [23.732, 90.426]].map(([a, b]) => hp(a, b))),
+  route('river', [[23.56, 90.53], [23.61, 90.45], [23.645, 90.395], [23.67, 90.36]].map(([a, b]) => hp(a, b))),
+];
+/* External tangents between the small ring and the hoop (the "magnifier" threads) */
+const tangents = (() => {
+  const [x1, y1] = ring.c, [x2, y2] = hoop.c;
+  const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), th = Math.atan2(dy, dx);
+  const b = Math.acos((ring.r + 3 - (hoop.r + 6)) / d);
+  return [th + b, th - b].map((a) => {
+    const c = Math.cos(a), s = Math.sin(a);
+    return `M${r1(x1 + (ring.r + 3) * c)} ${r1(y1 + (ring.r + 3) * s)}L${r1(x2 + (hoop.r + 6) * c)} ${r1(y2 + (hoop.r + 6) * s)}`;
+  });
+})();
+
+/* Rivers: Natural Earth names; drawn heavier for the main channels */
+const MAIN = new Set([51, 55, 1138]);
+const rivers = map.rivers.filter((r) => r.name && r.len >= 20).map((r) => ({ d: r.d, major: r.main && MAIN.has(r.rivernum) }));
+
+/* Stations (flowers) and offices (cross-stitch), main map and hoop */
+const CTG = at('chattogram');
+const HO: XY = [CTG[0] + 9, CTG[1] - 8];
+const stations = [
+  { slug: 'chattogram', p: CTG, s: 0.86 },
+  { slug: 'dhaka-airport', p: H_AIR, s: 0.82 },
+  { slug: 'icd-kamalapur', p: H_ICD, s: 0.82 },
+  { slug: 'pangaon', p: H_PAN, s: 0.82 },
+];
+const offices = [{ p: HO, s: 0.9 }, { p: H_OFF, s: 0.95 }];
+const knots = [at('airport'), at('kamalapur'), at('pangaon')].map(([x, y]) => [r1(x), r1(y)]);
+
+/* Labels. x, y in map units; side: where the text sits relative to the anchor. */
+type Label = { slug?: string; name?: string; mode?: string; lic?: string; office?: string; x: number; y: number; side: 'r' | 'l' | 'c' };
+const labels: Label[] = [
+  // Chattogram: one block for the station and the head office beside it, so the two can never collide; it sits
+  // on its plate in the bay just south of the port (to the east there is no room for a plate at the cloth's edge)
+  { slug: 'chattogram', name: 'Chattogram', mode: 'Seaport', lic: '1770/86', office: 'Head office', x: CTG[0] - 2, y: CTG[1] + 46, side: 'c' },
+  { slug: 'dhaka-airport', name: 'Dhaka airport', mode: 'Air cargo', lic: '248/86', x: hoop.c[0] - hoop.r - 12, y: H_AIR[1], side: 'l' },
+  { slug: 'pangaon', name: 'Pangaon', mode: 'River', lic: '424/14', x: hoop.c[0] - hoop.r - 12, y: H_PAN[1], side: 'l' },
+  { slug: 'icd-kamalapur', name: 'ICD Kamalapur', mode: 'Rail', lic: '90/89', x: hoop.c[0] + hoop.r + 12, y: H_ICD[1] - 16, side: 'r' },
+  { office: 'Dhaka office', x: hoop.c[0] + hoop.r + 12, y: H_OFF[1] + 17, side: 'r' },
+];
+/* Leader threads from hoop markers to their labels */
+const leaders = labels.filter((l) => l.slug !== 'chattogram').map((l) => {
+  const m = l.slug === 'dhaka-airport' ? H_AIR : l.slug === 'pangaon' ? H_PAN : l.slug === 'icd-kamalapur' ? H_ICD : H_OFF;
+  const out = l.side === 'l' ? -1 : 1;
+  const x0 = m[0] + out * 9, xe = l.x - out * 4;
+  return `M${r1(x0)} ${r1(m[1])}C${r1(x0 + out * 18)} ${r1(m[1])} ${r1(xe - out * 22)} ${r1(l.y)} ${r1(xe)} ${r1(l.y)}`;
+});
+
+const places = [
+  { t: 'Dhaka', x: ring.c[0] - ring.r - 5, y: ring.c[1] - 9, side: 'l', cls: 'rm-place' },
+  { t: 'Jamuna', x: pt(24.62, 89.62)[0], y: pt(24.62, 89.62)[1], side: 'l', cls: 'rm-river' },
+  { t: 'Padma', x: pt(24.02, 88.92)[0], y: pt(24.02, 88.92)[1], side: 'c', cls: 'rm-river' },
+  { t: 'Meghna', x: pt(22.62, 90.62)[0], y: pt(22.62, 90.62)[1], side: 'l', cls: 'rm-river' },
+  { t: 'Bay of Bengal', x: 410, y: 700, side: 'c', cls: 'rm-sea' },
+];
+
+/* Kantha wave motifs in the Bay of Bengal */
+const waves = [[352, 548, 1], [404, 584, 0.85], [470, 668, 0.8]] as const;
+---
+<figure class="route-map">
+  <div class="rm-stage" style={`aspect-ratio: ${W} / ${H}`}>
+    <span class="rm-sheen" aria-hidden="true"></span>
+    <div class="rm-hoop-cloth" aria-hidden="true" style={`left:${pct(hoop.c[0] - hoop.r, W)};top:${pct(hoop.c[1] - hoop.r, H)};width:${pct(2 * hoop.r, W)}`}></div>
+    <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby="rm-title rm-desc">
+      <title id="rm-title">Where Helen Trade works</title>
+      <desc id="rm-desc">Map of Bangladesh embroidered in kantha stitch, with the Padma, Jamuna and Meghna rivers. Chattogram seaport and the head office are in the south-east. Dhaka airport, ICD Kamalapur, the Dhaka office and Pangaon river terminal are around Dhaka, shown enlarged in a round inset. Containers reach Dhaka from Chattogram by road, by rail to Kamalapur, or by river to Pangaon.</desc>
+      <defs>
+        <!-- geometry is written once and reused: the outline is drawn four times, the rivers twice -->
+        <path id="rm-country" d={map.country} />
+        <g id="rm-rivers">
+          {rivers.map((r) => <path d={r.d} stroke-width={r.major ? 1.9 : 1.25} stroke-dasharray={r.major ? '3.4 2.3' : '2.6 2.1'} />)}
+        </g>
+        {routes.map((r) => <path id={`rm-r-${r.id}`} d={r.d} pathLength={r.n * 10} />)}
+        {hoopRoutes.map((r) => <path id={`rm-rh-${r.id}`} d={r.d} pathLength={r.n * 10} />)}
+        <clipPath id="rm-land"><use href="#rm-country" /></clipPath>
+        <clipPath id="rm-hoop-in"><circle cx={hoop.c[0]} cy={hoop.c[1]} r={hoop.r - 3} /></clipPath>
+        <pattern id="rm-kantha" patternUnits="userSpaceOnUse" width="28" height="11">
+          <path d="M-7 5.5q3.5-2.6 7 0t7 0 7 0 7 0 7 0" class="rm-fillrow" />
+        </pattern>
+        <filter id="rm-soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="1.6" /></filter>
+        <symbol id="rm-flower" overflow="visible">
+          <g class="rm-petals">
+            {[0, 72, 144, 216, 288].map((a) => (
+              <g transform={`rotate(${a})`}>
+                <path d="M0-2.8C3.3-4.5 3.1-9.7 0-10.6C-3.1-9.7-3.3-4.5 0-2.8Z" />
+                <path d="M0-9.4V-12" fill="none" stroke-linecap="round" />
+              </g>
+            ))}
+          </g>
+        </symbol>
+        <!-- a sewing needle pointing along +x (offset-rotate: auto), with a short tail of amber thread from the eye -->
+        <symbol id="rm-needle" overflow="visible">
+          <path d="M-16 .3q-5 3.5-10 1.2" class="rm-needle__thread" />
+          <path d="M9 0L-13 -1.25Q-17 0 -13 1.25Z" class="rm-needle__steel" />
+          <ellipse cx="-12.4" cy="0" rx="1.9" ry=".5" class="rm-needle__eye" />
+          <path d="M7 -.25L-8 -.9" class="rm-needle__hi" />
+        </symbol>
+        <symbol id="rm-xstitch" overflow="visible">
+          <path d="M-4-4l4 4M0-4l-4 4M0-4l4 4M4-4l-4 4M-4 0l4 4M0 0l-4 4M0 0l4 4M4 0l-4 4" />
+        </symbol>
+        <!-- the outline and rivers are stitched in first, then the routes (motion only) -->
+        <mask id="rm-m-out" maskUnits="userSpaceOnUse" x="-20" y="-20" width={W + 40} height={H + 40}>
+          <path d={map.country} pathLength="1" class="rm-draw rm-draw--out" />
+        </mask>
+        <mask id="rm-m-riv" maskUnits="userSpaceOnUse" x="-20" y="-20" width={W + 40} height={H + 40}>
+          <g class="rm-draw rm-draw--riv">{rivers.map((r) => <path d={r.d} pathLength="1" />)}</g>
+        </mask>
+        {routes.map((r, i) => (
+          <mask id={`rm-m-${r.id}`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+            <path d={r.d} pathLength="1" class={`rm-draw rm-draw--route rm-draw--${i + 1}`} style={`--n:${r.n}`} />
+          </mask>
+        ))}
+        {hoopRoutes.map((r, i) => (
+          <mask id={`rm-mh-${r.id}`} maskUnits="userSpaceOnUse" x="0" y="0" width={W} height={H}>
+            <path d={r.d} pathLength="1" class={`rm-draw rm-draw--route rm-draw--h${i + 1}`} style={`--n:${r.n}`} />
+          </mask>
+        ))}
+      </defs>
+
+      <!-- cloth border: running stitch, doubled -->
+      <rect x="8" y="8" width={W - 16} height={H - 16} rx="3" class="rm-border" />
+      <rect x="13" y="13" width={W - 26} height={H - 26} rx="2" class="rm-border rm-border--in" />
+
+      <!-- corner motif: a small kantha lotus -->
+      <g class="rm-lotus" transform={`translate(${W - 62} 62)`}>
+        {[0, 45, 90, 135, 180, 225, 270, 315].map((a) => (
+          <path transform={`rotate(${a})`} d="M0-7C4.6-10.5 4.6-18 0-25C-4.6-18-4.6-10.5 0-7" />
+        ))}
+        <circle r="5.5" />
+        <circle r="31" class="rm-lotus__ring" />
+      </g>
+
+      <!-- sea: a few kantha wave motifs -->
+      {waves.map(([x, y, s]) => (
+        <g class="rm-wave" transform={`translate(${x} ${y}) scale(${s})`}>
+          <path d="M0 0q6-5 12 0t12 0 12 0 12 0" />
+          <path d="M8 8q6-5 12 0t12 0 12 0" />
+          <path d="M16 16q6-5 12 0t12 0" />
+        </g>
+      ))}
+
+      <!-- land: faint tint, rows of kantha stitch, rivers -->
+      <use href="#rm-country" class="rm-land" />
+      <g clip-path="url(#rm-land)">
+        <rect width={W} height={H} fill="url(#rm-kantha)" class="rm-fill" />
+        <g mask="url(#rm-m-riv)">
+          <use href="#rm-rivers" class="rm-riv rm-sh" transform="translate(.5 .7)" />
+          <use href="#rm-rivers" class="rm-riv" />
+        </g>
+      </g>
+
+      <!-- country outline: shadow, thread, sheen -->
+      <g mask="url(#rm-m-out)">
+        <use href="#rm-country" class="rm-out rm-sh" transform="translate(.6 .8)" />
+        <use href="#rm-country" class="rm-out" />
+        <use href="#rm-country" class="rm-out rm-hi" transform="translate(-.35 -.45)" />
+      </g>
+
+      <!-- magnifier: ring round the Dhaka cluster and threads to the hoop -->
+      {tangents.map((d) => <path d={d} class="rm-lead rm-lead--cone" />)}
+      <circle cx={ring.c[0]} cy={ring.c[1]} r={ring.r} class="rm-ring-sm" />
+
+      <!-- routes (amber thread), each revealed by its own mask -->
+      {routes.map((r) => (
+        <g mask={`url(#rm-m-${r.id})`} class={`rm-route rm-route--${r.id}`}>
+          <use href={`#rm-r-${r.id}`} class="rm-amber rm-sh" transform="translate(.7 .9)" />
+          <use href={`#rm-r-${r.id}`} class="rm-amber" />
+          <use href={`#rm-r-${r.id}`} class="rm-amber rm-hi" transform="translate(-.35 -.45)" />
+        </g>
+      ))}
+      <!-- the needle that sews each route: rides the route's own path (CSS motion path) just ahead of the stitches -->
+      {routes.map((r, i) => (
+        <g class={`rm-needle rm-needle--${i + 1}`} style={`offset-path: path('${r.d}');--n:${r.n}`} aria-hidden="true"><use href="#rm-needle" class="rm-needle__dip" /></g>
+      ))}
+
+      <!-- Dhaka cluster at map scale: three knots and an office stitch -->
+      {knots.map(([x, y]) => <g class="rm-knot-sm"><circle cx={r1(x + 0.5)} cy={r1(y + 0.7)} r="2.7" class="rm-knot-sh" /><circle cx={x} cy={y} r="2.6" /></g>)}
+
+      <!-- the hoop -->
+      <g class="rm-hoop">
+        <circle cx={hoop.c[0] + 1.2} cy={hoop.c[1] + 2} r={hoop.r + 1} class="rm-hoop__shadow" filter="url(#rm-soft)" />
+        <circle cx={hoop.c[0]} cy={hoop.c[1]} r={hoop.r - 4.5} class="rm-hoop__inner" />
+        <g clip-path="url(#rm-hoop-in)">
+          {hoopRoutes.map((r) => (
+            <g mask={`url(#rm-mh-${r.id})`} class={`rm-route rm-route--${r.id}`}>
+              <use href={`#rm-rh-${r.id}`} class="rm-amber rm-amber--big rm-sh" transform="translate(.8 1)" />
+              <use href={`#rm-rh-${r.id}`} class="rm-amber rm-amber--big" />
+              <use href={`#rm-rh-${r.id}`} class="rm-amber rm-amber--big rm-hi" transform="translate(-.4 -.5)" />
+            </g>
+          ))}
+          {hoopRoutes.map((r, i) => (
+            <g class={`rm-needle rm-needle--h${i + 1}`} style={`offset-path: path('${r.d}');--n:${r.n}`} aria-hidden="true"><use href="#rm-needle" class="rm-needle__dip" /></g>
+          ))}
+        </g>
+        <circle cx={hoop.c[0]} cy={hoop.c[1]} r={hoop.r + 1} class="rm-hoop__satin" />
+        <circle cx={hoop.c[0]} cy={hoop.c[1]} r={hoop.r + 5.5} class="rm-hoop__outer" />
+      </g>
+      {leaders.map((d) => <path d={d} class="rm-lead" />)}
+
+      <!-- offices: cross-stitch squares -->
+      {offices.map(({ p: [x, y], s }) => (
+        <g class="rm-office" transform={`translate(${r1(x)} ${r1(y)}) scale(${s})`}>
+          <use href="#rm-xstitch" class="rm-sh" transform="translate(.6 .8)" />
+          <use href="#rm-xstitch" />
+        </g>
+      ))}
+
+      <!-- stations: lazy-daisy flowers with a centre knot -->
+      {stations.map(({ slug, p: [x, y], s }) => (
+        <g class:list={['rm-station', `rm-station--${slug}`, { 'is-dim': highlight && highlight !== slug, 'is-on': highlight === slug }]} transform={`translate(${r1(x)} ${r1(y)}) scale(${s})`}>
+          <g class="rm-bloom">
+            <use href="#rm-flower" class="rm-flower rm-sh" transform="translate(.7 .9)" />
+            <use href="#rm-flower" class="rm-flower" />
+          </g>
+          <circle r="2.6" cx=".4" cy=".6" class="rm-knot-sh" />
+          <circle r="2.5" class="rm-knot" />
+          <circle r=".9" cx="-.8" cy="-.8" class="rm-knot-hi" />
+        </g>
+      ))}
+    </svg>
+
+    {labels.map((l) => (
+      <span class:list={['rm-label', `rm-label--${l.side}`, { 'rm-label--office': l.office && !l.name, 'is-dim': highlight && l.slug && highlight !== l.slug }]} style={`left:${pct(l.x, W)};top:${pct(l.y, H)}`}>
+        {l.name && <span class="rm-name">{l.name}</span>}
+        {l.mode && <span class="rm-sub mono">{l.mode}<span class="rm-lic"> · {l.lic}</span></span>}
+        {l.office && <span class="rm-sub rm-sub--office mono"><svg viewBox="-6 -6 12 12" aria-hidden="true"><use href="#rm-xstitch" /></svg>{l.office}</span>}
+      </span>
+    ))}
+    {places.map((p) => (
+      <span class={`rm-label rm-label--${p.side} ${p.cls}`} aria-hidden={p.cls === 'rm-river' ? 'true' : undefined} style={`left:${pct(p.x, W)};top:${pct(p.y, H)}`}>{p.t}</span>
+    ))}
+  </div>
+  <figcaption class="route-map__key">
+    <span><i class="k k--route"></i>Road, rail and river routes</span>
+    <span><svg class="k k--station" viewBox="-13 -13 26 26" aria-hidden="true"><use href="#rm-flower" class="rm-flower" /><circle r="2.5" class="rm-knot" /></svg>Station</span>
+    <span><svg class="k k--office" viewBox="-6 -6 12 12" aria-hidden="true"><use href="#rm-xstitch" /></svg>Office</span>
+    <span><i class="k k--hoop"></i>Dhaka, enlarged</span>
+  </figcaption>
+</figure>
+
+<script>
+  // The cloth's breeze runs only while the map is on screen.
+  if (document.documentElement.classList.contains('motion')) {
+    document.querySelectorAll<HTMLElement>('.route-map').forEach((m) => {
+      new IntersectionObserver(([e]) => m.classList.toggle('is-off', !e.isIntersecting)).observe(m);
+    });
+  }
+  // Routes are sewn stitch by stitch, once, when the map is well in view (all browsers, motion only).
+  const root = document.documentElement;
+  if (root.classList.contains('motion')) {
+    document.querySelectorAll<HTMLElement>('.route-map').forEach((m) => {
+      m.classList.add('js-sew');
+      const io = new IntersectionObserver(([e]) => {
+        if (e.isIntersecting) { m.classList.add('is-sewn'); io.disconnect(); }
+      }, { threshold: 0.2 });
+      io.observe(m);
+    });
+  }
+</script>
+
+<style>
+  /* Thread colours: indigo night cloth in both themes (the section is a dark band in both) */
+  .route-map {
+    --cloth: #1A2236;
+    --t-amber: #F0A202;
+    --t-out: #E8DFC9;
+    --t-river: #A9C4EA;
+    --t-fill: rgb(232 223 201 / 0.13);
+    --t-land: rgb(232 223 201 / 0.025);
+    --t-motif: rgb(169 196 234 / 0.34);
+    --t-knot: #E8DFC9;
+    --t-office: #8FD9C0;
+    --t-lead: rgb(232 223 201 / 0.5);
+    --t-shadow: rgb(0 0 0 / 0.6);
+    --t-amber-sh: rgb(0 0 0 / 0.7);
+    --t-hi: rgb(255 255 255 / 0.22);
+    --t-ink: #F3EEE2;
+    --t-ink-2: #C9D3E3;
+    --t-halo: rgb(26 34 54 / 0.92);
+    --t-plate: rgb(20 27 44 / 0.88);
+    --t-plate-edge: rgb(232 223 201 / 0.4);
+    --t-steel: #D7DDE2;
+    --t-steel-dk: #7D8891;
+    margin: 0;
+    display: grid;
+    gap: 0.9rem;
+    color: var(--on-dark);
+  }
+
+  .rm-stage {
+    position: relative;
+    container-type: inline-size;
+    border-radius: var(--radius-sm);
+    overflow: clip;            /* clip, not hidden: no scroll container, so the scroll anchors see the page scroller */
+    background-color: var(--cloth);
+    background-size: 384px;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.05), inset 0 0 70px rgb(0 0 0 / 0.45), 0 24px 48px -24px rgb(0 0 0 / 0.8);
+    color: var(--t-ink);
+  }
+  .rm-stage svg { position: relative; width: 100%; height: auto; overflow: visible; }
+  /* Phones: the cloth runs to the screen edges */
+  @media (max-width: 599px) {
+    .rm-stage { margin-inline: calc(var(--gutter) * -1); border-radius: 0; }
+  }
+
+  /* hoop: the cloth inside is the same weave, enlarged, and pulled taut */
+  .rm-hoop-cloth {
+    position: absolute;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background-color: var(--cloth);
+    background-position: center;
+    background-size: 720px;
+    box-shadow: inset 0 0 22px rgb(0 0 0 / 0.5);
+  }
+  /* Cloth texture (seamless indigo tile, art-prompts/63): WebP everywhere, AVIF where image-set(type()) works */
+  .rm-stage, .rm-hoop-cloth { background-image: url('/images/cloth-indigo-768.webp'); }
+  @supports (background-image: image-set(url('/x.avif') type('image/avif'))) {
+    .rm-stage, .rm-hoop-cloth { background-image: image-set(url('/images/cloth-indigo-768.avif') type('image/avif'), url('/images/cloth-indigo-768.webp') type('image/webp')); }
+  }
+
+  /* stitches */
+  .rm-border, .rm-out, .rm-riv, .rm-amber, .rm-lead, .rm-ring-sm, .rm-lotus path, .rm-lotus circle, .rm-wave path, .rm-fillrow,
+  .rm-hoop__satin, .rm-hoop__outer, .rm-hoop__inner { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+  .rm-border { stroke: var(--t-out); stroke-width: 1.1; stroke-dasharray: 4.5 3.2; opacity: 0.55; }
+  .rm-border--in { stroke-width: 0.8; stroke-dasharray: 1.4 3; opacity: 0.4; }
+  .rm-land { fill: var(--t-land); }
+  .rm-fillrow { stroke: var(--t-fill); stroke-width: 0.9; stroke-dasharray: 2.4 2.3; }
+  .rm-out { stroke: var(--t-out); stroke-width: 1.7; stroke-dasharray: 4.2 2.6; }
+  .rm-riv { stroke: var(--t-river); }   /* width and stitch length are set per river in the markup */
+  .rm-amber { stroke: var(--t-amber); stroke-width: 2.5; stroke-dasharray: 6.4 3.6; }   /* tenths of one stitch period (pathLength = n * 10) */
+  .rm-route--rail .rm-amber { stroke-dasharray: 5.7 4.3; stroke-width: 2.35; }
+  .rm-route--river .rm-amber { stroke-dasharray: 7.1 2.9; }
+  .rm-amber--big { stroke-width: 3; }
+  .rm-sh { stroke: var(--t-shadow); }
+  .rm-amber.rm-sh { stroke: var(--t-amber-sh); }
+  .rm-hi { stroke: var(--t-hi); stroke-width: 0.6; }
+  .rm-out.rm-hi { stroke-width: 0.55; }
+  .rm-amber.rm-hi { stroke: rgb(255 240 200 / 0.75); stroke-width: 0.8; }
+  .rm-route--rail .rm-amber.rm-hi { stroke-width: 0.5; }
+  .rm-lead { stroke: var(--t-lead); stroke-width: 0.8; stroke-dasharray: 2 2.4; }
+  .rm-lead--cone { stroke: var(--t-out); stroke-width: 0.85; stroke-dasharray: 1.8 2.8; opacity: 0.55; }
+  .rm-ring-sm { stroke: var(--t-out); stroke-width: 1.1; stroke-dasharray: 2.4 1.8; }
+  .rm-lotus path, .rm-lotus circle { stroke: var(--t-out); stroke-width: 0.9; stroke-dasharray: 2.2 1.9; opacity: 0.6; }
+  .rm-lotus .rm-lotus__ring { stroke-dasharray: 1.2 2.6; opacity: 0.45; }
+  .rm-wave path { stroke: var(--t-motif); stroke-width: 1.1; stroke-dasharray: 2.6 2.2; }
+
+  .rm-hoop__shadow { fill: none; stroke: var(--t-shadow); stroke-width: 7; }
+  .rm-hoop__inner { stroke: var(--t-out); stroke-width: 0.8; stroke-dasharray: 2.6 2.2; opacity: 0.6; }
+  .rm-hoop__satin { stroke: var(--t-out); stroke-width: 4.6; stroke-dasharray: 0.85 0.55; stroke-linecap: butt; }
+  .rm-hoop__outer { stroke: var(--t-out); stroke-width: 0.9; stroke-dasharray: 1.4 2.2; opacity: 0.7; }
+
+  .rm-flower { fill: rgb(240 162 2 / 0.16); stroke: var(--t-amber); stroke-width: 1.45; stroke-linejoin: round; }
+  .rm-flower.rm-sh { fill: none; stroke: var(--t-shadow); }
+  .rm-knot { fill: var(--t-knot); }
+  .rm-knot-sh { fill: var(--t-shadow); }
+  .rm-knot-hi { fill: rgb(255 255 255 / 0.45); }
+  .rm-knot-sm circle:last-child { fill: var(--t-amber); }
+  .rm-office use { fill: none; stroke: var(--t-office); stroke-width: 1.15; stroke-linecap: round; }
+  .rm-office use.rm-sh { stroke: var(--t-shadow); }
+  .rm-station.is-dim { opacity: 0.4; }
+
+  /* labels: real text, sized against the map (container units) with a floor for phones */
+  .rm-label {
+    position: absolute;
+    display: grid;
+    line-height: 1.12;
+    white-space: nowrap;
+    pointer-events: none;
+    color: var(--t-ink);
+    text-shadow: 0 0 2px var(--t-halo), 0 0 5px var(--t-halo), 0 0 9px var(--t-halo);
+  }
+  .rm-label--r { transform: translate(0, -50%); text-align: left; }
+  .rm-label--l { transform: translate(-100%, -50%); text-align: right; }
+  .rm-label--c { transform: translate(-50%, -50%); text-align: center; }
+  .rm-label.is-dim { opacity: 0.45; }
+  /* Stations and offices sit on small stitched cloth plates (a patch with a running-stitch edge), so they read
+     on any part of the cloth; place and river names keep a halo. Sizes have a phone floor of 13.5 / 11.5px. */
+  .rm-label:has(.rm-name), .rm-label--office {
+    padding: 0.32em 0.6em 0.36em;
+    background: var(--t-plate);
+    border-radius: 5px;
+    outline: 1px dashed var(--t-plate-edge);
+    outline-offset: -3.5px;
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.3), 0 8px 16px -8px rgb(0 0 0 / 0.8);
+    text-shadow: none;
+  }
+  .rm-name { font-size: clamp(13.5px, 2.6cqi, 16.5px); font-weight: 600; letter-spacing: -0.005em; }
+  .rm-sub { font-size: clamp(11.5px, 2cqi, 12.5px); color: var(--t-ink-2); margin-top: 0.15em; }
+  .rm-label--office .rm-sub { margin-top: 0; }
+  .rm-sub--office { display: inline-flex; align-items: center; gap: 0.35em; }
+  .rm-label--l .rm-sub--office { justify-content: flex-end; }
+  .rm-sub--office svg { display: none; width: 0.85em; height: 0.85em; flex: none; overflow: visible; }
+  @container (min-width: 520px) { .rm-sub--office svg { display: block; } }
+  .rm-sub--office use { fill: none; stroke: var(--t-office); stroke-width: 1.5; stroke-linecap: round; }
+  .rm-lic { display: none; }
+  @container (min-width: 520px) { .rm-lic { display: inline; } }
+  .rm-place { font-size: clamp(12px, 2.1cqi, 13.5px); font-weight: 600; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.08em; color: var(--t-out); }
+  .rm-river { font-size: clamp(12px, 2cqi, 13.5px); font-weight: 500; font-style: italic; color: var(--t-river); letter-spacing: 0.02em; }
+  .rm-sea { font-size: clamp(11px, 1.85cqi, 12.5px); font-weight: 600; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.22em; color: var(--t-river); opacity: 0.85; }
+
+  /* key */
+  .route-map__key { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; font-size: var(--step--1); color: var(--on-dark-2); align-items: center; }
+  .route-map__key span { display: inline-flex; align-items: center; gap: 0.5rem; }
+  .k { display: inline-block; flex: none; }
+  .k--route { width: 26px; height: 3px; background: repeating-linear-gradient(90deg, var(--signal) 0 7px, transparent 7px 11px); border-radius: 2px; }
+  .k--station { width: 18px; height: 18px; --t-amber: var(--signal); --t-knot: #0B5D4B; }
+  .k--office { width: 12px; height: 12px; }
+  .k--office use { fill: none; stroke: #8FD9C0; stroke-width: 1.3; stroke-linecap: round; }
+  .k--hoop { width: 16px; height: 16px; border-radius: 50%; border: 2.5px dotted var(--on-dark-2); }
+
+  /* Routes are sewn stitch by stitch once the map is well in view (time-driven, motion only; default: drawn).
+     Each route mask grows by exactly one stitch period per step (steps(n)), so stitches appear one at a time,
+     in order. Each route continues in the hoop as its main-map run reaches Dhaka. --t duration, --d delay. */
+  .rm-draw { fill: none; stroke: #fff; stroke-width: 14; stroke-linecap: butt; }
+  .rm-draw--1, .rm-needle--1 { --t: 3.2s; --d: 0.3s; }
+  .rm-draw--2, .rm-needle--2 { --t: 3.8s; --d: 0.65s; }
+  .rm-draw--3, .rm-needle--3 { --t: 3.4s; --d: 1s; }
+  .rm-draw--h1, .rm-needle--h1 { --t: 1.3s; --d: 3.5s; }
+  .rm-draw--h2, .rm-needle--h2 { --t: 1.4s; --d: 4.45s; }
+  .rm-draw--h3, .rm-needle--h3 { --t: 1.3s; --d: 4.4s; }
+  .rm-station--chattogram { --bd: 0.05s; }
+  .rm-station--icd-kamalapur { --bd: 4.75s; }
+  .rm-station--dhaka-airport { --bd: 5.1s; }
+  .rm-station--pangaon { --bd: 5.65s; }
+  :global(html.motion) .route-map.js-sew .rm-draw--route { stroke-dasharray: 1 1; stroke-dashoffset: 1; }
+  :global(html.motion) .route-map.js-sew.is-sewn .rm-draw--route { animation: rm-sew var(--t) steps(var(--n), end) var(--d) both; }
+  :global(html.motion) .route-map.js-sew .rm-bloom { opacity: 0; }
+  :global(html.motion) .route-map.js-sew.is-sewn .rm-bloom { animation: rm-bloom 0.9s linear var(--bd) both; }
+  @keyframes rm-sew { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+  /* needle: shown only while it sews; it leads the stitches and dips into the cloth once per stitch */
+  .rm-needle { display: none; offset-rotate: auto; offset-anchor: 0 0; }
+  :global(html.motion) .route-map.js-sew .rm-needle { display: inline; opacity: 0; }
+  :global(html.motion) .route-map.js-sew.is-sewn .rm-needle { animation: rm-needle var(--t) linear var(--d) both; }
+  :global(html.motion) .route-map.js-sew.is-sewn .rm-needle__dip { animation: rm-dip calc(var(--t) / var(--n)) ease-in-out var(--d) var(--n); }
+  .rm-needle__steel { fill: var(--t-steel); stroke: var(--t-steel-dk); stroke-width: 0.45; }
+  .rm-needle__eye { fill: var(--cloth); }
+  .rm-needle__hi { stroke: rgb(255 255 255 / 0.85); stroke-width: 0.5; stroke-linecap: round; }
+  .rm-needle__thread { fill: none; stroke: var(--t-amber); stroke-width: 1.6; stroke-linecap: round; }
+
+  /* cloth: a slow soft light moving over the weave, like cloth lifting in a breeze (motion only) */
+  .rm-sheen { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; display: none; }
+  .rm-sheen::before {
+    content: ''; position: absolute; inset: -40% -60%;
+    background: linear-gradient(115deg, transparent 38%, rgb(180 200 255 / 0.09) 46%, rgb(180 200 255 / 0.03) 52%, transparent 60%),
+                linear-gradient(115deg, transparent 62%, rgb(0 0 0 / 0.12) 68%, transparent 76%);
+    will-change: transform;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.motion) .rm-sheen { display: block; }
+    :global(html.motion) .rm-sheen::before { animation: rm-breeze 14s ease-in-out infinite alternate; }
+    :global(html.motion) .route-map.is-off .rm-sheen::before { animation-play-state: paused; }
+    @supports (animation-timeline: view()) {
+      :global(html.motion) .route-map { view-timeline: --rm-s block; }
+      /* the cloth is laid down flat as it scrolls in */
+      :global(html.motion) .rm-stage { animation: rm-lay linear both; animation-timeline: --rm-s; animation-range: entry 0% entry 90%; transform-origin: 50% 100%; }
+      /* outline, then rivers, stitched in as the cloth comes up the screen */
+      :global(html.motion) .rm-draw--out, :global(html.motion) .rm-draw--riv { stroke-dasharray: 1 1; animation: rm-sew linear both; animation-timeline: --rm-s; }
+      :global(html.motion) .rm-draw--out { animation-range: entry 20% cover 32%; }
+      :global(html.motion) .rm-draw--riv { animation-range: entry 50% cover 40%; }
+    }
+  }
+  @keyframes rm-breeze { from { transform: translate3d(-18%, -4%, 0); } to { transform: translate3d(18%, 4%, 0); } }
+  @keyframes rm-lay { from { transform: perspective(1400px) rotateX(16deg) scale(0.97); } to { transform: none; } }
+  @keyframes rm-dip { 0%, 100% { transform: none; } 50% { transform: translate(-1.6px, 0.5px) scale(0.86, 0.94); } }
+  @keyframes rm-needle {
+    0% { offset-distance: 0%; opacity: 0; }
+    4% { opacity: 1; }
+    94% { opacity: 1; }
+    100% { offset-distance: 100%; opacity: 0; }
+  }
+  @keyframes rm-bloom {
+    from { transform: scale(0) rotate(-80deg); opacity: 0; animation-timing-function: cubic-bezier(0.3, 1.5, 0.5, 1); }
+    40% { opacity: 1; }
+    to { transform: none; opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rm-draw { animation: none !important; transition: none !important; stroke-dasharray: none !important; }
+  }
+</style>

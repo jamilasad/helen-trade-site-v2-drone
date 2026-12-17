@@ -1,0 +1,87 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import Contact from '../../components/Contact.astro';
+import { company } from '../../data/site';
+const faqs = [
+  { q: 'What should I send for a quote?', a: 'The commercial invoice and packing list, the port or airport of arrival, and your delivery address. A photo on WhatsApp is enough to start.' },
+  { q: 'How fast do you reply?', a: 'The same working day for quotes received before 15:00.' },
+  { q: 'Do you work with first-time importers?', a: 'Yes. We explain the IRC, LC and documents you need before your first shipment.' },
+];
+---
+<Base title="Contact" description="Contact Helen Trade International in Chattogram or Dhaka for a customs clearing and transport quote.">
+  <PageHero
+    eyebrow="Contact"
+    title="Talk to the desk."
+    lede="Call, WhatsApp, or send your documents with the form. The desk is staffed by the people who clear your cargo."
+    crumbs={[{ href: '/contact/', label: 'Contact' }]}
+    image="contact-desk"
+    imageAlt="A tidy front desk with document trays and a phone, the port cranes outside the window at sunrise"
+  />
+  <Contact />
+
+  <section class="section">
+    <div class="wrap contact-more">
+      <div>
+        <p class="eyebrow">Before you send</p>
+        <h2 class="cm-h">Quick answers</h2>
+      </div>
+      <div class="faq">
+        {faqs.map((f) => (
+          <details>
+            <summary>{f.q}</summary>
+            <p>{f.a}{f.q.startsWith('How fast') && <span class="confirm">confirm</span>}</p>
+          </details>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  <section class="section offices-map">
+    <div class="wrap">
+      <ul class="om-grid">
+        {company.offices.map((o) => (
+          <li>
+            <div class="om-map" aria-hidden="true">
+              <svg viewBox="0 0 400 240">
+                <rect width="400" height="240" fill="#E7E1D1" />
+                <path d="M0 160 C100 140 180 190 400 150" stroke="#F5F2EA" stroke-width="18" fill="none" />
+                <path d="M120 0 C140 80 160 160 150 240" stroke="#F5F2EA" stroke-width="12" fill="none" />
+                <path d="M260 0 L240 240" stroke="#F5F2EA" stroke-width="8" fill="none" />
+                <path d="M0 70 L400 90" stroke="#F5F2EA" stroke-width="8" fill="none" />
+                <g class="om-pin"><path d="M200 70 a26 26 0 0 1 26 26 c0 20 -26 44 -26 44 s-26 -24 -26 -44 a26 26 0 0 1 26 -26z" fill="#0B5D4B" /><circle cx="200" cy="96" r="9" fill="#F0A202" /></g>
+              </svg>
+              <span class="mono om-note">Map embed after launch</span>
+            </div>
+            <h3>{o.city}</h3>
+            <p class="muted">{o.role}</p>
+            <p>{o.address}<span class="confirm">confirm</span></p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .contact-more { display: grid; gap: 2rem; }
+  @media (min-width: 900px) { .contact-more { grid-template-columns: 4fr 8fr; } }
+  .cm-h { font-size: var(--step-3); }
+  .faq { border-top: 1px solid var(--line); }
+  .faq details { border-bottom: 1px solid var(--line); }
+  .faq summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 3.5rem; cursor: pointer; font-size: var(--step-1); list-style: none; }
+  .faq summary::-webkit-details-marker { display: none; }
+  .faq summary::after { content: '+'; font-size: 1.5rem; color: var(--primary); transition: transform var(--dur-fast) var(--ease); }
+  .faq details[open] summary::after { transform: rotate(45deg); }
+  .faq p { padding-bottom: 1.25rem; color: var(--ink-2); max-width: 40rem; }
+  .offices-map { background: var(--paper-2); }
+  .om-grid { display: grid; gap: 2rem; }
+  @media (min-width: 800px) { .om-grid { grid-template-columns: 1fr 1fr; } }
+  .om-grid li { display: grid; gap: 0.5rem; }
+  .om-grid h3 { font-size: var(--step-2); margin-top: 0.75rem; }
+  :global([data-theme='dark']) .om-map svg { filter: invert(0.9) hue-rotate(180deg) saturate(0.85); }
+  .om-map { position: relative; border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); }
+  .om-note { position: absolute; left: 0.75rem; bottom: 0.75rem; font-size: 0.75rem; background: var(--header-bg); padding: 0.2rem 0.5rem; border-radius: 4px; }
+  :global(html.motion) .om-pin { animation: pin 2.4s var(--ease) infinite; }
+  @keyframes pin { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+</style>

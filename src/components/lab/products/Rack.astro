@@ -1,0 +1,252 @@
+---
+/*
+  Lab 4 · The rack. A high-bay container rack seen from the front: sixteen boxes door-end on (the container-end
+  photo, recoloured per category), four tiers of four, each on an orange beam with its shelf label. Pick a box and
+  the stacker crane travels to its bay, climbs to its tier, takes the box and sets it down at the handover; the
+  printer beside it then feeds out that box's manifest as a ticket, line by line.
+  A vending machine for cargo, and the cells themselves are the controls: no separate tab strip.
+  - Readable layer: the rack is a tablist (each cell a tab, arrow keys move through it); each ticket is its tabpanel.
+  - Reduced motion / no html.motion: no crane travel and no printing; the ticket is simply there.
+  - No JS: the rack is a plain grid and all sixteen tickets follow.
+*/
+import { categories } from '../../../data/site';
+import Load from './Load.astro';
+import { boxNo, n2, light } from './shared';
+const code = (i: number) => 'ABCD'[Math.floor(i / 4)] + ((i % 4) + 1);
+/* a barcode from the box number: bar widths from its characters */
+const bars = (s: string) => [...s.replace(/\s/g, '')].flatMap((ch) => { const v = ch.charCodeAt(0); return [1 + (v % 3), 1 + ((v >> 2) % 2), 1 + ((v >> 3) % 3), 1]; });
+---
+<div class="rk" data-rk>
+  <div class="wrap rk__head">
+    <p class="eyebrow">What we clear</p>
+    <h3 class="rk__title">Pick a box. The crane fetches it and the printer does the rest.</h3>
+    <p class="rk__lede">{categories.length} cargo types we clear week in, week out, racked four high. Every ticket lists what is inside and the papers it needs.</p>
+  </div>
+
+  <div class="wrap rk__body">
+    <div class="rk__machine">
+      <div class="rk__sign" aria-hidden="true">
+        <span class="rk__brand">Helen · high bay 01</span>
+        <span class="rk__disp"><b data-rk-code>A1</b><span data-rk-msg>Ready</span></span>
+      </div>
+      <div class="rk__frame" data-rk-frame style="--c:0;--r:4">
+        <p class="visually-hidden" id="rk-lab">Pick a box from the rack</p>
+        <div class="rk__rack" role="tablist" aria-labelledby="rk-lab">
+          {categories.map((c, i) => (
+            <button class="rk__cell" type="button" role="tab" id={`rk-tab-${c.id}`} aria-controls={`rk-pan-${c.id}`} aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}
+              style={`--tint:${c.tint}`} data-code={code(i)}>
+              <span class="rk__hole"><span class="rk__end" aria-hidden="true"></span></span>
+              <span class="rk__tag"><b aria-hidden="true">{code(i)}</b><span>{c.name}</span><i class="rk__lamp" aria-hidden="true"></i></span>
+            </button>
+          ))}
+        </div>
+        <div class="rk__bay" aria-hidden="true">
+          <span class="rk__bl">Handover · inside <b data-rk-bay>A1</b></span>
+          {categories.map((c, i) => <span class:list={['rk__load', { 'is-on': i === 0 }]} style={`--tint:${c.tint}`}><Load id={c.id} sizes="(min-width: 900px) 34rem, 80vw" /></span>)}
+        </div>
+        <div class="rk__mast" aria-hidden="true"><div class="rk__fork"><span class="rk__carry"></span></div></div>
+      </div>
+    </div>
+
+    <div class="rk__out">
+      <div class="rk__printer" aria-hidden="true"><i class="rk__pled"></i><span>Manifest printer</span><i class="rk__slit"></i></div>
+      <div class="rk__chute">
+        {categories.map((c, i) => (
+          <section class="rk__tk" role="tabpanel" id={`rk-pan-${c.id}`} aria-labelledby={`rk-tab-${c.id}`} tabindex="0">
+            <p class="tk__co">Helen Trade International</p>
+            <p class="tk__k"><span>Cargo manifest</span><span>{boxNo(c, i)}</span><span>Bay {code(i)}</span></p>
+            <h4 class="tk__t">{c.name}</h4>
+            <p class="tk__hs">HS {c.hs}</p>
+            <p class="tk__d">{c.blurb}</p>
+            <ol class="tk__list">{c.products.map((p, j) => <li><span aria-hidden="true">{n2(j + 1)}</span><span>{p}</span></li>)}</ol>
+            <p class="tk__dk">Papers on top of the usual set <span class="confirm">draft</span></p>
+            <ul class="tk__docs">{c.docs.map((d) => <li>{d}</li>)}</ul>
+            <div class="tk__foot">
+              <svg class="tk__bar" viewBox={`0 0 ${bars(boxNo(c, i)).reduce((a, b) => a + b, 0)} 10`} preserveAspectRatio="none" aria-hidden="true">
+                {(() => { let x = 0; return bars(boxNo(c, i)).map((w, k) => { const r = k % 2 === 0 ? <rect x={x} y="0" width={w} height="10" /> : null; x += w; return r; }); })()}
+              </svg>
+              <a class="tk__go" href={`/contact/?cargo=${c.id}`}>Ask about {c.name.toLowerCase()} <span aria-hidden="true">→</span></a>
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { tabs, motionOn } from './tabs';
+  const root = document.querySelector<HTMLElement>('[data-rk]');
+  if (root) {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const frame = $('[data-rk-frame]');
+    const cells = [...root.querySelectorAll<HTMLElement>('.rk__cell')];
+    const tks = [...root.querySelectorAll<HTMLElement>('.rk__tk')];
+    const carry = $('.rk__carry'), codeEl = $('[data-rk-code]'), msg = $('[data-rk-msg]'), printer = $('.rk__printer');
+    const loads = [...root.querySelectorAll<HTMLElement>('.rk__load')], bayCode = $('[data-rk-bay]');
+    const peek = (i: number) => { loads.forEach((l, j) => l.classList.toggle('is-on', j === i)); if (i >= 0) bayCode.textContent = cells[i].dataset.code!; };
+    let run = 0;
+    const later = (ms: number, id: number) => new Promise<boolean>((r) => setTimeout(() => r(id === run), ms));
+    /* the crane needs the row height and the box size in px */
+    const size = () => {
+      const c = cells[0].getBoundingClientRect(), e = cells[0].querySelector('.rk__hole')!.getBoundingClientRect();
+      frame.style.setProperty('--rh', `${c.height}px`);
+      frame.style.setProperty('--eh', `${e.height}px`);
+    };
+    new ResizeObserver(size).observe(frame);
+    size();
+
+    const settle = (i: number) => {
+      cells.forEach((c, j) => c.classList.toggle('is-out', false));
+      frame.classList.remove('is-loaded');
+      frame.style.setProperty('--c', '0');
+      frame.style.setProperty('--r', '4');
+      tks[i].classList.remove('is-wait');
+      codeEl.textContent = cells[i].dataset.code!;
+      msg.textContent = 'Ticket ready';
+      peek(i);
+    };
+    const play = async (i: number, how: 'init' | 'user') => {
+      const id = ++run;
+      if (!motionOn()) { settle(i); return; }
+      const col = i % 4, row = Math.floor(i / 4);
+      tks.forEach((t) => t.classList.remove('is-wait'));
+      tks[i].classList.add('is-wait');                         // the new ticket waits inside the printer
+      cells.forEach((c) => c.classList.remove('is-out'));      // the last box is back in its bay
+      frame.classList.remove('is-loaded');
+      root.classList.add('is-busy');
+      peek(-1);
+      codeEl.textContent = cells[i].dataset.code!;
+      msg.textContent = 'Fetching';
+      frame.style.setProperty('--c', String(col));
+      if (!(await later(430, id))) return;
+      frame.style.setProperty('--r', String(row));
+      if (!(await later(460, id))) return;
+      carry.style.setProperty('--tint', cells[i].style.getPropertyValue('--tint'));
+      cells[i].classList.add('is-out');
+      frame.classList.add('is-loaded');
+      if (!(await later(220, id))) return;
+      frame.style.setProperty('--r', '4');
+      frame.style.setProperty('--c', '3');
+      if (!(await later(640, id))) return;
+      peek(i);                                                  // set down: the bay shows it from above, roof off
+      msg.textContent = 'Printing';
+      void tks[i].offsetWidth;
+      tks[i].classList.remove('is-wait');
+      if (how === 'user') {
+        const r = printer.getBoundingClientRect();
+        if (r.top > innerHeight - 160 || r.top < 60) printer.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      }
+      if (!(await later(1200, id))) return;
+      msg.textContent = 'Ticket ready';
+      root.classList.remove('is-busy');
+    };
+
+    const t = tabs(root, (i, how) => { if (how === 'user') play(i, how); });
+    t.select(0, 'init');
+    if (motionOn()) {
+      tks[0].classList.add('is-wait');
+      peek(-1);
+      msg.textContent = 'Ready';
+      const io = new IntersectionObserver((es) => {
+        if (es[0].isIntersecting) { io.disconnect(); if (!run) play(t.cur, 'init'); }
+      }, { threshold: 0.4 });
+      io.observe(frame);
+    } else settle(0);
+  }
+</script>
+
+<style>
+  .rk__head { display: grid; gap: 1rem; margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem); }
+  .rk__title { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; max-width: 16em; text-wrap: balance; }
+  .rk__lede { color: var(--on-dark-2); max-width: 36rem; }
+  @media (min-width: 1000px) {
+    .rk__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 3rem; }
+    .rk__head .eyebrow { grid-column: 1 / -1; }
+  }
+  .rk__body > * { min-width: 0; }
+  .rk__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2rem; }
+  @media (min-width: 900px) { .rk__body { grid-template-columns: minmax(0, 6.5fr) minmax(0, 5fr); column-gap: clamp(2rem, 1rem + 3vw, 4.5rem); align-items: start; } }
+
+  /* ---------------------------------------------------------------- the machine */
+  .rk__machine { border-radius: 12px; background: linear-gradient(180deg, #1a2231, #0c121d); padding: clamp(8px, 1.2vw, 14px); box-shadow: inset 0 0 0 1px rgb(243 238 226 / 0.14), 0 30px 50px -30px #000; max-width: 44rem; }
+  .rk__sign { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.35rem 0.5rem 0.7rem; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-dark-2); }
+  .rk__disp { display: inline-flex; align-items: center; gap: 0.7rem; padding: 0.3rem 0.7rem; border-radius: 4px; background: #05080d; box-shadow: inset 0 0 0 1px rgb(243 238 226 / 0.12); color: #ffbe3b; text-shadow: 0 0 8px rgb(255 170 30 / 0.7); }
+  .rk__disp b { font-size: 1rem; letter-spacing: 0.06em; }
+  .rk__frame { position: relative; }
+  .rk__rack { position: relative; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-auto-rows: 1fr; }
+  .rk__cell { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto 1fr; min-width: 0; padding: 0; border: 0; border-inline: 4px solid #313b4a; margin-inline: -2px; background: none; color: var(--ink-fixed); font: inherit; text-align: left; cursor: pointer; }
+  .rk__hole { display: block; padding: 9% 9% 0; background: linear-gradient(180deg, #05080d, #0d1420 70%, #131c2b); }
+  .rk__end { display: block; aspect-ratio: 0.863; background: url(/images/container-end-320.webp) center / 100% 100% no-repeat; filter: var(--tint) drop-shadow(0 6px 5px rgb(0 0 0 / 0.5)); transition: opacity 0.2s; }
+  .rk__cell.is-out .rk__end { opacity: 0; }
+  /* the beam the box stands on doubles as its shelf label */
+  .rk__tag { position: relative; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0.45rem; min-height: 2.5rem; padding: 0.28rem 1.1rem 0.28rem 0.45rem; background: linear-gradient(180deg, #f6ae1c, #e09400); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.4), 0 3px 4px rgb(0 0 0 / 0.5); font-size: clamp(0.62rem, 0.46rem + 0.42vw, 0.8rem); line-height: 1.08; font-weight: 600; overflow-wrap: break-word; }
+  .rk__tag b { font-family: var(--font-mono); font-size: 0.9em; padding: 0.1em 0.3em; border-radius: 2px; background: #10201c; color: #ffbe3b; }
+  .rk__lamp { position: absolute; right: 0.4rem; top: 50%; width: 6px; height: 6px; translate: 0 -50%; border-radius: 50%; background: #1f6b46; }
+  @media (max-width: 639px) {
+    .rk__tag { grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: start; gap: 0.2rem; padding: 0.3rem 0.3rem 0.35rem 0.35rem; }
+    .rk__lamp { top: 0.55rem; right: 0.3rem; }
+  }
+  .rk__cell[aria-selected='true'] .rk__lamp { background: #c41f1f; box-shadow: 0 0 0 2px rgb(16 32 28 / 0.6), 0 0 8px #ff4a4a; }
+  .rk__cell[aria-selected='true'] .rk__hole { background: linear-gradient(180deg, #0c1322, #18233a 70%, #223150); }
+  .rk__cell:hover .rk__end { translate: 0 -2%; }
+  .rk__cell:focus-visible { outline: 3px solid var(--signal); outline-offset: -3px; z-index: 1; }
+  .rk__bay { position: relative; height: var(--rh, 6rem); display: grid; align-content: center; padding: 0 23% 0 3%; margin-top: 4px; border-radius: 0 0 6px 6px;
+    background: repeating-linear-gradient(-45deg, rgb(240 162 2 / 0.16) 0 12px, transparent 12px 24px), #0a0f18; box-shadow: inset 0 -6px 0 #2a323f; }
+  .rk__bl { position: absolute; left: 3%; top: 0.45rem; font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.16em; text-transform: uppercase; color: rgb(243 238 226 / 0.6); }
+  .rk__bl b { color: #ffbe3b; }
+  .rk__load { grid-area: 1 / 1; opacity: 0; translate: 0 6px; transition: opacity 0.45s, translate 0.45s var(--ease); margin-top: 0.9rem; }
+  .rk__load.is-on { opacity: 1; translate: 0 0; }
+
+  /* the stacker crane: a mast that travels along the aisle and a fork carriage that climbs it */
+  .rk__mast { position: absolute; top: 0; bottom: 0; left: calc(var(--c) * 25%); width: 25%; pointer-events: none; }
+  .rk__mast::before, .rk__mast::after { content: ''; position: absolute; top: -4px; bottom: 0; width: 5px; background: linear-gradient(90deg, #6f7884, #d9dee3 45%, #7c8590); box-shadow: 2px 0 4px rgb(0 0 0 / 0.5); }
+  .rk__mast::before { left: 1%; }
+  .rk__mast::after { right: 1%; }
+  .rk__fork { position: absolute; left: 1%; right: 1%; top: calc(var(--r) * var(--rh, 6rem)); height: var(--eh, 5rem); padding: 8.2% 8.2% 0; border: 2px solid var(--signal); border-bottom-width: 6px; border-radius: 3px; box-shadow: 0 6px 10px rgb(0 0 0 / 0.5); }
+  .rk__carry { display: block; height: 100%; background: url(/images/container-end-320.webp) center / 100% 100% no-repeat; filter: var(--tint); opacity: 0; }
+  .rk__frame.is-loaded .rk__carry { opacity: 1; }
+  :global(html.motion) .rk__mast { transition: left 0.42s cubic-bezier(.45, 0, .25, 1); }
+  :global(html.motion) .rk__fork { transition: top 0.45s cubic-bezier(.45, 0, .25, 1); }
+  :global(html.motion) .rk__frame.is-loaded .rk__mast { transition-duration: 0.62s; }
+  :global(html.motion) .rk__frame.is-loaded .rk__fork { transition-duration: 0.62s; }
+  :global(html:not(.motion)) .rk__mast, :global(.rk:not(.is-js)) .rk__mast, :global(.rk:not(.is-js)) .rk__bay { display: none; }
+
+  /* ---------------------------------------------------------------- printer and tickets */
+  .rk__out { max-width: 30rem; }
+  @media (min-width: 900px) { .rk__out { position: sticky; top: max(5.5rem, 10vh); } }
+  .rk__printer { position: relative; z-index: 2; display: flex; align-items: center; gap: 0.6rem; padding: 0.7rem 1rem 1.15rem; border-radius: 10px 10px 4px 4px; background: linear-gradient(180deg, #232c3c, #121925); box-shadow: inset 0 0 0 1px rgb(243 238 226 / 0.14), 0 8px 14px rgb(0 0 0 / 0.5);
+    font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--on-dark-2); }
+  .rk__pled { width: 7px; height: 7px; border-radius: 50%; background: #3ddc84; box-shadow: 0 0 8px #3ddc84; }
+  :global(.rk.is-busy) .rk__pled { background: var(--signal); box-shadow: 0 0 8px var(--signal); }
+  .rk__slit { position: absolute; left: 6%; right: 6%; bottom: 5px; height: 5px; border-radius: 3px; background: #03050a; box-shadow: inset 0 1px 0 #000, 0 1px 0 rgb(255 255 255 / 0.12); }
+  .rk__chute { overflow: hidden; margin: -6px 6% 0; padding-bottom: 12px; }
+  .rk__tk { --ink: #1b2230; position: relative; padding: 1.4rem 1.2rem 1.9rem; background: #f6f1e4; color: var(--ink); font-family: var(--font-mono); font-size: 0.8rem; line-height: 1.4;
+    -webkit-mask: radial-gradient(5px at 6px 100%, #0000 97%, #000) 0 0 / 12px 100%; mask: radial-gradient(5px at 6px 100%, #0000 97%, #000) 0 0 / 12px 100%; }
+  .rk__tk + .rk__tk { margin-top: 1.25rem; }
+  :global(.rk.is-js) .rk__tk + .rk__tk { margin-top: 0; }
+  .rk__tk:focus-visible { outline: 2px solid #0b5d4b !important; outline-offset: -4px; }
+  .tk__co { text-align: center; letter-spacing: 0.18em; text-transform: uppercase; font-weight: 600; font-size: 0.72rem; }
+  .tk__k { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.2rem 0.8rem; margin-top: 0.4rem; padding-block: 0.4rem; border-block: 1px dashed rgb(27 34 48 / 0.5); text-transform: uppercase; letter-spacing: 0.08em; font-size: 0.68rem; }
+  .tk__t { margin-top: 0.8rem; font-family: var(--font-sans); font-size: 1.7rem; line-height: 1; letter-spacing: -0.03em; font-weight: 700; text-transform: uppercase; text-wrap: balance; }
+  .tk__hs { margin-top: 0.25rem; font-weight: 600; letter-spacing: 0.08em; }
+  .tk__d { margin-top: 0.5rem; font-family: var(--font-sans); font-size: 0.9rem; line-height: 1.35; color: #3e4b47; }
+  .tk__list { list-style: none; margin: 0.8rem 0 0; padding: 0.3rem 0; border-block: 1px dashed rgb(27 34 48 / 0.5); }
+  .tk__list li { display: grid; grid-template-columns: 2rem 1fr; padding: 0.22rem 0; }
+  .tk__list li span:first-child { color: #8a5a00; }
+  .tk__dk { margin-top: 0.7rem; text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.66rem; display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+  .rk__tk .confirm { color: var(--ink) !important; border-color: var(--ink) !important; }
+  .tk__docs { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+  .tk__docs li { padding-left: 1.3rem; position: relative; }
+  .tk__docs li::before { content: ''; position: absolute; left: 0; top: 0.3em; width: 0.7rem; height: 0.7rem; border: 1.5px solid var(--ink); }
+  .tk__foot { margin-top: 0.9rem; padding-top: 0.7rem; border-top: 1px dashed rgb(27 34 48 / 0.5); display: grid; gap: 0.6rem; }
+  .tk__bar { display: block; width: 100%; height: 2.4rem; fill: var(--ink); }
+  .tk__go { justify-self: start; font-family: var(--font-sans); font-size: 0.95rem; font-weight: 600; color: #0b5d4b; text-decoration: none; border-bottom: 1px solid currentColor; }
+  .tk__go:hover { color: #10201c; }
+  .tk__go:focus-visible { outline: 2px solid #0b5d4b !important; outline-offset: 2px; }
+
+  /* printing: the ticket waits inside the printer, then feeds out in line steps */
+  .rk__tk.is-wait { translate: 0 -101%; }
+  :global(html.motion) :global(.rk.is-js) .rk__tk:not(.is-wait) { transition: translate 1.15s steps(26, end); }
+  @media (prefers-reduced-motion: reduce) { .rk__tk, .rk__mast, .rk__fork, .rk__load { transition: none !important; } }
+</style>

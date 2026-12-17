@@ -1,0 +1,201 @@
+---
+/*
+  About teaser. Alive, scroll-driven (html.motion, scroll timelines; reduced motion and other browsers: static):
+  - the headline arrives word by word, flipping up into place;
+  - the licence timeline fills with a signal-coloured line as it passes the middle of the screen; each dot lights
+    and sends out one pulse as the line reaches it, and its year rolls up like an odometer to the licence year;
+    "Today" keeps a slow, live pulse;
+  - the three photo slots stay honest placeholders ("Photograph to come", captions kept), but carry existing
+    site art in a teal-and-amber duotone that drifts slowly, with a light passing over it. No people.
+*/
+import { stations } from '../data/site';
+import Pic from './Pic.astro';
+const milestones = [...stations].sort((a, b) => Number(a.since) - Number(b.since));
+const headline = 'Four decades at the port, and still the same promise: we answer for your cargo.';
+const words = headline.split(' ');
+const slots = [
+  { cap: 'Team at Chittagong Port', art: 'stn-chattogram', tall: true },
+  { cap: 'Agrabad office', art: 'guide-documents' },
+  { cap: 'Our trucks', art: 'svc-transport' },
+];
+---
+<section class="section about-t" id="about" aria-labelledby="about-title">
+  <div class="wrap about-t__grid">
+    <div class="about-t__text">
+      <p class="eyebrow">About Helen Trade</p>
+      <h2 id="about-title" class="about-t__h">
+        {words.map((w, k) => <Fragment><span class="w" style={`--k:${k}`}>{w}</span>{k < words.length - 1 && ' '}</Fragment>)}
+      </h2>
+      <p class="muted about-t__p">
+        Helen Trade International clears cargo for importers and exporters from offices in Agrabad,
+        Chattogram, and Kamalapur, Dhaka, and delivers it with its own trucks. Company history,
+        leadership and team go here once Helen supplies them.
+      </p>
+      <a class="link-arrow about-t__p" href="/about/">Our story</a>
+    </div>
+
+    <ol class="timeline" aria-label="Licences by year">
+      {milestones.map((m) => (
+        <li>
+          <span class="timeline__year mono">
+            <span class="visually-hidden">{m.since}</span>
+            <span class="odo" aria-hidden="true">
+              {[...m.since].map((d, i) => (
+                <span class="odo__d" style={`--d:${d};--i:${i}`}><span class="odo__col">{'0123456789'.split('').map((n) => <span>{n}</span>)}</span></span>
+              ))}
+            </span>
+          </span>
+          <span class="timeline__what">Licensed at {m.name}<span class="confirm">confirm</span></span>
+          <span class="timeline__no mono">Licence {m.licence}</span>
+        </li>
+      ))}
+      <li class="timeline__now">
+        <span class="timeline__year mono">Today</span>
+        <span class="timeline__what">One of Bangladesh’s largest C&amp;F agents, with our own transport</span>
+      </li>
+    </ol>
+
+    <div class="about-t__photos" aria-hidden="true">
+      {slots.map((s) => (
+        <div class:list={['photo-slot', 'about-t__slot', { 'photo-slot--tall': s.tall }]} data-pause>
+          <span class="about-t__art"><Pic name={s.art} alt="" sizes="(min-width: 1000px) 40vw, 50vw" /></span>
+          <span class="about-t__tint"></span>
+          <span class="about-t__cap">{s.cap}</span>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<style>
+  .about-t { background: var(--paper-2); }
+  .about-t__grid { display: grid; gap: 3rem; }
+  @media (min-width: 1000px) {
+    .about-t__grid { grid-template-columns: 6fr 6fr; column-gap: 5rem; }
+    .about-t__photos { grid-column: 1 / -1; }
+  }
+  .about-t__text { display: grid; gap: 1.25rem; align-content: start; }
+  .about-t__text h2 { font-size: var(--step-3); }
+  .about-t__text .muted { max-width: 34rem; }
+  .about-t__h .w { display: inline-block; }
+
+  /* ---------------------------------------------------------------- timeline */
+  .timeline { position: relative; display: grid; gap: 0; border-left: 2px solid var(--line-strong); margin-left: 0.5rem; }
+  .timeline li { position: relative; display: grid; gap: 0.2rem; padding: 0 0 1.75rem 1.75rem; }
+  .timeline li::before {
+    content: '';
+    position: absolute; left: -9px; top: 0.35rem; z-index: 1;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: var(--signal); border: 2px solid var(--ink);
+  }
+  .timeline__now::before { background: var(--primary) !important; }
+  .timeline__year { font-size: var(--step--1); color: var(--primary); font-weight: 600; }
+  .timeline__what { font-size: var(--step-1); line-height: 1.25; }
+  .timeline__no { font-size: 0.8rem; color: var(--ink-2); }
+
+  /* odometer: each digit is a column 0-9 in a one-line window, resting on its digit */
+  .odo { display: inline-flex; line-height: 1.2; height: 1.2em; overflow: hidden; vertical-align: bottom; }
+  .odo__d { display: block; height: 1.2em; overflow: hidden; }
+  .odo__col { display: grid; transform: translateY(calc(var(--d) * -1.2em)); }
+  .odo__col span { display: block; height: 1.2em; }
+
+  /* ---------------------------------------------------------------- photo slots */
+  .about-t__photos { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 0.75rem; }
+  @media (max-width: 699px) { .about-t__photos { grid-template-columns: 1fr 1fr; } .photo-slot--tall { grid-column: 1 / -1; aspect-ratio: 16 / 9; min-height: 0; } }
+  .about-t__slot { isolation: isolate; }
+  .about-t__slot > span { position: absolute; inset: 0; }
+  .about-t__art { overflow: hidden; z-index: -2; }
+  .about-t__art :global(picture) { display: block; width: 100%; height: 100%; }
+  .about-t__art :global(img) {
+    width: 100%; height: 100%; object-fit: cover;
+    filter: grayscale(1) contrast(1.2) brightness(1.05);
+    opacity: 0.8;
+    transform: scale(1.12);
+  }
+  /* duotone: teal shadows, amber light, and a dark foot so the caption reads */
+  .about-t__tint {
+    z-index: -1;
+    background:
+      linear-gradient(180deg, rgb(13 28 24 / 0.55), transparent 35%, transparent 55%, rgb(10 20 18 / 0.85)),
+      linear-gradient(150deg, rgb(11 93 75 / 0.62), rgb(27 47 42 / 0.45) 50%, rgb(240 162 2 / 0.4));
+    mix-blend-mode: normal;
+  }
+  .about-t__tint::after {
+    content: ''; position: absolute; inset: 0;
+    background: linear-gradient(105deg, transparent 35%, rgb(255 236 200 / 0.14) 48%, transparent 60%);
+    background-size: 300% 100%; background-position: 120% 0;
+  }
+  .about-t__cap { position: relative !important; inset: auto !important; color: var(--on-dark); }
+
+  /* ---------------------------------------------------------------- motion */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(html.motion) .about-t__art :global(img) { animation: about-drift 26s ease-in-out infinite alternate; }
+    :global(html.motion) .about-t__slot:nth-child(2) .about-t__art :global(img) { animation-duration: 31s; animation-delay: -9s; }
+    :global(html.motion) .about-t__slot:nth-child(3) .about-t__art :global(img) { animation-duration: 23s; animation-delay: -15s; animation-direction: alternate-reverse; }
+    :global(html.motion) .about-t__tint::after { animation: about-sheen 9s ease-in-out infinite; }
+    :global(html.motion) .about-t__slot:nth-child(2) .about-t__tint::after { animation-delay: -3s; }
+    :global(html.motion) .about-t__slot:nth-child(3) .about-t__tint::after { animation-delay: -6s; }
+    :global(html.motion) .about-t__slot.is-off :is(.about-t__art :global(img), .about-t__tint::after) { animation-play-state: paused; }
+    :global(html.motion) .timeline__now::after {
+      content: ''; position: absolute; left: -9px; top: 0.35rem; width: 16px; height: 16px; border-radius: 50%;
+      border: 2px solid var(--primary); animation: about-live 2.6s ease-out infinite;
+    }
+
+    @supports (animation-timeline: view()) {
+      /* the headline, word by word */
+      :global(html.motion) .about-t__h { view-timeline: --about-h block; perspective: 600px; }
+      :global(html.motion) .about-t__h .w {
+        transform-origin: 50% 100%;
+        animation: about-word linear both; animation-timeline: --about-h;
+        animation-range: cover calc(4% + var(--k) * 1.6%) cover calc(22% + var(--k) * 1.6%);
+      }
+      :global(html.motion) .about-t__p { animation: about-up linear both; animation-timeline: view(); animation-range: entry 10% cover 30%; }
+
+      /* the line fills as the list passes the middle of the screen */
+      :global(html.motion) .timeline { view-timeline: --about-tl block; border-left-color: var(--line); }
+      :global(html.motion) .timeline::after {
+        content: ''; position: absolute; left: -2px; top: 0; width: 2px; height: 100%;
+        background: var(--signal); transform-origin: 50% 0;
+        animation: about-fill linear both; animation-timeline: --about-tl;
+        animation-range: cover 50vh cover calc(100% - 50vh);
+      }
+      :global(html.motion) .timeline li {
+        view-timeline: --about-li block;
+        animation: about-in linear both; animation-timeline: --about-li; animation-range: entry 0% cover 35%;
+      }
+      /* each dot lights as the line reaches it (its top passing mid-screen), with one pulse */
+      :global(html.motion) .timeline li::before {
+        animation: about-dot linear both; animation-timeline: --about-li;
+        animation-range: cover calc(50vh - 1.2rem) cover calc(50vh + 0.6rem);
+      }
+      :global(html.motion) .timeline li:not(.timeline__now)::after {
+        content: ''; position: absolute; left: -9px; top: 0.35rem; width: 16px; height: 16px; border-radius: 50%;
+        border: 2px solid var(--signal);
+        animation: about-pulse linear both; animation-timeline: --about-li;
+        animation-range: cover calc(50vh - 0.4rem) cover calc(50vh + 7rem);
+      }
+      /* the year rolls up to its digits before the line arrives (each digit its own distance) */
+      :global(html.motion) .odo__col {
+        animation: about-roll linear both; animation-timeline: --about-li;
+        animation-range: cover calc(50vh - 14rem + var(--i) * 0.8rem) cover calc(50vh - 0.5rem);
+      }
+    }
+  }
+  @keyframes about-word {
+    from { opacity: 0; transform: translateY(0.45em) rotateX(-75deg); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes about-up { from { opacity: 0; transform: translateY(1rem); } to { opacity: 1; transform: none; } }
+  @keyframes about-in { from { opacity: 0; transform: translateX(-1.25rem); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); } to { opacity: 1; transform: none; } }
+  @keyframes about-fill { from { transform: scaleY(0); } to { transform: scaleY(1); } }
+  @keyframes about-dot {
+    from { background: var(--paper-2); border-color: var(--line-strong); transform: scale(0.75); }
+    60% { background: var(--signal); border-color: var(--ink); transform: scale(1.35); }
+    to { background: var(--signal); border-color: var(--ink); transform: none; }
+  }
+  @keyframes about-pulse { from { opacity: 0.9; transform: scale(1); } to { opacity: 0; transform: scale(3); } }
+  @keyframes about-live { from { opacity: 0.8; transform: scale(1); } 70%, to { opacity: 0; transform: scale(2.6); } }
+  @keyframes about-roll { from { transform: translateY(0); animation-timing-function: cubic-bezier(0.3, 0, 0.2, 1); } to { transform: translateY(calc(var(--d) * -1.2em)); } }
+  @keyframes about-drift { from { transform: scale(1.12) translate(-3%, 1.5%); } to { transform: scale(1.18) translate(3%, -1.5%); } }
+  @keyframes about-sheen { 0% { background-position: 120% 0; } 55%, 100% { background-position: -20% 0; } }
+</style>

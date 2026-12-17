@@ -1,0 +1,108 @@
+---
+/*
+  Schematic route map (not to scale): the four stations, the two offices, and how cargo moves
+  between Chattogram and Dhaka by road, rail and river. Dashes flow along each route under html.motion.
+  Optional `highlight` dims every station except the one named.
+*/
+interface Props { highlight?: string }
+const { highlight } = Astro.props;
+const pts = {
+  'dhaka-airport': { x: 262, y: 150, label: 'Dhaka airport', sub: 'Air cargo · 248/86', side: 'left' },
+  'icd-kamalapur': { x: 282, y: 238, label: 'ICD Kamalapur', sub: 'Rail · 90/89', side: 'right' },
+  pangaon: { x: 236, y: 300, label: 'Pangaon', sub: 'River · 424/14', side: 'left' },
+  chattogram: { x: 474, y: 520, label: 'Chattogram', sub: 'Seaport · 1770/86', side: 'right' },
+} as const;
+const road = 'M474 520 C440 430 360 330 282 238';
+const rail = 'M474 520 C470 410 400 300 282 238';
+const river = 'M452 566 C360 610 240 560 214 470 C196 400 216 340 236 300';
+---
+<figure class="route-map">
+  <svg viewBox="0 0 600 660" role="img" aria-labelledby="rm-title rm-desc">
+    <title id="rm-title">Where Helen Trade works</title>
+    <desc id="rm-desc">Schematic map: Chattogram seaport in the south-east; Dhaka airport, ICD Kamalapur and Pangaon around Dhaka. Containers reach Dhaka by road, by rail to Kamalapur, or by river to Pangaon.</desc>
+    <defs>
+      <pattern id="rm-dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1.3" fill="#10201C" opacity="0.12" /></pattern>
+    </defs>
+    <!-- land and sea -->
+    <path d="M70 40 C200 10 420 20 520 70 C580 120 560 220 540 300 C530 380 560 470 520 560 C500 600 470 600 440 580 C380 600 300 620 220 600 C140 590 80 560 60 480 C40 380 30 260 40 160 C44 100 50 60 70 40Z" fill="#E7E1D1" />
+    <path d="M70 40 C200 10 420 20 520 70 C580 120 560 220 540 300 C530 380 560 470 520 560 C500 600 470 600 440 580 C380 600 300 620 220 600 C140 590 80 560 60 480 C40 380 30 260 40 160 C44 100 50 60 70 40Z" fill="url(#rm-dots)" />
+    <path d="M0 600 C120 590 220 640 340 618 C420 604 480 620 600 590 V660 H0Z" fill="#9DBDBE" />
+    <text x="40" y="646" font-family="IBM Plex Mono, monospace" font-size="13" fill="#1F4C5C" letter-spacing="2">BAY OF BENGAL</text>
+    <!-- rivers -->
+    <path d="M120 30 C160 140 190 230 214 300 C230 360 196 430 214 470" fill="none" stroke="#9DBDBE" stroke-width="8" stroke-linecap="round" opacity="0.7" />
+
+    <!-- routes -->
+    <path d={road} class="rm-route rm-route--base" />
+    <path d={road} class="rm-route rm-road" />
+    <path d={rail} class="rm-route rm-route--base" />
+    <path d={rail} class="rm-route rm-rail" />
+    <path d={river} class="rm-route rm-route--base" />
+    <path d={river} class="rm-route rm-river" />
+    <g transform="translate(350 142)"><g class="rm-plane">
+      <path d="M-34 -54 l10 -4 l20 18 l14 -4 a4 4 0 0 1 3 7 l-13 6 l-4 24 l-7 3 l-1 -21 l-14 6 l-2 8 l-5 2 l0 -12 l-10 -4 l5 -3 l9 2 l12 -9z" fill="#10201C" opacity="0.75" />
+    </g></g>
+
+    <!-- stations -->
+    {Object.entries(pts).map(([slug, p]) => {
+      const dim = highlight && highlight !== slug;
+      const lx = p.side === 'right' ? p.x + 22 : p.x - 22;
+      const anchor = p.side === 'right' ? 'start' : 'end';
+      return (
+        <g class:list={['rm-station', { 'is-dim': dim, 'is-on': highlight === slug }]}>
+          <circle cx={p.x} cy={p.y} r="22" class="rm-pulse" />
+          <circle cx={p.x} cy={p.y} r="10" fill="#F0A202" stroke="#10201C" stroke-width="2.5" />
+          <text x={lx} y={p.y - 2} text-anchor={anchor} font-size="20" fill="#10201C">{p.label}</text>
+          <text x={lx} y={p.y + 18} text-anchor={anchor} font-family="IBM Plex Mono, monospace" font-size="12.5" fill="#3E4B47">{p.sub}</text>
+        </g>
+      );
+    })}
+
+    <!-- offices -->
+    <g>
+      <rect x="296" y="164" width="12" height="12" fill="#0B5D4B" />
+      <text x="314" y="175" font-family="IBM Plex Mono, monospace" font-size="12" fill="#0B5D4B">Dhaka office</text>
+      <rect x="490" y="470" width="12" height="12" fill="#0B5D4B" />
+      <text x="508" y="481" font-family="IBM Plex Mono, monospace" font-size="12" fill="#0B5D4B">Head office</text>
+    </g>
+  </svg>
+  <figcaption class="route-map__key">
+    <span><i class="k k--road"></i>Road</span>
+    <span><i class="k k--rail"></i>Rail</span>
+    <span><i class="k k--river"></i>River</span>
+    <span><i class="k k--office"></i>Office</span>
+    <span class="mono route-map__note">Schematic, not to scale</span>
+  </figcaption>
+</figure>
+
+<style>
+  /* Dark mode: the light schematic is inverted (paper to deep green, ink to paper, hues kept) */
+  :global([data-theme='dark']) svg[aria-labelledby='rm-title rm-desc'] { filter: invert(0.9) hue-rotate(180deg) saturate(0.85); }
+  .route-map { margin: 0; display: grid; gap: 0.75rem; }
+  .route-map svg { width: 100%; height: auto; font-family: var(--font-sans); }
+  .rm-route { fill: none; stroke-linecap: round; }
+  .rm-route--base { stroke: #F5F2EA; stroke-width: 10; }
+  .rm-road { stroke: #F0A202; stroke-width: 5; stroke-dasharray: 14 10; }
+  .rm-rail { stroke: #10201C; stroke-width: 3; stroke-dasharray: 3 7; }
+  .rm-river { stroke: #1F5F7A; stroke-width: 4; stroke-dasharray: 10 8; }
+  .rm-pulse { fill: #F0A202; opacity: 0; transform-box: fill-box; transform-origin: center; }
+  .rm-station.is-dim { opacity: 0.4; }
+  .rm-station.is-on .rm-pulse { opacity: 0.35; }
+
+  :global(html.motion) .rm-road { animation: rm-flow 1.6s linear infinite; }
+  :global(html.motion) .rm-rail { animation: rm-flow 2.4s linear infinite; }
+  :global(html.motion) .rm-river { animation: rm-flow 3s linear infinite; }
+  :global(html.motion) .rm-station:not(.is-dim) .rm-pulse { animation: rm-pulse 2.4s ease-out infinite; }
+  :global(html.motion) .rm-plane { animation: rm-plane 4s ease-in-out infinite; }
+  @keyframes rm-flow { to { stroke-dashoffset: -48; } }
+  @keyframes rm-pulse { 0% { transform: scale(0.5); opacity: 0.6; } 100% { transform: scale(1.8); opacity: 0; } }
+  @keyframes rm-plane { 50% { transform: translate(6px, -6px); } }
+
+  .route-map__key { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; font-size: var(--step--1); color: var(--ink-2); align-items: center; }
+  .route-map__key span { display: inline-flex; align-items: center; gap: 0.45rem; }
+  .k { display: inline-block; width: 22px; height: 4px; border-radius: 2px; }
+  .k--road { background: repeating-linear-gradient(90deg, #F0A202 0 7px, transparent 7px 11px); height: 5px; }
+  .k--rail { background: repeating-linear-gradient(90deg, #10201C 0 2px, transparent 2px 6px); height: 3px; }
+  .k--river { background: repeating-linear-gradient(90deg, #1F5F7A 0 6px, transparent 6px 10px); }
+  .k--office { width: 11px; height: 11px; background: #0B5D4B; border-radius: 0; }
+  .route-map__note { margin-left: auto; font-size: 0.8rem; }
+</style>

@@ -1,0 +1,143 @@
+---
+/*
+  Statement under the hero (round 6, after the Norholm reference): one large paragraph that lights up
+  line by line as it scrolls in, its last words settling to grey, beside the hero container hanging from
+  a crane. The whole hanging load (hook block, hook, master link, four slings, 40-foot container) is ONE
+  photographic cut-out (crane-load-40), so every part shares one camera and one light. Only the two hoist
+  ropes above the picture are CSS: they continue the picture's own ropes up behind the hero, so they seem
+  to come from the crane above the fold. Rope positions are percentages of the picture (measured on it).
+  The crane carries it in from the right on scroll (scroll-driven; IntersectionObserver + time fallback)
+  and it swings to rest about a pivot high up the ropes, then keeps a slow pendulum sway.
+  Without html.motion it simply hangs still.
+  "1986" is the first-licence year from site data, still marked CONFIRM there.
+*/
+import Pic from './Pic.astro';
+const words = 'Helen Trade has cleared cargo through Chattogram since 1986. We lodge the bill of entry, see your goods through examination and assessment, and put the box on our own trucks, so one desk answers for the whole journey.'.split(' ');
+const dimFrom = words.length - 3;                                     // "the whole journey."
+---
+<section class="stmt" aria-label="About Helen Trade" data-pause>
+  <div class="stmt__wrap">
+    <div class="stmt__text">
+      <p class="stmt__p">
+        {words.map((w, j) => (
+          <>
+            <span class:list={['sw', { 'sw--dim': j >= dimFrom }]} style={`--j:${j}`}>{w}</span>
+            {w === '1986.' && <span class="confirm">confirm</span>}{' '}
+          </>
+        ))}
+      </p>
+      <a class="stmt__btn" href="#journey">How we work <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 10h13M11 4.5 16.5 10 11 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg></a>
+    </div>
+
+    <div class="crane" aria-hidden="true">
+      <div class="crane__swing">
+        <div class="crane__sway">
+          <span class="crane__wire"><i></i><i></i></span>
+          <Pic name="crane-load-40" alt="" sizes="(max-width: 699px) 92vw, (max-width: 1279px) 520px, 600px" class="crane__img" />
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Without scroll-driven animations: play the carry-in once when the section comes into view.
+  const root = document.documentElement;
+  const stmt = document.querySelector('.stmt');
+  if (stmt && root.classList.contains('motion') && !CSS.supports('animation-timeline: view()')) {
+    stmt.classList.add('stmt--io');
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (e.isIntersecting) { stmt.classList.add('is-in'); io.disconnect(); }
+    }), { threshold: 0.25 });
+    io.observe(stmt);
+  }
+</script>
+
+<style>
+  .stmt {
+    --cw: 580px;                      /* picture width */
+    --wire: 24px;
+    --pivot: 55vh;                    /* how far above the picture the ropes pivot */
+    position: relative;
+    z-index: 0;                       /* under the hero, so the wire disappears behind it */
+    overflow-x: clip;
+    background: var(--paper);
+    color: var(--ink);
+    padding-block: clamp(3rem, 2rem + 4vw, 6rem) clamp(4rem, 2.5rem + 5vw, 8rem);
+    view-timeline: --stmt block;
+  }
+  .stmt__wrap {
+    max-width: var(--max); margin-inline: auto; padding-inline: var(--gutter);
+    display: grid; gap: 2.5rem; align-items: center;
+  }
+  @media (min-width: 1000px) {
+    .stmt__wrap { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); min-height: 36rem; column-gap: 2rem; }
+  }
+  @media (min-width: 1000px) and (max-width: 1279px) { .stmt { --cw: 520px; } }
+  @media (min-width: 700px) and (max-width: 999px) { .stmt { --cw: 520px; } }
+  @media (max-width: 699px) { .stmt { --cw: min(92vw, 420px); --wire: 12px; --pivot: 40vh; } }
+
+  .stmt__text { display: grid; gap: 2rem; justify-items: start; }
+  .stmt__p {
+    font-size: clamp(1.75rem, 0.95rem + 2.6vw, 3.35rem);
+    line-height: 1.12;
+    letter-spacing: -0.03em;
+    font-weight: 500;
+    max-width: 20em;
+    text-wrap: pretty;
+  }
+  .sw--dim { color: var(--ink-2); opacity: 0.6; }
+  .stmt__p .confirm { font-size: 0.7rem; letter-spacing: 0.02em; }
+  .stmt__btn {
+    display: inline-flex; align-items: center; gap: 0.55rem;
+    min-height: 3rem; padding: 0.5rem 1.2rem;
+    border: 1px solid var(--line-strong); border-radius: 999px;
+    color: var(--ink); text-decoration: none; font-size: 1rem;
+    transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+  }
+  .stmt__btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .stmt__btn svg { transition: transform var(--dur-fast) var(--ease); }
+  .stmt__btn:hover svg { transform: translateX(3px); }
+
+  /* The hanging load: one picture (1400 x 1086) and two CSS ropes above it. */
+  .crane { position: relative; height: calc(var(--wire) + var(--cw) * 0.7757); }
+  @media (max-width: 999px) { .crane { order: -1; } }
+  .crane__swing, .crane__sway { position: absolute; left: 50%; top: 0; width: var(--cw); margin-left: calc(var(--cw) / -2); transform-origin: 50% calc(var(--pivot) * -1); }
+  .crane__sway { left: 0; margin-left: 0; }
+  .crane__sway > :global(picture) { position: absolute; left: 0; top: var(--wire); width: 100%; }
+  .crane__sway :global(.crane__img) { display: block; width: 100%; height: auto; filter: drop-shadow(0 30px 28px rgb(24 18 8 / 0.16)); }
+  :global([data-theme='dark']) .crane__sway :global(.crane__img) { filter: brightness(0.9) drop-shadow(0 26px 30px rgb(0 0 0 / 0.5)); }
+  /* the picture's two hoist ropes leave its top edge at 45.4 % and 54.3 % (1 % wide); continue them upwards */
+  .crane__wire i {
+    position: absolute; left: 45.36%; width: 1%; min-width: 3px;
+    top: -120vh; height: calc(120vh + var(--wire) + 2px);
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.55), rgb(0 0 0 / 0.05) 30%, rgb(255 255 255 / 0.32) 50%, rgb(0 0 0 / 0.05) 68%, rgb(0 0 0 / 0.6)),
+      repeating-linear-gradient(-58deg, #4A4944 0 1.1px, #ABAAA4 1.1px 2.5px, #6E6D68 2.5px 3.5px);
+  }
+  .crane__wire i + i { left: 54.29%; }
+
+  /* Motion */
+  :global(html.motion) .crane__sway { animation: crane-sway 5.4s ease-in-out infinite alternate; }
+  :global(.is-off) .crane__sway { animation-play-state: paused; }
+  @supports (animation-timeline: view()) {
+    :global(html.motion) .crane__swing { animation: crane-in linear both; animation-timeline: --stmt; animation-range: entry 0% cover 48%; }
+    :global(html.motion) .sw { animation: sw-lit linear both; animation-timeline: view(); animation-range: cover calc(18% + var(--j) * 0.3%) cover calc(42% + var(--j) * 0.3%); }
+    :global(html.motion) .sw--dim { animation-name: sw-dim; }
+  }
+  /* fallback: time-based carry-in once in view */
+  :global(html.motion) .stmt--io .crane__swing { animation: crane-in 3s linear both; animation-play-state: paused; }
+  :global(html.motion) .stmt--io.is-in .crane__swing { animation-play-state: running; }
+
+  /* angles are about the high pivot, so small angles still carry the load well across */
+  @keyframes crane-in {
+    0% { translate: 58vw 0; rotate: -5deg; animation-timing-function: cubic-bezier(0.3, 0.5, 0.35, 1); }
+    52% { translate: 0 0; rotate: 2.6deg; animation-timing-function: ease-in-out; }
+    70% { rotate: -1.3deg; animation-timing-function: ease-in-out; }
+    86% { rotate: 0.55deg; animation-timing-function: ease-in-out; }
+    100% { translate: 0 0; rotate: 0deg; }
+  }
+  @keyframes crane-sway { from { rotate: -0.45deg; } to { rotate: 0.45deg; } }
+  @keyframes sw-lit { from { opacity: 0.16; } to { opacity: 1; } }
+  @keyframes sw-dim { 0% { opacity: 0.16; } 55% { opacity: 1; color: var(--ink); } 100% { opacity: 0.6; color: var(--ink-2); } }
+</style>

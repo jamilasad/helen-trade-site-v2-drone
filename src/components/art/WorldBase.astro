@@ -1,0 +1,263 @@
+---
+/*
+  The static journey world, drawn once as <g id="world-base"> in a 12500 × 1000 design space.
+  The motion scene and the static fallback frames both draw it with <use href="#world-base">.
+  Landmarks (x): sea 0–2990 · quay crane 1950–3650 · yard 3600–4460 · scanner 4480–4730 ·
+  Custom House 5050–5750 · signal 5850 · port gate 6620–7080 · bridge 8120–9280 · factory 10600–12500.
+  Road surface is y 650 everywhere the truck drives.
+*/
+const boxColors = ['#B5523B', '#2E4A6B', '#2C7A7B', '#C9963B', '#7A3B3F', '#4F7A4A', '#5D8FB0', '#8A9096'];
+const yard: Array<{ x: number; y: number; c: string }> = [];
+[[3620, 2], [3760, 3], [3900, 1], [4040, 2], [4180, 3], [4320, 1]].forEach(([x, h], i) => {
+  for (let k = 0; k < h; k++) yard.push({ x, y: 650 - 50 * (k + 1) + 2, c: boxColors[(i * 3 + k * 5) % boxColors.length] });
+});
+
+const frond = (cx: number, cy: number, ex: number, ey: number) =>
+  `M${cx} ${cy} Q${cx + ex * 0.5} ${cy + ey * 0.5 - 34} ${cx + ex} ${cy + ey} Q${cx + ex * 0.55} ${cy + ey * 0.5 - 6} ${cx} ${cy}Z`;
+const palmFronds = [[-120, 30], [-95, -25], [-35, -62], [40, -58], [100, -20], [125, 34], [60, 50], [-55, 55]];
+const palms = [
+  { x: 7230, h: 200, lean: 24 }, { x: 7560, h: 230, lean: -18 }, { x: 7850, h: 185, lean: 20 },
+  { x: 9420, h: 215, lean: 22 }, { x: 10000, h: 240, lean: -20 }, { x: 10470, h: 200, lean: 16 },
+];
+const roundTrees = [{ x: 7400, r: 56 }, { x: 7700, r: 48 }, { x: 9900, r: 60 }, { x: 10300, r: 52 }];
+const railPosts = Array.from({ length: 30 }, (_, i) => 8130 + i * 40);
+const windows = [5090, 5160, 5230, 5560, 5630, 5700];
+const columns = [5318, 5354, 5390, 5426, 5462];
+const roofTeeth = Array.from({ length: 7 }, (_, i) => 11250 + i * 165);
+---
+<svg class="art-defs" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <pattern id="p-paddy" width="120" height="34" patternUnits="userSpaceOnUse">
+      <rect width="120" height="34" fill="#8FAA74" />
+      <rect width="120" height="17" fill="#A3BC86" />
+      <path d="M0 17 H120" stroke="#6F8C5C" stroke-width="2" />
+    </pattern>
+
+    <g id="world-base">
+      <!-- ========== Sea ========== -->
+      <rect x="0" y="680" width="2995" height="320" fill="url(#g-sea)" />
+      <g stroke="#CFE3E1" stroke-linecap="round" opacity="0.5" fill="none">
+        <path d="M80 712 h140 M420 740 h90 M760 708 h160 M1120 756 h120 M1500 724 h150 M1900 770 h110 M2280 716 h140 M2700 742 h90" stroke-width="4" />
+        <path d="M200 820 h90 M640 860 h130 M1040 830 h80 M1380 880 h120 M1820 845 h90 M2240 890 h120 M2620 836 h80" stroke-width="3" opacity="0.6" />
+      </g>
+
+      <!-- ========== Quay and port apron ========== -->
+      <rect x="2990" y="650" width="4090" height="350" fill="#D3CAB8" />
+      <rect x="2990" y="650" width="4090" height="10" fill="#E4DCCB" />
+      <path d="M3020 700 H7080" stroke="#E9B13A" stroke-width="5" stroke-dasharray="60 40" />
+      <path d="M3020 790 H7080" stroke="#BDB3A0" stroke-width="3" />
+      <rect x="2985" y="650" width="22" height="350" fill="#8E8778" />
+      <rect x="2962" y="690" width="26" height="56" rx="8" fill="#1F2B30" />
+      <rect x="2962" y="800" width="26" height="56" rx="8" fill="#1F2B30" />
+      <path d="M2990 636 h18 v14 h-18 z M2994 630 h10 v8 h-10z" fill="#1F2B30" />
+
+      <!-- floodlight masts -->
+      {[3520, 4445].map((x) => (
+        <g>
+          <rect x={x - 4} y="200" width="8" height="450" fill="#6B7478" />
+          <rect x={x - 30} y="186" width="60" height="16" rx="3" fill="#3A4145" />
+          <rect x={x - 26} y="200" width="52" height="5" fill="#FCE7B5" />
+        </g>
+      ))}
+
+      <!-- container yard -->
+      {yard.map((b) => (
+        <g>
+          <rect x={b.x} y={b.y} width="130" height="48" fill={b.c} />
+          <rect x={b.x} y={b.y} width="130" height="48" fill="url(#p-corr)" />
+          <rect x={b.x} y={b.y} width="130" height="4" fill="#fff" opacity="0.22" />
+          <rect x={b.x + 124} y={b.y} width="6" height="48" fill="#000" opacity="0.18" />
+        </g>
+      ))}
+
+      <!-- ========== Ship-to-shore crane ========== -->
+      <g>
+        <!-- legs and portal -->
+        <rect x="3040" y="200" width="26" height="450" fill="#2E6B86" />
+        <rect x="3390" y="200" width="26" height="450" fill="#2E6B86" />
+        <rect x="3040" y="200" width="8" height="450" fill="#fff" opacity="0.18" />
+        <rect x="3390" y="200" width="8" height="450" fill="#fff" opacity="0.18" />
+        <rect x="3040" y="410" width="376" height="22" fill="#25596F" />
+        <path d="M3066 432 L3390 600 M3390 432 L3066 600" stroke="#25596F" stroke-width="10" />
+        <rect x="3036" y="590" width="34" height="50" fill="url(#p-hazard)" />
+        <rect x="3386" y="590" width="34" height="50" fill="url(#p-hazard)" />
+        <rect x="3018" y="636" width="70" height="14" rx="4" fill="#1F2B30" />
+        <rect x="3368" y="636" width="70" height="14" rx="4" fill="#1F2B30" />
+        <!-- A-frame and stays -->
+        <path d="M3053 200 L3225 66 L3403 200" fill="none" stroke="#2E6B86" stroke-width="14" stroke-linejoin="round" />
+        <path d="M3225 70 L1962 192 M3225 70 L3640 190" stroke="#1F4E63" stroke-width="6" />
+        <path d="M3225 70 L2600 192" stroke="#1F4E63" stroke-width="4" />
+        <!-- boom with truss -->
+        <rect x="1950" y="190" width="1700" height="36" fill="#2E6B86" />
+        <rect x="1950" y="190" width="1700" height="36" fill="url(#p-truss)" />
+        <rect x="1950" y="190" width="1700" height="5" fill="#fff" opacity="0.25" />
+        <rect x="1950" y="221" width="1700" height="5" fill="#1F4E63" />
+        <rect x="1944" y="184" width="14" height="48" fill="#F0A202" />
+        <!-- machinery house -->
+        <rect x="3430" y="136" width="210" height="54" fill="#F2EEE6" />
+        <rect x="3430" y="136" width="210" height="8" fill="#2E6B86" />
+        <rect x="3446" y="154" width="70" height="20" fill="#7E99A0" />
+        <text x="3590" y="174" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600" fill="#2E6B86">QC-04</text>
+        <!-- stair -->
+        <path d="M3412 640 l-30 -40 l30 -40 l-30 -40 l30 -40" fill="none" stroke="#F2EEE6" stroke-width="3" opacity="0.7" />
+      </g>
+
+      <!-- ========== X-ray scanner ========== -->
+      <g>
+        <rect x="4480" y="400" width="30" height="250" fill="url(#p-hazard)" />
+        <rect x="4700" y="400" width="30" height="250" fill="url(#p-hazard)" />
+        <rect x="4466" y="356" width="278" height="56" rx="6" fill="#F2EEE6" />
+        <rect x="4466" y="400" width="278" height="12" fill="#0B5D4B" />
+        <text x="4605" y="392" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="20" font-weight="600" letter-spacing="2" fill="#10201C">X-RAY SCAN</text>
+        <circle cx="4486" cy="372" r="7" fill="#F0A202" />
+        <rect x="4760" y="560" width="70" height="90" fill="#E4DCCB" stroke="#9AA29D" stroke-width="3" />
+        <rect x="4772" y="574" width="46" height="26" fill="#7E99A0" />
+      </g>
+
+      <!-- ========== Custom House ========== -->
+      <g>
+        <rect x="5050" y="400" width="700" height="250" fill="#EFE6D2" />
+        <rect x="5050" y="400" width="700" height="18" fill="#D9CBB0" />
+        <rect x="5040" y="388" width="720" height="14" fill="#C9B994" />
+        <rect x="5050" y="628" width="700" height="22" fill="#A6503C" />
+        <!-- central portico -->
+        <rect x="5290" y="340" width="220" height="62" fill="#EFE6D2" />
+        <path d="M5276 342 L5400 288 L5524 342 Z" fill="#D9CBB0" stroke="#C9B994" stroke-width="4" />
+        <circle cx="5400" cy="322" r="11" fill="#0B5D4B" />
+        {columns.map((x) => <rect x={x} y="432" width="20" height="196" fill="#F7F1E3" stroke="#D9CBB0" stroke-width="2" />)}
+        <rect x="5300" y="420" width="200" height="14" fill="#D9CBB0" />
+        <rect x="5338" y="520" width="124" height="108" fill="#4A3B2E" opacity="0.18" />
+        <!-- windows -->
+        {windows.map((x) => (
+          <g>
+            <path d={`M${x} 470 v-28 a20 20 0 0 1 40 0 v28 z`} fill="#7E99A0" />
+            <path d={`M${x} 470 v-28 a20 20 0 0 1 40 0 v28 z`} fill="none" stroke="#0B5D4B" stroke-width="3" />
+            <rect x={x} y="530" width="40" height="64" fill="#7E99A0" stroke="#0B5D4B" stroke-width="3" />
+            <path d={`M${x + 20} 530 v64`} stroke="#0B5D4B" stroke-width="2" />
+          </g>
+        ))}
+        <rect x="5096" y="356" width="160" height="30" rx="3" fill="#0B5D4B" />
+        <text x="5176" y="378" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="17" font-weight="600" letter-spacing="2" fill="#F5F2EA">CUSTOM HOUSE</text>
+        <!-- flagpole (flag is an actor) -->
+        <rect x="5398" y="178" width="5" height="114" fill="#5D6468" />
+        <circle cx="5400" cy="176" r="5" fill="#C9963B" />
+      </g>
+
+      <!-- signal pole (lamp is an actor) -->
+      <g>
+        <rect x="5852" y="420" width="10" height="230" fill="#3A4145" />
+        <rect x="5822" y="358" width="70" height="70" rx="10" fill="#1F2B30" />
+        <path d="M5822 368 h70 v-14 a6 6 0 0 0 -6 -6 h-58 a6 6 0 0 0 -6 6z" fill="#3A4145" />
+      </g>
+
+      <!-- ========== Port gate ========== -->
+      <g>
+        <rect x="6630" y="466" width="20" height="184" fill="#3A4145" />
+        <rect x="7060" y="466" width="20" height="184" fill="#3A4145" />
+        <rect x="6610" y="430" width="490" height="40" rx="4" fill="#0B5D4B" />
+        <rect x="6610" y="466" width="490" height="6" fill="#F0A202" />
+        <text x="6855" y="458" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="20" font-weight="600" letter-spacing="3" fill="#F5F2EA">PORT GATE · EXIT</text>
+        <rect x="6660" y="500" width="170" height="150" fill="#EFE6D2" />
+        <rect x="6654" y="492" width="182" height="12" fill="#C9B994" />
+        <rect x="6680" y="524" width="90" height="56" fill="#7E99A0" stroke="#3A4145" stroke-width="3" />
+        <rect x="6784" y="556" width="34" height="94" fill="#0B5D4B" />
+        <rect x="6950" y="526" width="30" height="124" fill="url(#p-hazard)" />
+        <rect x="6944" y="520" width="42" height="14" rx="3" fill="#1F2B30" />
+      </g>
+
+      <!-- ========== Road and countryside ========== -->
+      <rect x="7080" y="650" width="5420" height="350" fill="url(#g-grass)" />
+      <rect x="7080" y="700" width="5420" height="300" fill="url(#p-paddy)" opacity="0.85" />
+      <rect x="7080" y="650" width="5420" height="44" fill="#4B5052" />
+      <rect x="7080" y="650" width="5420" height="5" fill="#666C6E" />
+      <path d="M7090 674 H12500" stroke="#EDE7D8" stroke-width="4" stroke-dasharray="50 50" />
+      <rect x="7080" y="694" width="5420" height="6" fill="#B9AD95" />
+
+      <!-- river and bridge -->
+      <rect x="8150" y="694" width="1100" height="306" fill="url(#g-river)" />
+      <path d="M8150 694 Q8180 760 8150 1000 H8090 V694Z M9250 694 Q9220 760 9250 1000 H9310 V694Z" fill="#9C8F72" />
+      <g stroke="#CFE3E1" stroke-width="3" opacity="0.6" stroke-linecap="round">
+        <path d="M8260 760 h90 M8620 820 h120 M9020 770 h80 M8420 900 h110 M8900 940 h90" />
+      </g>
+      {railPosts.map((x) => <rect x={x} y="626" width="5" height="24" fill="#8E9599" />)}
+      <rect x="8120" y="622" width="1160" height="6" fill="#8E9599" />
+      <rect x="8110" y="650" width="1180" height="26" fill="#A7ADAE" />
+      <rect x="8110" y="650" width="1180" height="6" fill="#C5CACB" />
+      <path d="M8150 676 Q8325 600 8500 676 M8520 676 Q8700 600 8880 676 M8900 676 Q9075 600 9250 676" fill="none" stroke="#8E9599" stroke-width="12" />
+      <rect x="8496" y="676" width="28" height="140" fill="#8E9599" />
+      <rect x="8876" y="676" width="28" height="140" fill="#8E9599" />
+
+      <!-- village house -->
+      <g>
+        <rect x="9580" y="560" width="220" height="90" fill="#C9A66B" />
+        <path d="M9560 566 L9690 500 L9820 566 Z" fill="#8A9096" />
+        <path d="M9560 566 L9690 500 L9820 566 Z" fill="url(#p-corr)" />
+        <rect x="9660" y="590" width="44" height="60" fill="#0B5D4B" />
+        <rect x="9600" y="590" width="40" height="30" fill="#7E99A0" />
+        <rect x="9730" y="590" width="40" height="30" fill="#7E99A0" />
+      </g>
+
+      <!-- trees -->
+      {roundTrees.map((t) => (
+        <g>
+          <rect x={t.x - 7} y={650 - t.r * 1.6} width="14" height={t.r * 1.6} fill="#6E5640" />
+          <circle cx={t.x} cy={650 - t.r * 1.9} r={t.r} fill="#6F8C5C" />
+          <circle cx={t.x - t.r * 0.6} cy={650 - t.r * 1.55} r={t.r * 0.7} fill="#7E9A6A" />
+          <circle cx={t.x + t.r * 0.55} cy={650 - t.r * 1.5} r={t.r * 0.75} fill="#5F7C4E" />
+        </g>
+      ))}
+      {palms.map((p) => {
+        const tx = p.x + p.lean;
+        const ty = 650 - p.h;
+        return (
+          <g>
+            <path d={`M${p.x} 650 Q${p.x + p.lean * 0.15} ${650 - p.h * 0.5} ${tx} ${ty}`} fill="none" stroke="#7A5A3C" stroke-width="13" stroke-linecap="round" />
+            {palmFronds.map(([ex, ey], i) => <path d={frond(tx, ty, ex, ey)} fill={i % 2 ? '#4F7A4A' : '#62915A'} />)}
+            <circle cx={tx} cy={ty + 4} r="9" fill="#6E5640" />
+          </g>
+        );
+      })}
+
+      <!-- ========== Factory ========== -->
+      <g>
+        <rect x="10600" y="596" width="120" height="54" fill="#D9CFBF" />
+        <rect x="11080" y="596" width="1420" height="54" fill="#D9CFBF" />
+        <rect x="10600" y="590" width="120" height="8" fill="#BFB29C" />
+        <rect x="11080" y="590" width="1420" height="8" fill="#BFB29C" />
+        <!-- building -->
+        <rect x="11250" y="420" width="1160" height="180" fill="#E7E1D3" />
+        {roofTeeth.map((x) => (
+          <g>
+            <path d={`M${x} 420 L${x} 356 L${x + 165} 420 Z`} fill="#9AA5A8" />
+            <path d={`M${x} 356 L${x + 22} 362 L${x + 22} 420 L${x} 420 Z`} fill="#BFD4D6" />
+          </g>
+        ))}
+        <rect x="11250" y="452" width="1160" height="26" fill="#7E99A0" />
+        <path d="M11250 452 H12410" stroke="#E7E1D3" stroke-width="3" />
+        {[11300, 11460, 11620, 11780, 11940, 12100, 12260].map((x) => <path d={`M${x} 452 v26`} stroke="#E7E1D3" stroke-width="5" />)}
+        <rect x="11880" y="500" width="160" height="100" fill="#8A9096" />
+        <rect x="11880" y="500" width="160" height="100" fill="url(#p-shutter)" />
+        <rect x="12100" y="500" width="160" height="100" fill="#8A9096" />
+        <rect x="12100" y="500" width="160" height="100" fill="url(#p-shutter)" />
+        <rect x="11870" y="490" width="400" height="10" fill="#0B5D4B" />
+        <!-- chimney -->
+        <rect x="12290" y="196" width="54" height="226" fill="#B5523B" />
+        <rect x="12290" y="226" width="54" height="10" fill="#F5F2EA" />
+        <rect x="12284" y="190" width="66" height="12" fill="#7A3B3F" />
+        <!-- roof sign -->
+        <rect x="11480" y="294" width="6" height="66" fill="#3A4145" />
+        <rect x="11800" y="294" width="6" height="66" fill="#3A4145" />
+        <rect x="11440" y="262" width="406" height="48" rx="4" fill="#0B5D4B" />
+        <text x="11643" y="294" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="22" font-weight="600" letter-spacing="4" fill="#F5F2EA">YOUR FACTORY</text>
+        <!-- gate posts -->
+        {[10720, 11060].map((x) => (
+          <g>
+            <rect x={x} y="500" width="22" height="150" fill="#BFB29C" />
+            <rect x={x - 4} y="492" width="30" height="10" fill="#8E8778" />
+            <circle cx={x + 11} cy="482" r="9" fill="#FCE7B5" />
+          </g>
+        ))}
+      </g>
+    </g>
+  </defs>
+</svg>

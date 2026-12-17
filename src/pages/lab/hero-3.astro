@@ -1,0 +1,17 @@
+---
+/*
+  Hero lab, variant 3: Desk view. The home page with its hero swapped for HeroDeskView; everything under it is the real
+  home page (LabHomeRest). Not linked from the site. Index of the variants: /lab/hero/.
+*/
+import Base from '../../layouts/Base.astro';
+import HeroPreload from '../../components/HeroPreload.astro';
+import HeroDeskView from '../../components/lab/hero/HeroDeskView.astro';
+import LabHomeRest from '../../components/lab/hero/LabHomeRest.astro';
+import LabSwitch from '../../components/lab/hero/LabSwitch.astro';
+---
+<Base title="Lab · Hero 3, Desk view" hero="photo" description="Design lab: a scan line turns the port photograph into the customs desk's view, with each box's paper trail pinned to it.">
+  <Fragment slot="head"><HeroPreload /></Fragment>
+  <HeroDeskView />
+  <LabHomeRest />
+  <LabSwitch current={3} />
+</Base>

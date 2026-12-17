@@ -1,0 +1,21 @@
+---
+// Preloads only the hero file for the active theme. The theme is known from an inline script (it runs
+// after the theme script in Base.astro), so one <link> is added: day or night. One aerial file serves
+// every screen (phones crop it), so `sizes` here must match the hero <Pic> exactly (HERO_SIZES).
+import gen from '../data/images.gen.json';
+import { HERO_SIZES } from './hero-sizes';
+const t = gen as Record<string, { widths: number[] }>;
+const set = (n: string) => [...t[n].widths].sort((a, b) => b - a).map((w) => `/images/${n}-${w}.avif ${w}w`).join(', ');
+const cfg = { day: set('hero-aerial'), night: t['hero-aerial-night'] ? set('hero-aerial-night') : set('hero-aerial'), sizes: HERO_SIZES };
+---
+<script is:inline define:vars={{ cfg }}>
+  (function () {
+    var k = document.documentElement.dataset.theme === 'dark' ? 'night' : 'day';
+    var l = document.createElement('link');
+    l.rel = 'preload'; l.as = 'image'; l.type = 'image/avif';
+    l.imageSrcset = cfg[k];
+    l.imageSizes = cfg.sizes;
+    l.fetchPriority = 'high';
+    document.head.appendChild(l);
+  })();
+</script>

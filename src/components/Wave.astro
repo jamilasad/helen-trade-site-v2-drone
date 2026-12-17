@@ -1,0 +1,95 @@
+---
+/*
+  Wave: stacked translucent sea-swell layers (SVG, fill = currentColor).
+  variant "swell": hero bottom edge, colour of the page (--paper), two layers.
+  variant "tide":  footer top edge, colour of the footer (--night), three layers, different amplitude and speed.
+  variant "shore": the home page's last band (bottom of the contact desk, just above the footer's tide): a deeper
+                   open sea of four layers in sea-green and indigo tints, so the page ends on the water it began on.
+  Each layer is an SVG 2880 units wide in a box 200% wide; the pattern repeats every 1440 units, so a
+  -50% translate loops with no jump. Each layer also swells up and down. Both run in html.motion (CSS, transform
+  only) and pause through the tiny observer below when the wave is off-screen. Reduced motion: static.
+  Place inside a positioned parent; the component positions itself along the parent's bottom (swell)
+  or just above its top (tide).
+*/
+interface Props { variant?: 'swell' | 'tide' | 'shore'; class?: string }
+const { variant = 'swell', class: cls } = Astro.props;
+
+const W = 2880;
+const H = 120;
+// period must divide 1440 so the -50% shift is a whole number of periods
+type Layer = { period: number; amp: number; base: number; phase: number; o: number; dur: number; dir: string; bob: number; c?: string };
+const defs: Layer[] = variant === 'shore'
+  ? [
+      { period: 1440, amp: 9,  base: 22, phase: 300, o: 0.1,  dur: 160, dir: 'normal',  bob: 11, c: 'var(--primary)' },
+      { period: 720,  amp: 12, base: 40, phase: 90,  o: 0.16, dur: 120, dir: 'reverse', bob: 9,  c: 'var(--primary)' },
+      { period: 480,  amp: 10, base: 58, phase: 260, o: 0.26, dur: 90,  dir: 'normal',  bob: 7.5, c: 'var(--primary)' },
+      { period: 360,  amp: 8,  base: 74, phase: 40,  o: 0.45, dur: 70,  dir: 'reverse', bob: 6.4, c: 'var(--night)' },
+    ]
+  : variant === 'tide'
+  ? [
+      { period: 720, amp: 15, base: 62, phase: 0,   o: 0.28, dur: 52, dir: 'normal',  bob: 7.4 },
+      { period: 480, amp: 10, base: 78, phase: 140, o: 0.5,  dur: 38, dir: 'reverse', bob: 5.6 },
+      { period: 360, amp: 6,  base: 96, phase: 60,  o: 1,    dur: 64, dir: 'normal',  bob: 8.8 },
+    ]
+  : [
+      { period: 720, amp: 22, base: 58, phase: 200, o: 0.5, dur: 140, dir: 'reverse', bob: 9 },
+      { period: 480, amp: 14, base: 88, phase: 0,   o: 1,   dur: 100, dir: 'normal',  bob: 7 },
+    ];
+
+const d = (l: Layer) => {
+  const x0 = -l.period + l.phase % l.period;
+  const half = l.period / 2;
+  let p = `M${x0} ${l.base}`;
+  let x = x0;
+  for (let k = 0; x <= W + l.period; k++) {
+    const cy = l.base + (k % 2 === 0 ? -2 : 2) * l.amp;
+    p += `Q${x + half / 2} ${cy} ${x + half} ${l.base}`;
+    x += half;
+  }
+  return `${p}L${x} ${H}L${x0} ${H}Z`;
+};
+---
+<div class:list={['wave', `wave--${variant}`, cls]} data-pause aria-hidden="true">
+  {defs.map((l) => (
+    <svg class="wave__l" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" focusable="false"
+      style={`--o:${l.o};--t:${l.dur}s;--dir:${l.dir};--bob:${l.bob}s${l.c ? `;color:${l.c}` : ''}`}>
+      <path d={d(l)} fill="currentColor" />
+    </svg>
+  ))}
+</div>
+
+<script>
+  // Pause CSS animations of anything marked data-pause while it is off-screen (no loops, just an observer).
+  const root = document.documentElement;
+  if (root.classList.contains('motion') && !(window as any).__pauseIO) {
+    const io = new IntersectionObserver((es) => es.forEach((e) => e.target.classList.toggle('is-off', !e.isIntersecting)), { rootMargin: '80px' });
+    (window as any).__pauseIO = io;
+    document.querySelectorAll('[data-pause]').forEach((el) => io.observe(el));
+  }
+</script>
+
+<style>
+  .wave { position: absolute; left: 0; right: 0; overflow: hidden; pointer-events: none; color: var(--paper); }
+  .wave--swell { bottom: -1px; height: clamp(3rem, 2rem + 4.5vw, 6.5rem); z-index: 2; }
+  .wave--shore { bottom: -1px; height: clamp(5rem, 3rem + 7vw, 10rem); z-index: 1; }
+  :global([data-theme='dark']) .wave--shore .wave__l { opacity: calc(var(--o) * 1.1); }
+  .wave--tide { bottom: calc(100% - 1px); height: clamp(2.25rem, 1.5rem + 3.4vw, 4.75rem); color: var(--night); z-index: 2; }
+  .wave__l {
+    position: absolute; left: 0; bottom: 0;
+    width: 200%; max-width: none; height: 100%;
+    opacity: var(--o);
+    will-change: transform;
+  }
+  .wave__l path { transform-box: fill-box; transform-origin: 50% 100%; }
+  /* Drift sideways and swell up and down: two cheap transform loops per layer (the svg drifts, its path breathes).
+     Phones get them too; they are three compositor-only layers. */
+  :global(html.motion) .wave__l { animation: wave-drift var(--t) linear infinite var(--dir); }
+  :global(html.motion) .wave__l path { animation: wave-bob var(--bob) ease-in-out infinite alternate; }
+  :global(html.motion) .wave__l:nth-child(2) path { animation-delay: calc(var(--bob) * -0.4); }
+  :global(html.motion) .wave__l:nth-child(3) path { animation-delay: calc(var(--bob) * -0.75); }
+  :global(html.motion) .wave__l:nth-child(4) path { animation-delay: calc(var(--bob) * -0.2); }
+  :global(.is-off) .wave__l, :global(.is-off) .wave__l path,
+  .wave.is-off .wave__l, .wave.is-off .wave__l path { animation-play-state: paused; }
+  @keyframes wave-drift { to { transform: translate3d(-50%, 0, 0); } }
+  @keyframes wave-bob { from { transform: scaleY(0.82); } to { transform: scaleY(1.12); } }
+</style>

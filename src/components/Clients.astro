@@ -1,0 +1,203 @@
+---
+import { clients, clientsMore, memberships, categories } from '../data/site';
+/*
+  Clients and partners (round 6): one continuous deep-indigo night band, in the cinematic language of the rest
+  of the home page. The proof strip's hull sits over its top edge; its own bottom edge bellies out onto the paper.
+  - Head: big headline in paper type.
+  - Logo board: a borderless departures board on the band. Tiles flap open one by one as it scrolls in, then a
+    name ticks over now and then. Names are typographic wordmarks until Helen supplies each logo and permission;
+    empty tiles say so (they read as placeholders, never as clients). A mono ticker of client types runs below.
+  - What we clear: moved out of this band (round 5 of the products lab): the home page now follows this band with the
+    products section (lab/products/StowUnfold.astro), which flows into the journey. Yard.astro is kept, unused.
+  - Quote: moved to ClientWords.astro, which the home page places after the products → journey → services animation.
+  - Scale (the wall of boxes) was removed from the home page; Scale.astro is kept, unused.
+  - Figures: huge mono numerals like the proof strip, counting up once in view; CONFIRM where Helen must check.
+  - Member of: one quiet line (CONFIRM, as before).
+  Reduced motion or no JS: everything static, every manifest open.
+*/
+const since = 1986;
+const years = new Date().getFullYear() - since;
+const figures = [
+  { to: years, label: `years clearing for importers and exporters, since ${since}`, confirm: true },
+  { to: memberships.length, label: 'customs agents’ associations we belong to', confirm: true },
+];
+const ticker = categories.map((c) => c.name);
+---
+<section class="clients" id="clients" aria-labelledby="clients-title" data-pause>
+  <div class="wrap">
+    <div class="cl-head">
+      <p class="eyebrow">Clients and partners</p>
+      <h2 id="clients-title">Trusted by the names on Bangladesh’s shelves, sites and factory floors.</h2>
+      <p class="cl-head__lede">One of the country’s largest C&amp;F agents: more than 2,000 bills of entry for 450+ importers at Chattogram in the last year alone, from tile makers and feed mills to IT distributors. <span class="confirm">figures and logo permission</span></p>
+    </div>
+
+    <!-- logo board -->
+    <div class="board">
+      <ul class="board__grid" aria-label="Clients">
+        {clients.map((c, i) => (
+          <li class:list={['tile', `tile--${c.ink}`]} style={`--i:${i}`}>
+            <div class="tile__flap">
+              <img class="tile__logo" src={`/images/clients/${c.logo}`} alt={c.name} loading="lazy" decoding="async" />
+            </div>
+          </li>
+        ))}
+        <li class="tile tile--more" style={`--i:${clients.length}`}>
+          <div class="tile__flap">
+            <span class="tile__ph"><span class="tile__big">+{clientsMore.n}</span><span class="tile__note">{clientsMore.label} <span class="confirm">confirm</span></span></span>
+          </div>
+        </li>
+      </ul>
+      <div class="board__ticker" aria-hidden="true">
+        <div class="board__run">
+          {[0, 1].map(() => ticker.map((t) => <span>{t}</span>))}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <!-- figures -->
+    <ul class="nums">
+      {figures.map((f) => (
+        <li>
+          <span class="nums__n" data-to={f.to}>{f.to}</span>
+          <span class="nums__l">{f.label}{f.confirm && <span class="confirm">confirm</span>}</span>
+        </li>
+      ))}
+    </ul>
+
+    <p class="members">
+      <span class="eyebrow">Member of</span>
+      {memberships.map((m, i) => <>{i > 0 && <span class="members__dot" aria-hidden="true">·</span>}<span>{m.name}</span></>)}
+      <span class="confirm">confirm</span>
+    </p>
+  </div>
+</section>
+
+<script>
+  const motion = document.documentElement.classList.contains('motion');
+
+  // Figures count up once in view (motion only); the final numbers are in the HTML.
+  if (motion) {
+    const ease = (t: number) => 1 - Math.pow(1 - t, 3);
+    const io = new IntersectionObserver((es) => es.forEach((e) => {
+      if (!e.isIntersecting) return;
+      io.unobserve(e.target);
+      const el = e.target as HTMLElement;
+      const to = Number(el.dataset.to);
+      const t0 = performance.now();
+      const dur = 1100 + Math.min(to, 60) * 12;
+      const step = (t: number) => {
+        const k = Math.min(1, (t - t0) / dur);
+        el.textContent = String(Math.round(to * ease(k)));
+        if (k < 1) requestAnimationFrame(step);
+      };
+      el.textContent = '0';
+      requestAnimationFrame(step);
+    }), { threshold: 0.6 });
+    document.querySelectorAll<HTMLElement>('.clients [data-to]').forEach((el) => io.observe(el));
+  }
+
+</script>
+
+<style>
+  .clients {
+    --band: #0E1628;
+    --hair: rgb(243 238 226 / 0.13);
+    --arc: clamp(1.5rem, 0.9rem + 2.8vw, 3.75rem);
+    position: relative;
+    z-index: 0;                                   /* the proof strip's hull overlaps our top edge */
+    background: var(--band);
+    color: var(--on-dark);
+    padding-block: calc(var(--hull) + clamp(3.5rem, 2rem + 5vw, 7rem)) calc(var(--arc) + clamp(3.5rem, 2rem + 4vw, 6rem));
+    overflow: clip;                               /* clip, not hidden: hidden would make this the scroller of every view timeline inside */
+    /* bottom edge bellies out onto the paper, like the hull bands */
+    -webkit-mask:
+      bottom / 100% calc(var(--arc) + 3px) no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -3 100 43' preserveAspectRatio='none'%3E%3Cpath d='M0 -3V0Q50 80 100 0V-3Z'/%3E%3C/svg%3E"),
+      top / 100% calc(100% - var(--arc) + 1px) no-repeat linear-gradient(#000, #000);
+            mask:
+      bottom / 100% calc(var(--arc) + 3px) no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 -3 100 43' preserveAspectRatio='none'%3E%3Cpath d='M0 -3V0Q50 80 100 0V-3Z'/%3E%3C/svg%3E"),
+      top / 100% calc(100% - var(--arc) + 1px) no-repeat linear-gradient(#000, #000);
+  }
+  :global([data-theme='dark']) .clients { --band: #0A1120; }
+  .clients .eyebrow { color: var(--signal); }
+  .clients .confirm { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  .clients :focus-visible { outline-color: var(--signal); }
+
+  /* ---------------------------------------------------------------- head */
+  .cl-head { display: grid; gap: 1.25rem; margin-bottom: clamp(2.5rem, 1.5rem + 3vw, 4.5rem); }
+  .cl-head h2 { font-size: var(--step-4); line-height: 1.02; letter-spacing: -0.035em; font-weight: 500; max-width: 14em; text-wrap: balance; }
+  .cl-head__lede { color: var(--on-dark-2); max-width: 34rem; font-size: var(--step-0); }
+  @media (min-width: 1000px) {
+    .cl-head { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: end; column-gap: 3rem; }
+    .cl-head .eyebrow { grid-column: 1 / -1; }
+  }
+
+  /* ---------------------------------------------------------------- logo board */
+  .board { view-timeline: --board block; }
+  .board__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--hair); border-left: 1px solid var(--hair); }
+  @media (min-width: 800px) { .board__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 799px) { .tile:nth-child(n+8):not(.tile--more) { display: none; } }   /* phones: seven logos and the +more tile */
+  .tile { perspective: 700px; min-height: clamp(7.5rem, 5rem + 6vw, 11rem); border-right: 1px solid var(--hair); border-bottom: 1px solid var(--hair); }
+  .tile__flap {
+    position: relative; height: 100%;
+    display: grid; place-items: center; text-align: center;
+    padding: 1rem 1.25rem;
+    color: var(--on-dark);
+    transform-origin: 50% 0;
+  }
+  /* each client is a printed card slotted into the dark board: logos in their own colours on paper */
+  .tile { padding: 6px; }
+  .tile__flap { border-radius: 4px; background: linear-gradient(180deg, #F6F2E8, #EFE9DB 50%, #E6DFCF 50.5%, #EDE7D9); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.06), 0 6px 14px -8px rgb(0 0 0 / 0.7); }
+  .tile__flap::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgb(14 22 40 / 0.18); box-shadow: 0 1px 0 rgb(255 255 255 / 0.5); }
+  .tile__logo {
+    position: relative; z-index: 1; display: block;
+    width: auto; height: auto; max-width: min(80%, 14rem); max-height: clamp(2.3rem, 1.6rem + 1.8vw, 3.6rem); object-fit: contain;
+    mix-blend-mode: multiply;                                   /* white logo boxes melt into the card */
+    transition: scale 0.35s var(--ease);
+  }
+  .tile--light .tile__logo { filter: invert(1) hue-rotate(180deg); }   /* white artwork turns dark, colours keep their hue */
+  .tile--plate .tile__logo, .tile--dark .tile__logo { max-height: clamp(2.8rem, 2rem + 2vw, 4.2rem); }
+  .tile:hover .tile__logo { scale: 1.06; }
+  .tile--more .tile__flap { background: none; box-shadow: none; }
+  .tile--more .tile__flap::after { display: none; }
+  .tile__ph { display: grid; justify-items: center; gap: 0.35rem; color: rgb(243 238 226 / 0.62); position: relative; z-index: 1; }
+  .tile__big { font-family: var(--font-mono); font-size: clamp(1.8rem, 1.2rem + 2vw, 3rem); letter-spacing: -0.04em; color: var(--signal); line-height: 1; }
+  .tile__note { font-size: 0.74rem; max-width: 12rem; }
+  .board__ticker {
+    overflow: hidden; border-bottom: 1px solid var(--hair);
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+            mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent);
+  }
+  .board__run { display: flex; width: max-content; padding: 0.95rem 0; }
+  .board__run span { font-family: var(--font-mono); font-size: 0.78rem; letter-spacing: 0.16em; text-transform: uppercase; color: rgb(243 238 226 / 0.62); padding-inline: 1.4rem; }
+  .board__run span::after { content: '·'; margin-left: 2.8rem; color: var(--signal); }
+
+  /* ---------------------------------------------------------------- figures */
+  .nums { display: grid; margin-top: clamp(4rem, 2.5rem + 5vw, 8rem); border-top: 1px solid var(--hair); }
+  .nums li { display: grid; gap: 0.6rem; align-content: start; padding: 2rem 0; border-bottom: 1px solid var(--hair); }
+  .nums__n { font-family: var(--font-mono); font-size: clamp(4.5rem, 2.2rem + 9vw, 10.5rem); line-height: 0.85; letter-spacing: -0.06em; font-variant-numeric: tabular-nums; color: var(--on-dark); }
+  .nums__l { color: var(--on-dark-2); font-size: var(--step-0); max-width: 20rem; }
+  @media (min-width: 900px) {
+    .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .nums li { border-bottom: 0; padding: 2.75rem 2rem 1rem; border-left: 1px solid var(--hair); }
+    .nums li:first-child { border-left: 0; padding-left: 0; }
+  }
+
+  /* ---------------------------------------------------------------- memberships */
+  .members { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; margin-top: clamp(2.5rem, 2rem + 2vw, 4rem); color: var(--on-dark-2); font-size: var(--step--1); }
+  .members .eyebrow { margin-right: 0.5rem; }
+  .members__dot { color: var(--signal); }
+
+  /* ---------------------------------------------------------------- motion */
+  :global(html.motion) .board__run { animation: tick-run 48s linear infinite; }
+  :global(html.motion) .board:hover .board__run { animation-play-state: paused; }
+  :global(html.motion) .tile:not(.tile--more) .tile__flap { animation: flap-tick 11s ease-in-out infinite; animation-delay: calc(var(--i) * 1.7s + 3s); }
+  :global(.is-off) .board__run, :global(.is-off) .tile__flap { animation-play-state: paused; }
+  @supports (animation-timeline: view()) {
+    :global(html.motion) .tile { animation: flap-in linear both; animation-timeline: --board; animation-range: entry calc(10% + var(--i) * 7%) entry calc(45% + var(--i) * 7%); }
+  }
+  @keyframes tick-run { to { transform: translateX(-50%); } }
+  @keyframes flap-in { from { opacity: 0; transform: perspective(700px) rotateX(-88deg); } 60% { opacity: 1; } to { opacity: 1; transform: perspective(700px); } }
+  @keyframes flap-tick { 0%, 90%, 100% { transform: none; filter: none; } 93% { transform: rotateX(-72deg); filter: brightness(0.6); } 96% { transform: rotateX(8deg); filter: none; } }
+</style>

@@ -1,0 +1,68 @@
+---
+import { company, stations, services, nav } from '../data/site';
+import Wave from './Wave.astro';
+---
+<footer class="footer">
+  <Wave variant="tide" />
+  <div class="wrap footer__grid">
+    <div class="footer__brand">
+      <p class="footer__name">{company.name}</p>
+      <p class="muted">{company.tagline}. Customs clearing, forwarding and transport from Chattogram and Dhaka.</p>
+      <div class="footer__cta">
+        <a class="btn btn--signal" href="/contact/">Get a quote</a>
+        <a class="btn footer__btn" href={company.whatsappHref}>WhatsApp</a>
+      </div>
+    </div>
+    <div>
+      <p class="eyebrow footer__h">Services</p>
+      <ul class="footer__links">
+        {services.map((s) => <li><a href={`/services/${s.slug}/`}>{s.title}</a></li>)}
+      </ul>
+    </div>
+    <div>
+      <p class="eyebrow footer__h">Company</p>
+      <ul class="footer__links">
+        {nav.filter((n) => n.href !== '/services/').map((n) => <li><a href={n.href}>{n.label}</a></li>)}
+        <li><a href="/privacy/">Privacy</a></li>
+      </ul>
+    </div>
+    <div>
+      <p class="eyebrow footer__h">Licences</p>
+      <ul class="footer__licences">
+        {stations.map((s) => <li><a href={`/where-we-work/${s.slug}/`}>{s.short}</a><span class="mono">{s.licence}</span></li>)}
+      </ul>
+    </div>
+  </div>
+  <div class="wrap footer__offices">
+    {company.offices.map((o) => (
+      <p><span class="eyebrow footer__h">{o.city}</span><br />{o.address}</p>
+    ))}
+  </div>
+  <div class="wrap footer__base">
+    <span>© 2026 {company.name}</span>
+    <span class="footer__illus">Port, vehicle and cargo images on this site are illustrative. Photographs of our team, offices and vehicles are labelled.</span>
+    <span class="mono">Design prototype · not for publication</span>
+  </div>
+</footer>
+
+<style>
+  .footer { position: relative; background: var(--night); color: var(--on-dark); padding-block: 4rem 2rem; }
+  .footer .muted, .footer__h { color: #B9C2BE; }
+  .footer__grid { display: grid; gap: 2.5rem; padding-bottom: 3rem; border-bottom: 1px solid rgb(245 242 234 / 0.15); }
+  @media (min-width: 700px) { .footer__grid { grid-template-columns: 1fr 1fr; } }
+  @media (min-width: 1100px) { .footer__grid { grid-template-columns: 5fr 3fr 2fr 3fr; } }
+  .footer__brand { display: grid; gap: 1rem; align-content: start; }
+  .footer__name { font-size: var(--step-2); letter-spacing: var(--tracking-display); line-height: 1.1; }
+  .footer__cta { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .footer__btn { border-color: var(--on-dark); }
+  .footer__btn:hover { background: var(--on-dark); color: var(--ink-fixed); }
+  .footer__h { margin-bottom: 0.5rem; }
+  .footer__links a { display: inline-flex; align-items: center; min-height: var(--tap); text-decoration: none; }
+  .footer__links a:hover, .footer__licences a:hover { text-decoration: underline; color: var(--signal); }
+  .footer__licences li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: var(--tap); border-bottom: 1px solid rgb(245 242 234 / 0.12); }
+  .footer__licences a { text-decoration: none; }
+  .footer__offices { display: grid; gap: 1.5rem; padding-block: 2rem; font-size: var(--step--1); color: #DCE2DF; }
+  @media (min-width: 700px) { .footer__offices { grid-template-columns: 1fr 1fr; } }
+  .footer__illus { flex-basis: 100%; max-width: 46rem; order: 3; }
+  .footer__base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-top: 1.5rem; border-top: 1px solid rgb(245 242 234 / 0.15); font-size: var(--step--1); color: #B9C2BE; }
+</style>

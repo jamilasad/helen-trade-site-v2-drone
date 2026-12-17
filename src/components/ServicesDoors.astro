@@ -1,0 +1,494 @@
+---
+import { services } from '../data/site';
+import Pic from './Pic.astro';
+import parts from '../data/svc-door.gen.json';
+
+// "Container doors open". The rear of the hero container (art-src/container-doors.png) is split by
+// scripts/container_parts.py into a fixed frame (corner posts and a clean sill: no rod parts on it) and two
+// clean door leaves. Each leaf is a rigid 3D slab hinged on its outer edge, and all its hardware is built here
+// as real CSS 3D solids inside the leaf: lock rods as six-sided steel bars standing proud of the face (with a
+// shadow on it), guide brackets, handle hubs, cam handles with their retainers, and the cams at the rod feet.
+// So every part turns and foreshortens with its door, and nothing is left behind on the frame.
+// As the section scrolls: the handles lift and swing out about their rods (unlatch), the right door swings out
+// to ~104° and settles, then the left; only then does the heading appear in the doorway, in front of a 12 m
+// interior built from perspective planes. The five services follow as cards. No image swaps.
+// Static (no .motion, reduced motion, no scroll timelines): the doors are open (not drawn) and a plain card grid.
+const { W, H, leafBottom, rod, brackets, hub, handle, cam } = parts;
+const pc = (v: number, t: number) => `${((v / t) * 100).toFixed(3)}%`;
+const r2 = (n: number) => Math.round(n * 100) / 100;
+/* Rod: a hexagonal steel bar. Each face's shade from its normal against a light up front and to the left. */
+const rodFaces = [-120, -60, 0, 60, 120, 180].map((a) => {
+  const lit = 0.3 + 0.7 * Math.max(0, Math.cos(((a + 35) * Math.PI) / 180));
+  const c = (v: number) => Math.round(v * lit + 18);
+  return `--a:${a}deg;--c:rgb(${c(222)} ${c(226)} ${c(228)});--c2:rgb(${c(170)} ${c(176)} ${c(180)})`;
+});
+const box = (x0: number, lw: number, cx: number, y0: number, y1: number, w: number, depth: number, z = 0) =>
+  `left:${pc(cx - w / 2 - x0, lw)};top:${pc(y0, leafBottom)};width:${pc(w, lw)};height:${pc(y1 - y0, leafBottom)};--bd:${r2(depth)};--bz:${r2(z)}`;
+const leaves = (['r', 'l'] as const).map((side) => {
+  const [x0, , x1] = parts.leaf[side];
+  const lw = x1 - x0;
+  const front = rod.axisZ + rod.d / 2;               // z of the rod's front, photo px
+  const hw = (rod.xs[side] as number[]).map((rx, i) => {
+    const len = handle.len[side][i];
+    const dir = side === 'l' ? -1 : 1;               // left-door handles point left, right-door handles right
+    const gx0 = dir < 0 ? rx - len : rx - hub[2] / 2;
+    const gw = len + hub[2] / 2;
+    return {
+      rod: `left:${pc(rx - rod.d / 2 - x0, lw)};width:${pc(rod.d, lw)};height:${pc(rod.foot, leafBottom)};--az:${rod.axisZ}`,
+      shadow: `left:${pc(rx - rod.d / 2 + 7 - x0, lw)};width:${pc(rod.d + 10, lw)};height:${pc(Math.min(rod.foot, leafBottom), leafBottom)}`,
+      brackets: brackets.map(([y0, y1, w]) => box(x0, lw, rx, y0, y1, w, front + 2)),
+      hub: box(x0, lw, rx, hub[0], hub[1], hub[2], front + 6),
+      cam: box(x0, lw, rx, cam[0], cam[1], cam[2], front),
+      retainer: box(x0, lw, rx + dir * (len - 16), handle.y - 26, handle.y + 26, 26, front + 10),
+      group: `left:${pc(gx0 - x0, lw)};top:${pc(handle.y - handle.h / 2, leafBottom)};width:${pc(gw, lw)};height:${pc(handle.h, leafBottom)};--ox:${pc(rx - gx0, gw)};--az:${rod.axisZ}`,
+      bar: `--bd:10;--bz:${r2(front + 1)}`,
+    };
+  });
+  return { side, style: `left:${pc(x0, W)};width:${pc(lw, W)};height:${pc(leafBottom, H)}`, hw };
+});
+const doorway = `left:${pc(parts.leaf.l[0], W)};right:${pc(W - parts.leaf.r[2], W)};height:${pc(leafBottom, H)}`;
+const img = (n: string) => `/images/svc-door/${n}.webp`;
+---
+<section class="section services" id="services" aria-labelledby="services-title">
+  <div class="wrap">
+    <div class="services__track"><div class="services__box">
+      <!-- Back: the fixed frame and the dark interior in the doorway -->
+      <div class="services__layer services__back" aria-hidden="true">
+        <div class="services__set">
+          <img class="services__frame" src={img('frame-1536')} srcset={`${img('frame-768')} 768w, ${img('frame-1536')} 1536w`} sizes="(min-width: 1440px) 920px, 70vw" width="1536" height="1024" alt="" loading="lazy" decoding="async" />
+          <div class="services__in" style={doorway}>
+            <!-- A real 3D room, 12 m deep behind the 2.35 m opening: floor, roof, walls and end wall are planes in
+                 one perspective, lit from the doorway and falling off into the dark. -->
+            <div class="services__room">
+              <span class="sv-plane sv-floor"><span class="sv-spill"></span></span>
+              <span class="sv-plane sv-ceil"></span>
+              <span class="sv-plane sv-wall sv-wall--l"></span>
+              <span class="sv-plane sv-wall sv-wall--r"></span>
+              <span class="sv-plane sv-end"></span>
+            </div>
+            <span class="services__glow"></span>
+            <span class="services__shadow"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Middle: the heading, sized to the doorway -->
+      <div class="services__layer services__mid">
+        <div class="services__set">
+          <div class="services__head" style={doorway}>
+            <p class="eyebrow">Services</p>
+            <h2 id="services-title">Clearance and delivery, handled by one team.</h2>
+          </div>
+        </div>
+      </div>
+
+      <!-- Front: the two leaves, each a slab with its hardware on it -->
+      <div class="services__layer services__front" aria-hidden="true">
+        <div class="services__set services__set--doors">
+          {leaves.map((l) => (
+            <div class:list={['sd-leaf', `sd-leaf--${l.side}`]} style={l.style}>
+              <div class="sd-back"><img src={img(`leaf-${l.side}`)} alt="" loading="lazy" decoding="async" /></div>
+              <span class="sd-edge"></span>
+              <span class="sd-edge sd-edge--top"></span>
+              <span class="sd-edge sd-edge--bottom"></span>
+              <img class="sd-face" src={img(`leaf-${l.side}`)} alt="" loading="lazy" decoding="async" />
+              <span class="sd-shade"></span>
+              <span class="sd-hw">
+              {l.hw.map((h) => (
+                <Fragment>
+                  <span class="sd-rodsh" style={h.shadow}></span>
+                  <span class="sd-rod" style={h.rod}>{rodFaces.map((f) => <i style={f}></i>)}</span>
+                  {[...h.brackets, h.hub, h.cam, h.retainer].map((b) => (
+                    <span class="sd-box" style={b}><i class="f--front"></i><i class="f--l"></i><i class="f--r"></i><i class="f--t"></i><i class="f--b"></i></span>
+                  ))}
+                  <span class={`sd-hand sd-hand--${l.side}`} style={h.group}>
+                    <span class="sd-box sd-box--bar" style={h.bar}><i class="f--front"></i><i class="f--l"></i><i class="f--r"></i><i class="f--t"></i><i class="f--b"></i></span>
+                  </span>
+                </Fragment>
+              ))}
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </div></div>
+
+    <!-- The cargo: one card per service, unloaded out of the open doorway as the section scrolls on -->
+    <ol class="services__cargo">
+      {services.map((s, i) => (
+        <li style={`--i:${i}`}>
+          <a class="svc-card" href={`/services/${s.slug}/`}>
+            <span class="svc-card__img"><Pic name={`svc-${s.art}`} alt="" ratio={1.5} sizes="(min-width: 1200px) 270px, (min-width: 700px) 45vw, 92vw" /></span>
+            <span class="svc-card__body">
+              <span class="mono svc-card__num">{String(i + 1).padStart(2, '0')}</span>
+              <span class="svc-card__title">{s.title}{s.confirm && <span class="confirm">confirm</span>}</span>
+              <span class="svc-card__text">{s.short}</span>
+              <span class="svc-card__go" aria-hidden="true">→</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
+    <a class="link-arrow services__all" href="/services/">All services</a>
+  </div>
+</section>
+
+<style>
+  .services {
+    overflow-x: clip;
+    /* Desktop pin: the box is held in view while the doors open over --run of scroll */
+    --box-h: calc((min(100vw, var(--max)) - 2 * var(--gutter)) / 2.1);
+    --pin: max(calc(var(--header-h) + 1.5rem), calc(50svh - var(--box-h) / 2 + var(--header-h) / 2));
+    --run: 90svh;
+  }
+  .services__track { margin-bottom: clamp(2rem, 1rem + 3vw, 3.5rem); }
+
+  /* ---------------------------------------------------------------- the container
+     The rear of the container stands in a dark yard, wide enough that the doors stay in view when open.
+     --cw: the container's width as a share of the box. The photo (1536 x 1024, 3:2) is the container's
+     rear; --cut is the black strip under its sill, pushed out of view. */
+  .services__box {
+    --cw: 0.92;
+    --cut: 0.0195;
+    position: relative;
+    z-index: 1;
+    isolation: isolate;
+    aspect-ratio: 4 / 3;
+    border-radius: var(--radius);
+    overflow: clip;
+    color: var(--on-dark);
+    background:
+      radial-gradient(60% 18% at 50% 100%, rgb(0 0 0 / 0.55), transparent 70%),
+      linear-gradient(180deg, #0d1211 0%, #121816 62%, #262a26 62.2%, #1b1e1b 100%);
+    box-shadow: 0 2.5rem 4rem -2.5rem var(--shadow-ink);
+  }
+  .services__layer { position: absolute; inset: 0; container-type: size; }
+  /* the yard lights are low: the top of the container falls away into the dark */
+  .services__box::after {
+    content: ''; position: absolute; inset: 0 0 auto; height: 26%; z-index: 3; pointer-events: none;
+    background: linear-gradient(180deg, #0d1211 8%, rgb(13 18 17 / 0.6) 45%, transparent);
+  }
+  .services__back { z-index: 0; }
+  .services__mid { z-index: 1; }
+  .services__front { z-index: 2; display: none; pointer-events: none; }
+
+  .services__set {
+    position: absolute;
+    left: 50%;
+    bottom: 3cqh;
+    width: calc(var(--cw) * 100cqw);
+    aspect-ratio: 3 / 2;
+    translate: -50% calc(var(--cut) * 100%);
+  }
+  .services__back .services__set { filter: drop-shadow(0 1.2cqw 1.4cqw rgb(0 0 0 / 0.6)); }
+  .services__frame { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; }
+
+  /* Interior: the doorway (between the posts, above the sill). Its own size container, so the room's planes
+     can be sized in doorway units (cqw = doorway width). */
+  .services__in {
+    position: absolute;
+    top: 0;
+    overflow: hidden;
+    container-type: size;
+    background: #040505;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.6);
+  }
+  .services__in > span { position: absolute; inset: 0; }
+  /* The room: --L is the 12 m length in opening widths (12 / 2.35). Seen from a little above the sill. */
+  .services__room {
+    --L: 510cqw;
+    position: absolute; inset: 0;
+    perspective: 115cqw;
+    perspective-origin: 50% 44%;
+    transform-style: preserve-3d;
+  }
+  .sv-plane { position: absolute; display: block; }
+  /* Plywood floor: planks along the length, lit at the door, dark at the far end */
+  .sv-floor {
+    left: 0; width: 100cqw; top: 100cqh; height: var(--L);
+    transform: rotateX(-90deg);
+    background:
+      linear-gradient(180deg, rgb(0 0 0 / 0) 0%, rgb(0 0 0 / 0.55) 30%, rgb(0 0 0 / 0.92) 75%, #000 100%),
+      repeating-linear-gradient(90deg, rgb(0 0 0 / 0.45) 0 0.35cqw, transparent 0.35cqw 12.5cqw),
+      repeating-linear-gradient(180deg, transparent 0 22cqw, rgb(0 0 0 / 0.3) 22cqw 22.3cqw, transparent 22.3cqw 61cqw),
+      linear-gradient(90deg, #5a3d22, #6e4b2a 50%, #5a3d22);
+  }
+  /* Sunlight from the doorway lying on the floor: a trapezoid that widens as the doors open */
+  .sv-spill {
+    position: absolute; left: 0; top: 0; width: 100%; height: 34%;
+    background: linear-gradient(180deg, rgb(255 214 150 / 0.55), rgb(255 200 120 / 0.12) 70%, transparent);
+    clip-path: polygon(8% 0, 92% 0, 78% 100%, 22% 100%);
+    mix-blend-mode: screen;
+  }
+  /* Corrugated steel roof and walls: ribs every 0.28 m across the length */
+  .sv-ceil {
+    left: 0; width: 100cqw; top: calc(-1 * var(--L)); height: var(--L);
+    transform-origin: 50% 100%; transform: rotateX(90deg);
+    background:
+      linear-gradient(0deg, rgb(0 0 0 / 0.35) 0%, rgb(0 0 0 / 0.8) 35%, #000 85%),
+      repeating-linear-gradient(0deg, rgb(255 230 190 / 0.07) 0 0.6cqw, rgb(0 0 0 / 0.5) 0.6cqw 2.4cqw, transparent 2.4cqw 6cqw),
+      #3a3f3c;
+  }
+  .sv-wall {
+    top: 0; height: 100cqh; width: var(--L);
+    background:
+      repeating-linear-gradient(90deg, rgb(255 236 200 / 0.1) 0 1.2cqw, rgb(0 0 0 / 0.55) 1.2cqw 3.4cqw, transparent 3.4cqw 5.6cqw),
+      linear-gradient(180deg, rgb(0 0 0 / 0.25), transparent 30%, transparent 75%, rgb(0 0 0 / 0.4)),
+      #4a4f4b;
+  }
+  .sv-wall--l { left: calc(-1 * var(--L)); transform-origin: 100% 50%; transform: rotateY(-90deg); }
+  .sv-wall--r { left: 100cqw; transform-origin: 0 50%; transform: rotateY(90deg); }
+  /* depth falloff on each wall: the doorway end is the lit end */
+  .sv-wall--l { -webkit-mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5) 60%, #000); mask-image: linear-gradient(90deg, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5) 60%, #000); }
+  .sv-wall--r { -webkit-mask-image: linear-gradient(270deg, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5) 60%, #000); mask-image: linear-gradient(270deg, rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.5) 60%, #000); }
+  .sv-end {
+    left: 0; top: 0; width: 100cqw; height: 100cqh;
+    transform: translateZ(calc(-1 * var(--L)));
+    background: radial-gradient(ellipse 60% 60% at 50% 55%, #1a1712, #060606);
+  }
+  /* Daylight spilling in over the sill, and the doors' soft shadows falling inside */
+  .services__glow {
+    background:
+      radial-gradient(55% 45% at 50% 100%, rgb(240 162 2 / 0.2), transparent 75%),
+      radial-gradient(90% 30% at 50% 100%, rgb(255 240 214 / 0.1), transparent 80%);
+  }
+  .services__shadow {
+    opacity: 0.75;
+    background:
+      linear-gradient(90deg, rgb(0 0 0 / 0.75), rgb(0 0 0 / 0.3) 12%, transparent 26%, transparent 74%, rgb(0 0 0 / 0.3) 88%, rgb(0 0 0 / 0.75)),
+      linear-gradient(180deg, rgb(0 0 0 / 0.5), transparent 30%);
+  }
+
+  /* Heading, inside the doorway: it only appears once both doors are wide open, and it is sized to fit */
+  .services__head {
+    position: absolute;
+    top: 0;
+    display: grid;
+    align-content: center;
+    justify-items: center;
+    gap: 0.7rem;
+    padding: 6% 7% 10%;
+    text-align: center;
+  }
+  .services__head .eyebrow { color: var(--signal); }
+  .services__head h2 {
+    max-width: 15ch;
+    font-size: clamp(1.45rem, 4.6cqw, 3.4rem);
+    color: var(--on-dark);
+    text-shadow: 0 2px 28px rgb(0 0 0 / 0.7);
+  }
+
+  /* ---------------------------------------------------------------- the doors
+     One camera for both leaves (perspective on the set, 3.2 container widths away). Each leaf hinges on its
+     outer edge and swings out towards the viewer. --th: the leaf's thickness; --px: one pixel of the photo. */
+  .services__set--doors {
+    --th: 0.9cqw;
+    --px: calc(var(--cw) * 100cqw / 1536);
+    perspective: calc(var(--cw) * 320cqw);
+    perspective-origin: 50% 45%;
+  }
+  .sd-leaf { position: absolute; top: 0; transform-style: preserve-3d; will-change: transform; }
+  .sd-leaf--l { transform-origin: 0 50%; }
+  .sd-leaf--r { transform-origin: 100% 50%; }
+  .sd-leaf > * { position: absolute; display: block; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .sd-face, .sd-shade { inset: 0; width: 100%; height: 100%; max-width: none; }
+  /* light falls off across the face as it turns away from the camera */
+  .sd-shade { background: linear-gradient(90deg, rgb(25 12 0 / 0.25), rgb(25 12 0 / 0.65)); opacity: 0; }
+  .sd-leaf--r .sd-shade { background: linear-gradient(270deg, rgb(25 12 0 / 0.25), rgb(25 12 0 / 0.65)); }
+  /* Hardware, in photo pixels (--px) so it scales with the container. Every part lives inside its leaf. */
+  .sd-hw { inset: 0; transform-style: preserve-3d; }
+  .sd-hw > * { position: absolute; display: block; }
+  .sd-rod, .sd-box, .sd-hand { transform-style: preserve-3d; }
+  .sd-rod { top: 0; transform: translateZ(calc(var(--az) * var(--px))); }
+  .sd-rod i {
+    position: absolute; top: 0; left: 50%; height: 100%;
+    width: calc(12.9 * var(--px)); margin-left: calc(-6.45 * var(--px));
+    background: linear-gradient(90deg, var(--c2), var(--c) 45%, var(--c) 60%, var(--c2));
+    transform: rotateY(var(--a)) translateZ(calc(10.9 * var(--px)));
+    backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  }
+  /* the rod's soft shadow on the door, a little right and below (light from the upper left) */
+  .sd-rodsh {
+    top: 1.2%;
+    background: linear-gradient(90deg, transparent, rgb(70 30 0 / 0.34) 30%, rgb(70 30 0 / 0.22) 70%, transparent);
+    transform: translateZ(calc(0.4 * var(--px)));
+  }
+  /* A steel box (brackets, hubs, cams, retainers, handle bars): five faces, --bd deep, standing on the face */
+  .sd-box { transform: translateZ(calc(var(--bz) * var(--px))); }
+  .sd-box i { position: absolute; display: block; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .sd-box .f--front {
+    inset: 0; transform: translateZ(calc(var(--bd) * var(--px)));
+    background:
+      radial-gradient(circle at 22% 22%, #6d7377 0 8%, transparent 9%), radial-gradient(circle at 78% 22%, #6d7377 0 8%, transparent 9%),
+      radial-gradient(circle at 22% 78%, #6d7377 0 8%, transparent 9%), radial-gradient(circle at 78% 78%, #6d7377 0 8%, transparent 9%),
+      linear-gradient(135deg, #eef1f2, #b9bfc3 55%, #9aa1a6);
+    box-shadow: inset 0 0 0 calc(1 * var(--px)) rgb(80 88 94 / 0.6);
+  }
+  .sd-box .f--l, .sd-box .f--r { top: 0; height: 100%; width: calc(var(--bd) * var(--px)); }
+  .sd-box .f--l { left: 0; transform-origin: 0 50%; transform: rotateY(-90deg); background: linear-gradient(90deg, #8b9297, #d5dadd); }
+  .sd-box .f--r { right: 0; transform-origin: 100% 50%; transform: rotateY(90deg); background: linear-gradient(270deg, #5c6368, #8e959a); }
+  .sd-box .f--t, .sd-box .f--b { left: 0; width: 100%; height: calc(var(--bd) * var(--px)); }
+  .sd-box .f--t { top: 0; transform-origin: 50% 0; transform: rotateX(90deg); background: linear-gradient(0deg, #a9b0b4, #f2f4f5); }
+  .sd-box .f--b { bottom: 0; transform-origin: 50% 100%; transform: rotateX(-90deg); background: #4f565b; }
+  /* the handle: a bar on its hub, turning about the rod's axis */
+  .sd-hand { transform-origin: var(--ox) 50% calc(var(--az) * var(--px)); }
+  .sd-box--bar { inset: 0; }
+  .sd-box--bar .f--front { background: linear-gradient(180deg, #f4f6f7, #c3c9cc 50%, #8d9499); box-shadow: none; }
+
+  /* inside of the leaf: the same steel, in the container's shade */
+  .sd-back { inset: 0; overflow: hidden; transform: translateZ(calc(-1 * var(--th))) rotateY(180deg); }
+  .sd-back img { width: 100%; height: 100%; max-width: none; transform: scaleX(-1); filter: brightness(0.42) saturate(0.85); }
+  .sd-back::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.45)); }
+  /* thickness: the free edge (lit steel with the rubber seal) and the top and bottom edges */
+  .sd-edge { top: 0; height: 100%; width: var(--th); background: linear-gradient(90deg, #f3b13c, #d48a0c 45%, #222 45% 70%, #8c5a06 70%); }
+  .sd-leaf--l .sd-edge:not(.sd-edge--top, .sd-edge--bottom) { left: 100%; transform-origin: 0 50%; transform: rotateY(90deg); }
+  .sd-leaf--r .sd-edge:not(.sd-edge--top, .sd-edge--bottom) { right: 100%; transform-origin: 100% 50%; transform: rotateY(-90deg); background: linear-gradient(270deg, #f3b13c, #d48a0c 45%, #222 45% 70%, #8c5a06 70%); }
+  .sd-edge--top, .sd-edge--bottom { left: 0; width: 100%; height: var(--th); background: linear-gradient(180deg, #c98a14, #7a5205); }
+  .sd-edge--top { top: 0; transform-origin: 50% 0; transform: rotateX(-90deg); }
+  .sd-edge--bottom { top: auto; bottom: 0; transform-origin: 50% 100%; transform: rotateX(90deg); background: #1c1c1c; }
+
+  /* ---------------------------------------------------------------- the cargo cards */
+  .services__cargo {
+    display: grid;
+    gap: clamp(0.9rem, 0.5rem + 1vw, 1.5rem);
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 15.5rem), 1fr));
+    perspective: 1400px;
+    perspective-origin: 50% -40%;
+  }
+  .services__cargo li { display: flex; }
+  .svc-card {
+    position: relative;
+    display: flex; flex-direction: column;
+    width: 100%;
+    text-decoration: none;
+    color: var(--ink);
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 1px 0 var(--line), 0 1.2rem 2rem -1.6rem var(--shadow-ink);
+    transition: transform 0.5s var(--ease), box-shadow 0.5s var(--ease), border-color 0.3s var(--ease);
+    transform-style: preserve-3d;
+  }
+  /* an amber cargo band along the top, like the container itself */
+  .svc-card::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--signal); z-index: 1; }
+  .svc-card__img { display: block; aspect-ratio: 3 / 2; overflow: hidden; background: var(--paper-2); }
+  .svc-card__img :global(img) { width: 100%; height: 100%; object-fit: cover; transition: transform 0.8s var(--ease); }
+  .svc-card__body { display: grid; gap: 0.45rem; padding: 1rem 1.1rem 1.15rem; flex: 1; align-content: start; }
+  .svc-card__num { color: var(--ink-2); font-size: var(--step--1); }
+  .svc-card__title { font-size: var(--step-1); letter-spacing: var(--tracking-display); line-height: 1.15; }
+  .svc-card__title .confirm { margin-left: 0.4em; vertical-align: middle; }
+  .svc-card__text { color: var(--ink-2); font-size: 0.95rem; line-height: 1.5; }
+  .svc-card__go { color: var(--primary); margin-top: auto; padding-top: 0.3rem; transition: transform var(--dur-fast) var(--ease); }
+  .svc-card:hover, .svc-card:focus-visible { transform: translateY(-6px) rotateX(3deg); border-color: var(--line-strong); box-shadow: 0 1px 0 var(--line), 0 2rem 2.6rem -1.8rem var(--shadow-ink); }
+  .svc-card:hover .svc-card__img :global(img) { transform: scale(1.05); }
+  .svc-card:hover .svc-card__go { transform: translateX(5px); }
+  .services__all { margin-top: 1.5rem; }
+
+  @media (min-width: 700px) {
+    .services__box { aspect-ratio: 16 / 9; --cw: 0.8; }
+  }
+  @media (min-width: 900px) {
+    .services__box { aspect-ratio: 2.1 / 1; --cw: 0.7; }
+  }
+  /* ---------------------------------------------------------------- motion
+     Scroll-driven, transform and opacity only. One timeline (--svc-doors): the track crossing the
+     viewport. Desktop (cinema): the box pins in the middle of the screen and the doors open over
+     --run of scroll. Phones and tablets: no pin, a shorter run as it scrolls up. */
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      :global(html.motion) .services__track { view-timeline: --svc-doors block; }
+      :global(html.motion.cinema) .services__track::after { content: ''; display: block; height: var(--run); }
+      :global(html.motion.cinema) .services__box { position: sticky; top: var(--pin); }
+      :global(html.motion) .services__front { display: block; }
+
+      :global(html.motion) .sd-leaf--r { animation-name: sd-swing-r; }
+      :global(html.motion) .sd-leaf--l { animation-name: sd-swing-l; }
+      :global(html.motion) .sd-leaf--r .sd-shade { animation-name: sd-shade-r; }
+      :global(html.motion) .sd-leaf--l .sd-shade { animation-name: sd-shade-l; }
+      :global(html.motion) .sd-hand--r { animation-name: sd-unlatch-r; }
+      :global(html.motion) .sd-leaf--r .sd-hw { animation-name: sd-hw-r; }
+      :global(html.motion) .sd-leaf--l .sd-hw { animation-name: sd-hw-l; }
+      :global(html.motion) .sd-hand--l { animation-name: sd-unlatch-l; }
+      :global(html.motion) .sv-spill { animation-name: svc-spill; }
+      :global(html.motion) .services__room { animation-name: svc-dolly; }
+      :global(html.motion) .services__glow { animation-name: svc-glow; }
+      :global(html.motion) .services__shadow { animation-name: svc-shadow; }
+      :global(html.motion) .services__head .eyebrow { animation-name: svc-out-1; }
+      :global(html.motion) .services__head h2 { animation-name: svc-out-2; }
+      :global(html.motion) :is(.sd-leaf, .sd-shade, .sd-hand, .sd-hw, .sv-spill, .services__room, .services__glow, .services__shadow, .services__head .eyebrow, .services__head h2) {
+        animation-timing-function: linear;
+        animation-fill-mode: both;
+        animation-timeline: --svc-doors;
+        animation-range: entry 100% cover 70%;
+      }
+      :global(html.motion.cinema) :is(.sd-leaf, .sd-shade, .sd-hand, .sd-hw, .sv-spill, .services__room, .services__glow, .services__shadow, .services__head .eyebrow, .services__head h2) {
+        animation-range: cover calc(100svh - var(--pin)) cover calc(100svh - var(--pin) + var(--run));
+      }
+
+      /* The cargo comes out of the doorway: each card starts small, deep and up in the opening and travels
+         forward and down into its place as it scrolls in (phones: a shorter rise). Staggered by column. */
+      :global(html.motion) .services__cargo li { animation: svc-cargo-m linear both; animation-timeline: view(); animation-range: entry 0% entry 85%; }
+      @media (min-width: 900px) {
+        :global(html.motion) .services__cargo li {
+          animation-name: svc-cargo;
+          animation-range: entry calc(var(--i) * 4%) cover calc(38% + var(--i) * 4%);
+        }
+      }
+    }
+  }
+
+  /* Unlatch: each handle is lifted out of its retainer, then swung out from the door about its rod (right
+     door first, as on a real container), turning its rod; as the door swings, the handle settles back towards it.
+     Left-door handles point left, right-door handles point right. */
+  @keyframes sd-unlatch-r {
+    0%, 3% { transform: none; }
+    7% { transform: translateY(-30%); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+    13% { transform: translateY(-30%) rotateY(-40deg); }
+    40%, 100% { transform: translateY(-30%) rotateY(-12deg); }
+  }
+  @keyframes sd-unlatch-l {
+    0%, 9% { transform: none; }
+    13% { transform: translateY(-30%); animation-timing-function: cubic-bezier(0.3, 0, 0.3, 1); }
+    19% { transform: translateY(-30%) rotateY(40deg); }
+    46%, 100% { transform: translateY(-30%) rotateY(12deg); }
+  }
+  /* Once a leaf passes ~82° the camera is on its inner side: its hardware is behind the leaf from then on.
+     (Hidden outright at that moment; Chromium's 3D sorting does not always hide it behind the inner face.) */
+  @keyframes sd-hw-r { 0%, 40.9% { visibility: visible; } 41%, 100% { visibility: hidden; } }
+  @keyframes sd-hw-l { 0%, 47.9% { visibility: visible; } 48%, 100% { visibility: hidden; } }
+  /* The swing: a heavy leaf, pulled open (quick start), running out to ~104° and settling back on its hinge */
+  @keyframes sd-swing-r {
+    0%, 14% { transform: rotateY(0deg); animation-timing-function: cubic-bezier(0.35, 0.6, 0.45, 1); }
+    70% { transform: rotateY(104deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+    82%, 100% { transform: rotateY(98deg); }
+  }
+  @keyframes sd-swing-l {
+    0%, 22% { transform: rotateY(0deg); animation-timing-function: cubic-bezier(0.35, 0.6, 0.45, 1); }
+    76% { transform: rotateY(-104deg); animation-timing-function: cubic-bezier(0.45, 0, 0.55, 1); }
+    88%, 100% { transform: rotateY(-98deg); }
+  }
+  @keyframes sd-shade-r { 0%, 14% { opacity: 0; } 50% { opacity: 0.7; } 70%, 100% { opacity: 1; } }
+  @keyframes sd-shade-l { 0%, 22% { opacity: 0; } 56% { opacity: 0.7; } 76%, 100% { opacity: 1; } }
+  @keyframes svc-out-1 {
+    0%, 80% { opacity: 0; transform: translateY(1rem) scale(0.9); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+    92%, 100% { opacity: 1; transform: none; }
+  }
+  @keyframes svc-out-2 {
+    0%, 82% { opacity: 0; transform: translateY(1.5rem) scale(0.88); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); }
+    96%, 100% { opacity: 1; transform: none; }
+  }
+  @keyframes svc-glow { 0%, 8% { opacity: 0; } 80%, 100% { opacity: 1; } }
+  @keyframes svc-shadow { 0%, 8% { opacity: 0; } 55% { opacity: 1; } 100% { opacity: 0.75; } }
+  @keyframes svc-spill { 0%, 6% { opacity: 0; transform: scaleX(0.2); } 90%, 100% { opacity: 1; transform: none; } }
+  @keyframes svc-dolly { 0%, 20% { transform: none; } 100% { transform: scale(1.06); } }
+  @keyframes svc-cargo {
+    0% { opacity: 0; transform: translate3d(calc((2 - var(--i)) * 18%), -55vh, -900px) rotateX(-14deg) scale(0.55); animation-timing-function: cubic-bezier(0.25, 0.6, 0.3, 1); }
+    25% { opacity: 1; }
+    100% { opacity: 1; transform: none; }
+  }
+  @keyframes svc-cargo-m {
+    from { opacity: 0; transform: translate3d(0, 2.5rem, -120px) rotateX(-10deg); animation-timing-function: cubic-bezier(0.25, 0.6, 0.3, 1); }
+    to { opacity: 1; transform: none; }
+  }
+</style>

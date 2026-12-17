@@ -1,0 +1,194 @@
+---
+/*
+  Hero lab, variant 1: "Descent" (the drone's first shot).
+  A straight-down camera falls from about 2 km over the Karnaphuli mouth, through a cloud, to a hundred metres over
+  your ship at the outer anchorage, with the journey's own HUD (live dot, place, altitude, scale bar). The ship it
+  lands on is the journey's ship sprite with the products section's wake, so the products band and the journey later
+  read as the same flight carrying on.
+  Art: one Codex photograph (art-src/lab/hero/descent-l0.png: the estuary from above, open sea in the middle), the
+  journey's ship, shadow and clouds, the products section's wake, and a seamless tile cut from its sea.
+  Modes: html.motion pins the stage for 2.4 screens (2 on phones) and descent.ts draws the canvas; without motion the
+  photograph is a still under the headline (the canvas draws one still frame over it when its images arrive).
+  Illustrative scene: the HUD figures are design samples, marked as such.
+*/
+import { company } from '../../../data/site';
+const arrow = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 10h13M11 4.5 16.5 10 11 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const down = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3v13M4.5 11 10 16.5 15.5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+---
+<section class="hd" id="top" aria-labelledby="hd-title" data-pause>
+  <div class="hd__pin">
+    <div class="hd__scene" aria-hidden="true">
+      <picture class="hd__photo">
+        <source type="image/avif" srcset="/images/lab/hero/descent-l0-1536.avif 1536w, /images/lab/hero/descent-l0-1024.avif 1024w" sizes="(max-width: 699px) 160vh, 100vw" />
+        <img src="/images/lab/hero/descent-l0-1536.webp" srcset="/images/lab/hero/descent-l0-1536.webp 1536w, /images/lab/hero/descent-l0-1024.webp 1024w"
+          sizes="(max-width: 699px) 160vh, 100vw" width="1536" height="1024" alt="" fetchpriority="high" decoding="async" />
+      </picture>
+      <canvas class="hd__canvas"></canvas>
+      <div class="hd__haze"></div>
+      <div class="hd__white"></div>
+      <div class="hd__lock"><i></i><i></i><i></i><i></i><span class="hd__tag"><b>Your ship</b> inbound · berth 09:10</span></div>
+    </div>
+    <div class="hd__veil" aria-hidden="true"></div>
+
+    <div class="hd__hud" aria-hidden="true">
+      <span class="hd__live"><i></i></span>
+      <span data-hd-place>Karnaphuli mouth · Bay of Bengal</span>
+      <span class="hd__alt">Alt <b data-hd-alt>2,200</b> m</span>
+      <span class="hd__scale"><i data-hd-bar></i><span data-hd-bar-l>500 m</span></span>
+    </div>
+
+    <div class="hd__body">
+      <p class="hd__eyebrow"><span class="hd__dot" aria-hidden="true"></span>{company.tagline}</p>
+      <h1 id="hd-title" class="hd__title">From the ship’s rail to your <span class="hd__mark">factory gate.</span></h1>
+      <p class="hd__lede">Licensed customs clearance at Chattogram, Dhaka airport, ICD Kamalapur and Pangaon. Then our own trucks to your door.</p>
+      <div class="hd__cta">
+        <a class="btn btn--signal hd__go" href="/contact/">Get a quote <Fragment set:html={arrow} /></a>
+        <a class="hd__follow" href="#journey"><Fragment set:html={down} /> Follow a container</a>
+      </div>
+      <p class="hd__note"><span class="confirm">illustrative</span> Scene and HUD figures are design samples.</p>
+    </div>
+
+    <p class="hd__cue" aria-hidden="true"><span>Scroll to descend</span><i></i></p>
+  </div>
+</section>
+
+<script>
+  import { initDescent } from './descent';
+  const root = document.querySelector<HTMLElement>('.hd');
+  if (root) initDescent(root);
+</script>
+
+<style>
+  .hd {
+    --accent: #F7B544;
+    --fg: var(--on-dark);
+    --fg-2: #D5DCE0;
+    position: relative;
+    z-index: 1;
+    color: var(--fg);
+    background: #04454a;
+  }
+  :global(html.motion) .hd { height: 240vh; }
+  @media (max-width: 699px) { :global(html.motion) .hd { height: 200vh; } }
+  .hd__pin {
+    position: relative;
+    height: max(36rem, 100svh);
+    overflow: clip;
+    display: grid;
+    align-content: end;
+    padding-inline: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
+    padding-block: calc(var(--header-h) + 4rem) clamp(4rem, 2.5rem + 6vh, 7.5rem);
+  }
+  :global(html.motion) .hd__pin { position: sticky; top: 0; height: 100svh; min-height: 34rem; }
+
+  /* scene */
+  .hd__scene { position: absolute; inset: 0; z-index: 0; }
+  .hd__photo, .hd__photo img, .hd__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .hd__photo img { object-fit: cover; object-position: 47% 46%; }
+  .hd__canvas { opacity: 0; transition: opacity 0.6s var(--ease); }
+  .hd:global(.is-ready) .hd__canvas { opacity: 1; }
+  /* blue hour for the dark theme: the same scene, graded */
+  :global([data-theme='dark']) .hd__scene { filter: brightness(0.62) saturate(0.78) contrast(1.06) hue-rotate(-6deg); }
+  .hd__haze {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(120% 90% at 50% 40%, transparent 40%, rgb(190 214 226 / 0.16)), linear-gradient(180deg, rgb(200 220 232 / 0.18), transparent 40%);
+    opacity: calc(1 - var(--d, 0) * 1.4);
+  }
+  .hd__white { position: absolute; inset: 0; background: radial-gradient(closest-side, rgb(250 248 244 / 0.95), rgb(240 240 238 / 0.7)); opacity: 0; pointer-events: none; }
+
+  /* lock-on brackets that follow your ship */
+  .hd__lock { position: absolute; left: 0; top: 0; width: 80px; height: 40px; opacity: 0; pointer-events: none; will-change: transform; }
+  .hd__lock i { position: absolute; width: 14px; height: 14px; border: 0 solid var(--accent); filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5)); }
+  .hd__lock i:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
+  .hd__lock i:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
+  .hd__lock i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
+  .hd__lock i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+  .hd__tag {
+    position: absolute; left: calc(100% + 10px); top: -4px; white-space: nowrap;
+    font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.02em; text-transform: uppercase;
+    color: var(--fg); padding: 0.28rem 0.55rem; border-radius: 6px;
+    background: rgb(4 18 22 / 0.62); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border: 1px solid rgb(247 181 68 / 0.45);
+  }
+  .hd__tag b { color: var(--accent); font-weight: 600; margin-right: 0.35em; }
+  @media (max-width: 699px) { .hd__tag { left: auto; right: 0; top: auto; bottom: calc(100% + 8px); } }
+
+  /* veil: header band, and a deep fade under the words */
+  .hd__veil {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgb(3 14 20 / 0.6) 0%, rgb(3 14 20 / 0.12) 13%, transparent 22%),
+      linear-gradient(0deg, rgb(3 16 22 / 0.84) 0%, rgb(3 16 22 / 0.5) 26%, transparent 52%),
+      linear-gradient(90deg, rgb(3 16 22 / 0.55) 0%, rgb(3 16 22 / 0.18) 40%, transparent 60%);
+  }
+  @media (max-width: 699px) {
+    .hd__veil { background: linear-gradient(180deg, rgb(3 14 20 / 0.6) 0, transparent calc(var(--header-h) + 4rem), transparent 52%, rgb(3 16 22 / 0.86) 70%, rgb(3 16 22 / 0.95) 100%); }
+  }
+
+  /* HUD chip, the journey's language */
+  .hd__hud {
+    position: absolute; z-index: 1; left: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter))); top: calc(var(--header-h) + 1rem);
+    display: inline-flex; align-items: center; gap: 0.7rem;
+    padding: 0.42rem 0.8rem 0.42rem 0.6rem; border-radius: 999px;
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase;
+    color: rgb(245 242 234 / 0.9); background: rgb(4 16 20 / 0.5);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    border: 1px solid rgb(245 242 234 / 0.14);
+  }
+  .hd__live { position: relative; width: 8px; height: 8px; border-radius: 50%; background: #ff4b3a; }
+  .hd__live i { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 0 rgb(255 75 58 / 0.6); }
+  .hd__alt b { font-weight: 600; color: var(--accent); }
+  .hd__scale { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .hd__scale i { display: block; height: 6px; border: 1.5px solid currentColor; border-top: 0; min-width: 20px; transition: width 0.1s linear; }
+  @media (max-width: 699px) { .hd__hud { font-size: 0.62rem; gap: 0.5rem; } .hd__scale { display: none; } }
+
+  /* words */
+  .hd__body { position: relative; z-index: 1; display: grid; gap: 1.05rem; justify-items: start; max-width: 50rem; }
+  .hd__eyebrow { display: inline-flex; align-items: center; gap: 0.55rem; font-size: clamp(0.95rem, 0.88rem + 0.3vw, 1.1rem); color: var(--fg-2); font-weight: 500; }
+  .hd__dot { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+  .hd__title {
+    font-size: clamp(2.5rem, 1rem + 4.6vw, 5.4rem); font-weight: 500; line-height: 1.02; letter-spacing: -0.04em;
+    text-wrap: balance; text-shadow: 0 2px 30px rgb(0 0 0 / 0.3);
+  }
+  .hd__mark { color: var(--accent); }
+  .hd__lede { font-size: clamp(1rem, 0.95rem + 0.3vw, 1.2rem); line-height: 1.45; color: var(--fg-2); max-width: 38rem; }
+  .hd__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; margin-top: 0.4rem; }
+  .hd__go { min-height: 3.3rem; padding-inline: 1.35rem 1.2rem; font-size: 1.05rem; gap: 0.6rem; }
+  .hd__go:hover { background: var(--on-dark); border-color: var(--on-dark); color: var(--ink-fixed); }
+  .hd__follow { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--fg); font-weight: 500; text-decoration: none; padding-block: 0.6rem; border-bottom: 1px solid rgb(245 242 234 / 0.4); }
+  .hd__follow:hover { border-color: var(--accent); color: var(--accent); }
+  .hd__note { font-size: 0.8rem; color: var(--fg-2); display: flex; gap: 0.5rem; align-items: center; }
+  .hd .confirm { color: var(--fg-2); border-color: rgb(245 242 234 / 0.55); }
+  .hd :focus-visible { outline-color: var(--accent); }
+
+  .hd__cue { display: none; }
+  :global(html.motion) .hd__cue {
+    position: absolute; z-index: 1; right: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter))); bottom: clamp(2.5rem, 2rem + 3vh, 4.5rem);
+    display: grid; justify-items: center; gap: 0.6rem;
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-2);
+  }
+  .hd__cue i { width: 1px; height: 2.6rem; background: linear-gradient(var(--fg-2), transparent); transform-origin: 50% 0; }
+  @media (max-width: 699px) { :global(html.motion) .hd__cue { display: none; } }
+
+  @media (max-width: 699px) {
+    .hd__pin { padding-bottom: 1.75rem; }
+    .hd__title { font-size: clamp(2.1rem, 9.4vw, 2.6rem); }
+    .hd__body { gap: 0.85rem; }
+    .hd__go { flex: 1 1 100%; justify-content: center; }
+    .hd__note { font-size: 0.75rem; }
+  }
+
+  /* motion */
+  :global(html.motion) .hd__live i { animation: hd-ping 2s ease-out infinite; }
+  :global(html.motion) .hd__cue i { animation: hd-cue 2.2s cubic-bezier(0.6, 0, 0.2, 1) infinite; }
+  :global(html.motion) .hd__body > * { animation: hd-up 0.9s var(--ease) both; }
+  :global(html.motion) .hd__body > :nth-child(2) { animation-delay: 0.08s; }
+  :global(html.motion) .hd__body > :nth-child(3) { animation-delay: 0.18s; }
+  :global(html.motion) .hd__body > :nth-child(4) { animation-delay: 0.26s; }
+  :global(html.motion) .hd__body > :nth-child(5) { animation-delay: 0.34s; }
+  :global(html.motion) .hd__hud { animation: hd-up 0.9s var(--ease) 0.4s both; }
+  :global(.is-off) :is(.hd__live i, .hd__cue i) { animation-play-state: paused; }
+  @keyframes hd-ping { 0% { box-shadow: 0 0 0 0 rgb(255 75 58 / 0.6); } 70%, 100% { box-shadow: 0 0 0 8px rgb(255 75 58 / 0); } }
+  @keyframes hd-cue { 0% { transform: scaleY(0); opacity: 1; } 60% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+  @keyframes hd-up { from { opacity: 0; transform: translateY(16px); } }
+</style>

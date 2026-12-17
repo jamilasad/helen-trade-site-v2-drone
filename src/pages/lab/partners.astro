@@ -1,0 +1,92 @@
+---
+import Base from '../../layouts/Base.astro';
+import Clients from '../../components/Clients.astro';
+import PartnersDeck from '../../components/lab/partners/PartnersDeck.astro';
+import PartnersRegister from '../../components/lab/partners/PartnersRegister.astro';
+import PartnersGate from '../../components/lab/partners/PartnersGate.astro';
+/*
+  Lab: three alternatives to the clients board, under the live one for reference. Not linked from the site.
+  The live section (Clients.astro) also carries the cargo yard, figures and quote; here it is cut off under its
+  logo board, with a button to show the rest.
+*/
+const variants = [
+  { key: 'A', title: 'Stowed on deck', idea: 'The drone camera stays overhead: a feeder ship whose boxes each carry a client’s mark. Boxes are lowered in as you scroll; hover or tap one and a spreader lifts it.', C: PartnersDeck },
+  { key: 'B', title: 'The clearance register', idea: 'Customs is paper: Helen’s own register of consignees, where each client lands as a rubber stamp while you scroll, then the CLEARED seal comes down.', C: PartnersRegister },
+  { key: 'C', title: 'Out through the gate', idea: 'The end of the journey at roadside: trucks with client-painted boxes stop at the out-gate, the barrier lifts and each one rolls out.', C: PartnersGate },
+];
+---
+<Base title="Lab · Partners board variants" description="Design lab: three alternative versions of the clients and partners section.">
+  <div class="lab-intro wrap">
+    <p class="eyebrow">Design lab · not linked from the site</p>
+    <h1>Partners board: three alternatives</h1>
+    <p class="muted">The live board comes first for reference, then versions A, B and C. Each uses the same 15 demo logos and the same <code>ink</code> rules. Logos are demo only, pending each company’s permission.</p>
+    <nav class="lab-nav" aria-label="Variants">
+      <a href="#v-ref">Current</a>
+      {variants.map((v) => <a href={`#v-${v.key}`}>{v.key} · {v.title}</a>)}
+    </nav>
+  </div>
+
+  <header class="lab-label wrap" id="v-ref">
+    <span class="lab-label__k">Now</span>
+    <div><h2>Current board (live home page)</h2><p>Split-flap cards on the navy band. Cut off under the board: the live section continues with the yard, figures and quote.</p></div>
+  </header>
+  <div class="lab-ref" data-lab-ref>
+    <Clients />
+  </div>
+  <div class="wrap lab-ref__more"><button type="button" class="lab-btn" data-lab-ref-toggle aria-expanded="false">Show the rest of the live section</button></div>
+
+  {variants.map(({ key, title, idea, C }) => (
+    <>
+      <header class="lab-label wrap" id={`v-${key}`}>
+        <span class="lab-label__k">{key}</span>
+        <div><h2>{title}</h2><p>{idea}</p></div>
+      </header>
+      <C />
+    </>
+  ))}
+  <div class="lab-end"></div>
+</Base>
+
+<script>
+  // Clip the reference section just under its logo board; the button shows the rest.
+  const wrap = document.querySelector<HTMLElement>('[data-lab-ref]');
+  const btn = document.querySelector<HTMLButtonElement>('[data-lab-ref-toggle]');
+  if (wrap && btn) {
+    const fit = () => {
+      if (btn.getAttribute('aria-expanded') === 'true') { wrap.style.maxHeight = ''; return; }
+      const board = wrap.querySelector<HTMLElement>('.board');
+      if (!board) return;
+      const h = board.getBoundingClientRect().bottom - wrap.getBoundingClientRect().top;
+      wrap.style.maxHeight = `${Math.ceil(h + 48)}px`;
+    };
+    fit();
+    new ResizeObserver(fit).observe(wrap.querySelector('.board') ?? wrap);
+    btn.addEventListener('click', () => {
+      const open = btn.getAttribute('aria-expanded') !== 'true';
+      btn.setAttribute('aria-expanded', String(open));
+      btn.textContent = open ? 'Cut it off under the board again' : 'Show the rest of the live section';
+      fit();
+    });
+  }
+</script>
+
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) 2rem; display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-3); letter-spacing: -0.035em; font-weight: 500; line-height: 1.05; }
+  .lab-intro .muted { max-width: 46rem; }
+  .lab-intro code { font-family: var(--font-mono); font-size: 0.9em; }
+  .lab-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+  .lab-nav a { font-family: var(--font-mono); font-size: var(--step--1); padding: 0.45rem 0.8rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); text-decoration: none; min-height: var(--tap); display: inline-flex; align-items: center; }
+  .lab-nav a:hover { border-color: var(--ink); }
+
+  .lab-label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 1.25rem; align-items: start; padding-block: clamp(3rem, 2rem + 3vw, 5rem) 1.5rem; scroll-margin-top: var(--header-h); }
+  .lab-label__k { display: grid; place-items: center; min-width: 3.2rem; height: 3.2rem; padding-inline: 0.6rem; border-radius: 10px; background: var(--signal); color: var(--ink-fixed); font-family: var(--font-mono); font-weight: 600; font-size: 1.4rem; }
+  .lab-label h2 { font-size: var(--step-2); letter-spacing: -0.03em; font-weight: 500; line-height: 1.1; }
+  .lab-label p { color: var(--ink-2); max-width: 46rem; margin-top: 0.4rem; }
+
+  .lab-ref { overflow: clip; position: relative; }
+  .lab-ref__more { padding-top: 1rem; }
+  .lab-btn { font: inherit; font-size: var(--step--1); padding: 0.6rem 1rem; min-height: var(--tap); border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
+  .lab-btn:hover { border-color: var(--ink); }
+  .lab-end { height: clamp(3rem, 2rem + 4vw, 6rem); }
+</style>

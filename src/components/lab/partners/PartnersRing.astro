@@ -1,0 +1,164 @@
+---
+import PartnersHead from './PartnersHead.astro';
+import { boxes, more } from './parts';
+/*
+  Lab partners round 2 · 4 "Turntable". The tilted 3D logo ring that 2026 sites use for "trusted by" strips, done with
+  real boxes: sixteen forty-footers in true CSS 3D (sides, ends and roof are the site's photoreal container cut-outs,
+  recoloured per client) standing in a ring on a turntable, tipped toward you so you see their roofs. Scroll turns
+  the ring; drag or swipe it and it spins on with inertia, then eases to rest square on the nearest box. Each side is
+  shaded by its angle to the light, and the box facing you is named underneath.
+  Reduced motion: the ring only turns when you drag it. No JS: a still ring.
+*/
+const N = boxes.length;
+---
+<section class="rgv" aria-labelledby="rg-title" data-rg>
+  <div class="wrap"><PartnersHead id="rg-title" /></div>
+
+  <div class="rg__stage" data-rg-stage>
+    <div class="rg__ring" data-rg-ring>
+      <i class="rg__floor" aria-hidden="true"></i>
+      <ul class="rg__list" aria-label="Clients">
+        {boxes.map((b, i) => (
+          <li class:list={['rb', `rb--${b.ink}`]} style={`--a:${(360 / N) * i}deg;--tint:${b.tint}`} data-name={b.name}>
+            <span class="rb__box">
+              <i class="rb__f rb__shadow" aria-hidden="true"></i>
+              <i class="rb__f rb__roof" aria-hidden="true"></i>
+              <i class="rb__f rb__end rb__end--l" aria-hidden="true"></i>
+              <i class="rb__f rb__end rb__end--r" aria-hidden="true"></i>
+              {[0, 1].map((k) => (
+                <span class:list={['rb__f', 'rb__side', k ? 'rb__side--in' : 'rb__side--out']}>
+                  {b.more
+                    ? <span class="rb__more"><b>+{more.n}</b> {more.label}</span>
+                    : <span class="rb__decal"><img class="rb__logo" src={b.logo} alt={k ? '' : b.name} loading="lazy" decoding="async" /></span>}
+                </span>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </div>
+  <p class="rg__read" aria-hidden="true"><span class="rg__dot"></span><span data-rg-read>{boxes[0].name}</span><span class="rg__hint">drag to spin</span></p>
+</section>
+
+<script>
+  const motion = document.documentElement.classList.contains('motion');
+  document.querySelectorAll<HTMLElement>('[data-rg]').forEach((root) => {
+    const stage = root.querySelector<HTMLElement>('[data-rg-stage]')!;
+    const ring = root.querySelector<HTMLElement>('[data-rg-ring]')!;
+    const items = [...root.querySelectorAll<HTMLElement>('.rb')];
+    const read = root.querySelector<HTMLElement>('[data-rg-read]')!;
+    const N = items.length, STEP = 360 / N;
+    let drag = 0, vel = 0, dragging = false, lastX = 0, lastT = 0, idle = 0, raf = 0, visible = false, current = -1, last = 0;
+    const scrollAngle = () => {
+      if (!motion) return 0;
+      const r = root.getBoundingClientRect();
+      const q = (innerHeight - r.top) / (innerHeight + r.height);          // 0 entering, 1 leaving
+      return -Math.min(1, Math.max(0, q)) * 300;
+    };
+    const frame = (now: number) => {
+      raf = 0;
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      if (!dragging) {
+        drag += vel * dt;
+        vel *= Math.pow(0.06, dt);                                        // friction
+        idle += dt;
+        if (Math.abs(vel) < 20 && idle > 0.25) {                          // ease to rest square on the nearest box
+          const tot = scrollAngle() + drag, snap = Math.round(tot / STEP) * STEP;
+          drag += (snap - tot) * Math.min(1, dt * 5);
+        }
+      }
+      const a = scrollAngle() + drag;
+      ring.style.setProperty('--turn', `${a.toFixed(2)}deg`);
+      let best = 0, bc = -2;
+      items.forEach((it, i) => {
+        const phi = ((STEP * i + a) * Math.PI) / 180, c = Math.cos(phi);
+        it.style.setProperty('--out', (0.62 - 0.5 * Math.max(0, c)).toFixed(3));                    // shade of the outer side
+        it.style.setProperty('--in', (0.6 - 0.45 * Math.max(0, -c)).toFixed(3));                    // inner side (seen across the ring)
+        it.style.setProperty('--endl', (0.25 + 0.4 * Math.max(0, Math.sin(phi))).toFixed(3));
+        it.style.setProperty('--endr', (0.25 + 0.4 * Math.max(0, -Math.sin(phi))).toFixed(3));
+        if (c > bc) { bc = c; best = i; }
+      });
+      if (best !== current) { current = best; read.textContent = items[best].dataset.name!; items.forEach((it, i) => it.classList.toggle('is-front', i === best)); }
+      const moving = dragging || Math.abs(vel) > 0.5 || idle < 1.2;
+      if (visible && (moving || motion)) raf = requestAnimationFrame(frame);
+    };
+    const run = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(frame); } };
+    stage.addEventListener('pointerdown', (e) => {
+      dragging = true; vel = 0; lastX = e.clientX; lastT = performance.now();
+      stage.setPointerCapture(e.pointerId); stage.classList.add('is-drag'); run();
+    });
+    stage.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const now = performance.now(), dx = e.clientX - lastX, k = 360 / (stage.clientWidth * 2.2);
+      drag += dx * k;
+      vel = (dx * k) / Math.max(0.008, (now - lastT) / 1000);
+      lastX = e.clientX; lastT = now; idle = 0;
+    });
+    const end = () => { if (!dragging) return; dragging = false; idle = 0; stage.classList.remove('is-drag'); run(); };
+    stage.addEventListener('pointerup', end);
+    stage.addEventListener('pointercancel', end);
+    addEventListener('scroll', run, { passive: true });
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }, { rootMargin: '100px' }).observe(stage);
+    visible = true; frame(performance.now()); visible = false;
+  });
+</script>
+
+<style>
+  .rgv { --band: #0E1628; background: radial-gradient(90% 60% at 50% 70%, #1C2A45, var(--band) 70%); padding-block: clamp(4rem, 2.5rem + 5vw, 7.5rem); overflow: clip; }
+  :global([data-theme='dark']) .rgv { --band: #0A1120; }
+
+  .rg__stage {
+    --L: clamp(9.5rem, 6rem + 13vw, 21rem);       /* box length; height and depth follow a real 40 ft box */
+    --H: calc(var(--L) * 0.2125);
+    --D: calc(var(--L) * 0.2);
+    --R: calc(var(--L) * 2.72);                    /* ring radius: sixteen boxes with a small gap */
+    position: relative; height: calc(var(--L) * 1.6 + 3rem); perspective: calc(var(--L) * 5.2); perspective-origin: 50% 25%;
+    -webkit-mask: linear-gradient(180deg, #000 82%, transparent calc(100% - 1rem)); mask: linear-gradient(180deg, #000 82%, transparent calc(100% - 1rem));
+    overflow: hidden; touch-action: pan-y; cursor: grab; user-select: none;
+  }
+  .rg__stage.is-drag { cursor: grabbing; }
+  .rg__ring { position: absolute; left: 50%; top: 31%; width: 0; height: 0; transform-style: preserve-3d;
+    transform: translateZ(calc(var(--R) * -1 + var(--L) * 1.1)) rotateX(-11deg) rotateY(var(--turn, 0deg)); }   /* the front box a little nearer than the screen */
+  .rg__list { transform-style: preserve-3d; }
+  /* the turntable: a concrete disc with painted rings, under the boxes */
+  .rg__floor { position: absolute; left: calc(var(--R) * -1.3); top: calc(var(--R) * -1.3); width: calc(var(--R) * 2.6); height: calc(var(--R) * 2.6); border-radius: 50%;
+    transform: translateY(calc(var(--H) * 0.5)) rotateX(90deg);
+    background:
+      radial-gradient(circle, transparent 0 60%, rgb(240 190 40 / 0.35) 60.3% 60.8%, transparent 61% 86%, rgb(240 190 40 / 0.25) 86.3% 86.7%, transparent 87%),
+      radial-gradient(circle, #4C5157 0, #33383E 70%, transparent 71%); }
+
+  .rb { position: absolute; left: 0; top: 0; transform-style: preserve-3d; transform: rotateY(var(--a)) translateZ(var(--R)); list-style: none; }
+  .rb__box { position: absolute; transform-style: preserve-3d; }
+  .rb__f { position: absolute; left: 0; top: 0; backface-visibility: hidden; }
+  .rb__side, .rb__roof, .rb__shadow { width: var(--L); }
+  .rb__side { height: var(--H); margin: calc(var(--H) * -0.5) 0 0 calc(var(--L) * -0.5); display: grid; place-items: center;
+    background: url(/images/container-side-800.webp) 0 0 / 100% 100%; }
+  .rb__side::before { content: ''; position: absolute; inset: 0; background: inherit; filter: var(--tint); }
+  .rb__side::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--out, 0.4); pointer-events: none; }
+  .rb__side--out { transform: translateZ(calc(var(--D) * 0.5)); }
+  .rb__side--in { transform: rotateY(180deg) translateZ(calc(var(--D) * 0.5)); }
+  .rb__side--in::after { opacity: var(--in, 0.5); }
+  .rb__roof { height: var(--D); margin: calc(var(--D) * -0.5) 0 0 calc(var(--L) * -0.5); transform: rotateX(90deg) translateZ(calc(var(--H) * 0.5));
+    background: url(/images/drone/container-600.webp) 0 0 / 100% 100%; filter: var(--tint) brightness(1.08); }
+  .rb__shadow { height: var(--D); margin: calc(var(--D) * -0.5) 0 0 calc(var(--L) * -0.5); transform: rotateX(90deg) translateZ(calc(var(--H) * -0.5 - 1px)) scale(1.1, 1.5); background: rgb(0 0 0 / 0.55); filter: blur(6px); backface-visibility: visible; }
+  .rb__end { width: var(--D); height: var(--H); margin: calc(var(--H) * -0.5) 0 0 calc(var(--D) * -0.5); background: url(/images/container-end-320.webp) 0 0 / 100% 100%; }
+  .rb__end::before { content: ''; position: absolute; inset: 0; background: inherit; filter: var(--tint); }
+  .rb__end::after { content: ''; position: absolute; inset: 0; background: #000; opacity: var(--endl, 0.4); }
+  .rb__end--l { transform: rotateY(-90deg) translateZ(calc(var(--L) * 0.5)); }
+  .rb__end--r { transform: rotateY(90deg) translateZ(calc(var(--L) * 0.5)); }
+  .rb__end--r::after { opacity: var(--endr, 0.4); }
+
+  .rb__decal { position: relative; z-index: 1; display: block; box-sizing: border-box; width: 52%; height: 54%; }
+  .rb__logo { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .rb--dark .rb__decal, .rb--plate .rb__decal { width: 44%; height: 64%; padding: 0.35em 0.7em; background: linear-gradient(180deg, #F2EDE0, #E2DAC6); border-radius: 2px; }
+  .rb--dark .rb__logo, .rb--plate .rb__logo { mix-blend-mode: multiply; }
+  .rb__more { position: relative; z-index: 1; display: flex; align-items: center; gap: 0.5em; font-family: var(--font-mono); font-size: calc(var(--L) * 0.035); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-fixed); }
+  .rb__more b { font-size: 2.6em; letter-spacing: -0.04em; }
+
+  .rg__read { position: relative; margin-top: -1.5rem; display: flex; justify-content: center; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.05em; text-transform: uppercase; color: var(--on-dark); pointer-events: none; }
+  .rg__hint { color: var(--on-dark-2); opacity: 0.7; }
+  .rg__hint::before { content: '·'; margin-right: 0.6rem; color: var(--signal); }
+  .rg__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 10px var(--signal); }
+</style>

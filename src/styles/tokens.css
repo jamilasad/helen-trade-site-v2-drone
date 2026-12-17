@@ -1,0 +1,102 @@
+/*
+  Helen Trade design tokens.
+  Colours are provisional until Helen's logo colours are known.
+  Contrast on --paper (calculated): ink 15.1:1, ink-2 8.2:1, primary 7.0:1, sea 6.3:1.
+  --signal is a fill only: 1.9:1 as text on paper, 7.9:1 with ink text on it.
+*/
+:root {
+  color-scheme: light;
+  /* Colour */
+  --paper: #F5F2EA;
+  --paper-2: #ECE8DE;
+  --ink: #10201C;
+  --ink-2: #3E4B47;          /* secondary text, 8.2:1 on paper */
+  --primary: #0B5D4B;
+  --primary-ink: #F5F2EA;
+  --signal: #F0A202;
+  --sea: #1F5F7A;
+  --line: rgb(16 32 28 / 0.16);
+  --line-strong: rgb(16 32 28 / 0.32);
+  --night: #0C1A17;          /* dark bands, footer, CTA band */
+  --haze: #E6DCC6;           /* atmospheric veil, dip-to-light cuts */
+  --scrim: linear-gradient(90deg, rgb(16 32 28 / 0.78), rgb(16 32 28 / 0.35) 55%, transparent);
+  --scrim-up: linear-gradient(0deg, rgb(16 32 28 / 0.78), rgb(16 32 28 / 0.3) 60%, transparent);
+  --glass: rgb(12 26 23 / 0.72);
+  --glass-solid: rgb(12 26 23 / 0.92);
+  --on-dark-2: #C9D1CD;      /* secondary text on night, 10:1 */
+  /* Fixed colours that do not flip with the theme: text on dark bands/photos, text on amber, dark panels */
+  --on-dark: #F5F2EA;
+  --ink-fixed: #10201C;
+  --panel-dark: #10201C;
+  --panel-dark-2: #1B2F2A;
+  --header-bg: rgb(245 242 234 / 0.94);
+  --mobile-bar: #E4DFD3;     /* hatch line of .placeholder */
+  --field: #FFFFFF;
+  --shadow-ink: rgb(16 32 28 / 0.5);
+  --haze-rgb: 230 220 198;
+  --sel-arrow: %2310201C;
+
+  /* Type */
+  --font-sans: 'Anek Latin Variable', 'Anek Bangla Variable', system-ui, sans-serif;
+  --font-bn: 'Anek Bangla Variable', 'Anek Latin Variable', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+
+  --step--1: 0.875rem;                                  /* 14px: smallest text */
+  --step-0: 1.0625rem;                                  /* 17px body */
+  --step-1: clamp(1.25rem, 1.1rem + 0.6vw, 1.5rem);
+  --step-2: clamp(1.6rem, 1.3rem + 1.4vw, 2.4rem);
+  --step-3: clamp(2.1rem, 1.5rem + 2.8vw, 3.7rem);
+  --step-4: clamp(2.6rem, 1.7rem + 4.2vw, 4.6rem);
+
+  --tracking-display: -0.035em;
+
+  /* Space and layout */
+  --gutter: clamp(1rem, 0.5rem + 2.5vw, 3rem);
+  --max: 90rem;                                         /* 1440px */
+  --section: clamp(4.5rem, 3rem + 7vw, 11rem);
+  --radius: 16px;
+  --radius-sm: 8px;
+  --tap: 44px;
+  --header-h: 4.25rem;
+
+  /* Motion */
+  --ease: cubic-bezier(.22, 1, .36, 1);
+  --dur: 0.6s;
+  --dur-fast: 0.3s;
+}
+
+/*
+  Dark mode ("night"): deep green-black ground, paper-coloured text, amber stays, green lightened.
+  Contrast (WCAG 2.x, calculated), pairs used in the site:
+    ink     #EDE9DF on paper #0E1A17 14.7:1 | on paper-2 #17261F 13.0:1 | on panel-dark #12231F 13.9:1
+    ink-2   #B7C2BD on paper 9.7:1 | on paper-2 8.6:1
+    primary #4DC3A1 (links, numbers) on paper 8.2:1 | on paper-2 7.2:1
+    primary-ink #06201A on primary (button fill) 7.8:1
+    sea     #7CBBD6 on paper 8.4:1
+    signal  #F0A202 as text on paper 8.4:1 | on panel-dark 7.7:1; ink-fixed on signal fill 7.9:1 (unchanged)
+    on-dark #F5F2EA on night #0A1512 16.6:1 | on panel-dark 14.6:1
+    on-dark-2 #C9D1CD on night 11.9:1 | on panel-dark 10.5:1
+    Borders (--line, --line-strong) are decoration, not text.
+*/
+[data-theme='dark'] {
+  color-scheme: dark;
+  --paper: #0E1A17;
+  --paper-2: #17261F;
+  --ink: #EDE9DF;
+  --ink-2: #B7C2BD;
+  --primary: #4DC3A1;
+  --primary-ink: #06201A;
+  --sea: #7CBBD6;
+  --line: rgb(237 233 223 / 0.16);
+  --line-strong: rgb(237 233 223 / 0.34);
+  --night: #0A1512;
+  --haze: #16243A;
+  --haze-rgb: 22 36 58;
+  --header-bg: rgb(14 26 23 / 0.94);
+  --mobile-bar: #22352E;
+  --field: #11201C;
+  --shadow-ink: rgb(0 0 0 / 0.6);
+  --sel-arrow: %23EDE9DF;
+  --panel-dark: #12231F;
+  --panel-dark-2: #1B2F2A;
+}

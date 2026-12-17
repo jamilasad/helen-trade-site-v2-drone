@@ -1,0 +1,44 @@
+---
+/*
+  The lab page frame for /lab/stations-1, -2, -3 (and 3a, 3b, 3c): intro, a jump to the end of the services road, the real services
+  section (so the join is judged on its real last frame), then the lab section (slot), then room to scroll on.
+*/
+import Services from '../../Services.astro';
+interface Props { k: string; title: string; intro: string; how: string }
+const { k, title, intro, how } = Astro.props;
+---
+<div class="lab-intro wrap">
+  <p class="eyebrow">Design lab · services → where we work · not linked from the site</p>
+  <h1>{k} · {title}</h1>
+  <p class="muted">{intro}</p>
+  <p class="muted lab-how">{how}</p>
+  <p class="lab-nav">
+    <button class="btn btn--signal" type="button" data-lab-jump>Jump to the end of services</button>
+    <a href="/lab/stations-1/">1 · Four stops</a> <a href="/lab/stations-2/">2 · First light</a> <a href="/lab/stations-3/">3 · Night lights</a>
+    <span class="lab-sub">Version 3, further: <a href="/lab/stations-3a/">3a · Follow the light</a> <a href="/lab/stations-3b/">3b · Four ways in</a> <a href="/lab/stations-3c/">3c · Postcards</a> <a href="/lab/stations-3d/">3d · The light’s tour</a> <a href="/lab/stations-3e/">3e · The light tree</a></span>
+  </p>
+</div>
+<Services />
+<slot />
+<div class="lab-after wrap"><p class="muted">End of the lab section. On the home page About and the rest would follow here.</p></div>
+
+<script>
+  document.querySelector('[data-lab-jump]')?.addEventListener('click', () => {
+    const s = document.getElementById('services');
+    const b = s?.querySelector<HTMLElement>('.svr__body'), st = s?.querySelector<HTMLElement>('.svr__sticky');
+    if (!b || !st) return s?.scrollIntoView();
+    const range = b.offsetHeight - st.offsetHeight;
+    const top = b.getBoundingClientRect().top + scrollY - (parseFloat(getComputedStyle(st).top) || 0);
+    scrollTo({ top: top + range * 0.84, behavior: 'auto' });
+  });
+</script>
+
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) 2rem; display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-3); letter-spacing: -0.035em; font-weight: 500; line-height: 1.05; }
+  .lab-intro .muted { max-width: 50rem; }
+  .lab-how { font-size: var(--step--1); }
+  .lab-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.2rem; }
+  .lab-sub { display: inline-flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; color: var(--muted, inherit); }
+  .lab-after { padding-block: 4rem 50vh; }
+</style>

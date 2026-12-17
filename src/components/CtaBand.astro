@@ -1,0 +1,38 @@
+---
+import { company } from '../data/site';
+import Pic from './Pic.astro';
+interface Props { title?: string; text?: string }
+const {
+  title = 'Send us your invoice. We’ll tell you the documents, the duty and the time.',
+  text = 'Quotes for clearance and delivery at any of our four stations.',
+} = Astro.props;
+---
+<section class="cta-band band-dark grain hull">
+  <Pic name="band-quay-wide" alt="" class="cta-band__img" sizes="100vw" />
+  <div class="cta-band__veil" aria-hidden="true"></div>
+  <div class="wrap cta-band__inner">
+    <div class="cta-band__text">
+      <h2>{title}</h2>
+      <p>{text}</p>
+    </div>
+    <div class="cta-band__actions">
+      <a class="btn btn--signal" href="/contact/">Get a quote</a>
+      <a class="btn cta-band__btn" href={company.whatsappHref}>WhatsApp us</a>
+    </div>
+  </div>
+</section>
+
+<style>
+  .cta-band { position: relative; overflow: hidden; isolation: isolate; }
+  .cta-band :global(picture), .cta-band :global(.cta-band__img) { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: -2; }
+  .cta-band__veil { position: absolute; inset: 0; z-index: -1; background: rgb(12 26 23 / 0.6); }
+  .cta-band__inner { position: relative; display: grid; gap: 1.5rem; padding-block: calc(clamp(3rem, 2rem + 4vw, 5.5rem) + var(--hull-t)) calc(clamp(3rem, 2rem + 4vw, 5.5rem) + var(--hull-b)); align-items: center; }
+  @media (min-width: 900px) { .cta-band__inner { grid-template-columns: 8fr 4fr; } }
+  .cta-band__text { display: grid; gap: 0.75rem; }
+  .cta-band h2 { font-size: var(--step-3); max-width: 20ch; }
+  .cta-band p { color: var(--on-dark-2); }
+  .cta-band__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  @media (min-width: 900px) { .cta-band__actions { justify-content: flex-end; } }
+  .cta-band__btn { border-color: var(--on-dark); }
+  .cta-band__btn:hover { background: var(--on-dark); color: var(--ink-fixed); }
+</style>

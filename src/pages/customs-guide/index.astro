@@ -1,0 +1,74 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { guides, guideGroups } from '../../data/guides';
+const icons: Record<string, string> = {
+  Documents: 'M12 4 h16 l8 8 v32 h-24z M28 4 v8 h8 M17 22 h14 M17 28 h14 M17 34 h9',
+  Process: 'M8 12 h10 v10 h-10z M30 26 h10 v10 h-10z M18 17 h6 a4 4 0 0 1 4 4 v6 a4 4 0 0 0 4 4',
+  Costs: 'M24 6 a18 18 0 1 0 0.01 0z M24 14 v20 M29 18 c-2 -2 -9 -3 -10 1 c-1 5 11 3 10 8 c-1 4 -8 3 -10 1',
+  Reference: 'M10 8 h22 a6 6 0 0 1 6 6 v28 h-22 a6 6 0 0 1 -6 -6z M10 36 a6 6 0 0 1 6 -6 h22',
+};
+---
+<Base title="Customs guide" description="Plain-language guides to importing and exporting through Bangladesh customs: documents, process, duties, port charges and official systems.">
+  <PageHero
+    eyebrow="Customs guide"
+    title="Know what you need before you ship."
+    lede="Plain guides written by people who clear cargo every day. Each guide will carry the date it was last checked by our team."
+    crumbs={[{ href: '/customs-guide/', label: 'Customs guide' }]}
+    image="guide-documents"
+    imageAlt=""
+  >
+    <p class="draft-note" slot="actions"><span class="confirm">draft</span> Every guide must be reviewed and dated by Helen’s practitioners before launch.</p>
+  </PageHero>
+
+  <section class="section">
+    <div class="wrap">
+      {guideGroups.map((g) => (
+        <div class="g-group">
+          <div class="g-group__head">
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path d={icons[g]} /></svg>
+            <h2>{g}</h2>
+          </div>
+          <ul class="g-list">
+            {guides.filter((x) => x.group === g).map((x) => (
+              <li class="reveal">
+                <a href={`/customs-guide/${x.slug}/`}>
+                  <span class="g-list__t">{x.title}</span>
+                  <span class="g-list__s">{x.summary}</span>
+                  <span class="mono g-list__d">Last checked · to be added</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <CtaBand title="Not sure what applies to your shipment?" text="Send us the invoice. We’ll tell you the documents, the HS code and the duty." />
+</Base>
+
+<style>
+  .draft-note { display: flex; gap: 0.5rem; align-items: baseline; color: var(--ink-2); font-size: var(--step--1); }
+  .draft-note .confirm { margin: 0; }
+  .g-group { display: grid; gap: 1.25rem; padding-block: 2rem; border-top: 1px solid var(--line); }
+  @media (min-width: 900px) { .g-group { grid-template-columns: 4fr 8fr; gap: 2rem; } }
+  .g-group__head { display: flex; align-items: center; gap: 1rem; align-self: start; }
+  .g-group__head svg { width: 48px; height: 48px; fill: none; stroke: var(--primary); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; padding: 6px; background: var(--paper-2); border-radius: 12px; }
+  .g-group__head h2 { font-size: var(--step-2); }
+  .g-list { display: grid; gap: 0.75rem; }
+  @media (min-width: 700px) { .g-list { grid-template-columns: 1fr 1fr; } }
+  .g-list a {
+    display: grid; gap: 0.4rem; height: 100%;
+    padding: 1.25rem 1.25rem 1rem;
+    border: 1px solid var(--line); border-radius: var(--radius);
+    text-decoration: none;
+    transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease);
+  }
+  .g-list a:hover { border-color: var(--primary); background: var(--paper-2); }
+  .g-list__t { font-size: var(--step-1); line-height: 1.2; }
+  .g-list__t::after { content: ' →'; color: var(--primary); }
+  .g-list__s { color: var(--ink-2); }
+  .g-list__d { font-size: 0.8rem; color: var(--ink-2); margin-top: 0.25rem; }
+</style>

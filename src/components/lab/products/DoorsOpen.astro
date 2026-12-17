@@ -1,0 +1,289 @@
+---
+/*
+  Lab B · Doors open. The view at the client's gate: the rear of a container (the svc-door frame and leaves that
+  ServicesDoors uses, recoloured per category with Yard's CSS filter). Pick a box from the yard list: the doors
+  swing shut, the box changes, the doors swing open in 3D onto a lit interior, and the goods roll out of the doorway
+  one by one as labelled crates, sacks, drums, rolls, coils or bales, each stencilled with its product. The draft
+  papers follow on a clipboard.
+  - Readable layer: a 16-tab tablist and one tabpanel per category. The crates ARE the product list (an <ol>).
+  - No JS: every panel is shown in turn, doors drawn open.  Reduced motion / no html.motion: doors open, no rolling.
+*/
+import { categories } from '../../../data/site';
+import { boxNo, pack, n2, light } from './shared';
+const first = categories[0];
+const img = (n: string) => `/images/svc-door/${n}.webp`;
+---
+<div class="dr" data-dr>
+  <div class="wrap dr__head">
+    <p class="eyebrow">What we clear</p>
+    <h3 class="dr__title">Open any box. We know what’s inside, and the papers it needs.</h3>
+    <p class="dr__lede">{categories.length} cargo types we clear week in, week out. Pick one and the doors open at your gate.</p>
+  </div>
+
+  <div class="wrap dr__body">
+    <div class="dr__yard">
+      <p class="dr__yk" id="dr-yk">The yard · {categories.length} boxes</p>
+      <div class="dr__tabs" role="tablist" aria-labelledby="dr-yk" aria-orientation="vertical">
+        {categories.map((c, i) => (
+          <button class="dr__tab" type="button" role="tab" id={`dr-tab-${c.id}`} aria-controls={`dr-pan-${c.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}
+            style={`--tint:${c.tint}`} data-id={c.id} data-name={c.name} data-no={boxNo(c, i)} data-hs={c.hs} data-pack={pack[c.id]} data-light={light.has(c.id) ? '1' : ''}>
+            <span class="dr__end" aria-hidden="true"></span>
+            <span class="dr__tn">{c.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="dr__scene" aria-hidden="true">
+      <div class:list={['dr__box', 'is-open', { 'is-light': light.has(first.id) }]} style={`--tint:${first.tint}`} data-pack={pack[first.id]}>
+        <img class="dr__frame" src={img('frame-768')} srcset={`${img('frame-768')} 768w, ${img('frame-1536')} 1536w`} sizes="(min-width: 1100px) 34vw, 92vw" width="768" height="512" alt="" loading="lazy" decoding="async" />
+        <div class="dr__in">
+          <i class="dr__w dr__w--top"></i><i class="dr__w dr__w--floor"></i><i class="dr__w dr__w--l"></i><i class="dr__w dr__w--r"></i><i class="dr__w dr__w--back"></i>
+          <div class="dr__load">{[0, 1, 2, 3, 4, 5].map((k) => <i class="dr__lp" style={`--k:${k}`}></i>)}</div>
+          <i class="dr__lamp"></i>
+        </div>
+        <div class="dr__leaf dr__leaf--l"><div class="dr__back" style={`--img:url(${img('leaf-l')})`}></div><div class="dr__face" style={`--img:url(${img('leaf-l')})`}><i class="dr__rod" style="left:48.2%"></i><i class="dr__rod" style="left:81.9%"></i><span class="dr__no" data-dr-no>{boxNo(first, 0)}</span><span class="dr__hs" data-dr-hs>HS {first.hs}</span></div></div>
+        <div class="dr__leaf dr__leaf--r"><div class="dr__back" style={`--img:url(${img('leaf-r')})`}></div><div class="dr__face" style={`--img:url(${img('leaf-r')})`}><i class="dr__rod" style="left:15.7%"></i><i class="dr__rod" style="left:49.5%"></i><span class="dr__name" data-dr-name>{first.name}</span></div></div>
+      </div>
+      <div class="dr__apron"></div>
+    </div>
+
+    <div class="dr__panels">
+      {categories.map((c, i) => (
+        <section class="dr__pan" role="tabpanel" id={`dr-pan-${c.id}`} aria-labelledby={`dr-tab-${c.id}`} tabindex="0">
+          <p class="dr__k"><span>{boxNo(c, i)}</span><span>HS {c.hs}</span></p>
+          <h4 class="dr__t">{c.name}</h4>
+          <p class="dr__d">{c.blurb}</p>
+          <ol class="dr__packs" aria-label={`What comes out of a ${c.name.toLowerCase()} box`}>
+            {c.products.map((p, j) => (
+              <li class={`pk pk--${pack[c.id]}`} style={`--j:${j}`}>
+                <span class="pk__body" aria-hidden="true"></span>
+                <span class="pk__tag"><span class="pk__n">{n2(j + 1)}</span><span class="pk__p">{p}</span></span>
+              </li>
+            ))}
+          </ol>
+          <div class="dr__paper">
+            <p class="dr__dk">Papers on top of the usual set <span class="confirm">draft</span></p>
+            <ul class="dr__docs">{c.docs.map((d) => <li>{d}</li>)}</ul>
+            <a class="dr__go" href={`/contact/?cargo=${c.id}`}>Ask about {c.name.toLowerCase()} <span aria-hidden="true">→</span></a>
+          </div>
+        </section>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  import { tabs, motionOn } from './tabs';
+  const root = document.querySelector<HTMLElement>('[data-dr]');
+  if (root) {
+    const box = root.querySelector<HTMLElement>('.dr__box')!;
+    const tabEls = [...root.querySelectorAll<HTMLElement>('.dr__tab')];
+    const panels = [...root.querySelectorAll<HTMLElement>('.dr__pan')];
+    const $ = (s: string) => root.querySelector<HTMLElement>(s)!;
+    let run = 0;
+    const later = (ms: number, id: number) => new Promise<boolean>((r) => setTimeout(() => r(id === run), ms));
+
+    const dress = (i: number) => {
+      const t = tabEls[i];
+      box.style.setProperty('--tint', t.style.getPropertyValue('--tint'));
+      box.dataset.pack = t.dataset.pack;
+      box.classList.toggle('is-light', !!t.dataset.light);
+      $('[data-dr-no]').textContent = t.dataset.no!;
+      $('[data-dr-hs]').textContent = `HS ${t.dataset.hs}`;
+      $('[data-dr-name]').textContent = t.dataset.name!;
+    };
+    /* put every crate of panel i back inside the box: offset each one to the middle of the doorway, tiny */
+    const pack = (i: number) => {
+      const door = root.querySelector('.dr__in')!.getBoundingClientRect();
+      const cx = door.left + door.width / 2, cy = door.top + door.height * 0.62;
+      const items = [...panels[i].querySelectorAll<HTMLElement>('.pk')];
+      items.forEach((el) => { el.classList.remove('is-boxed', 'is-rolling'); });
+      const rects = items.map((el) => el.getBoundingClientRect());
+      items.forEach((el, k) => {
+        const r = rects[k];
+        el.style.setProperty('--dx', `${Math.round(cx - (r.left + r.width / 2))}px`);
+        el.style.setProperty('--dy', `${Math.round(cy - (r.top + r.height / 2))}px`);
+        el.classList.add('is-boxed');
+      });
+      panels[i].classList.add('is-boxed');
+      return items;
+    };
+    const roll = (i: number, items: HTMLElement[]) => {
+      void panels[i].offsetWidth;
+      items.forEach((el) => { el.classList.add('is-rolling'); el.classList.remove('is-boxed'); });
+      panels[i].classList.remove('is-boxed');
+    };
+
+    const play = async (i: number) => {
+      const id = ++run;
+      if (!motionOn()) { dress(i); box.classList.add('is-open'); return; }
+      const items = pack(i);
+      if (box.classList.contains('is-open')) {
+        box.classList.remove('is-open');
+        if (!(await later(480, id))) return;
+      }
+      dress(i);
+      if (!(await later(120, id))) return;
+      box.classList.add('is-open');
+      if (!(await later(800, id))) return;
+      roll(i, items);
+    };
+
+    const t = tabs(root, (i, how) => { if (how === 'user') play(i); });
+    t.select(0, 'init');
+    if (motionOn()) {
+      // start shut; open the first box when the yard comes into view
+      box.classList.remove('is-open');
+      const items = pack(0);
+      const io = new IntersectionObserver((es) => {
+        if (!es[0].isIntersecting) return;
+        io.disconnect();
+        if (run) return;
+        const id = ++run;
+        later(250, id).then((ok) => {
+          if (!ok) return;
+          box.classList.add('is-open');
+          later(800, id).then((ok2) => { if (ok2) roll(0, pack(0)); });
+        });
+      }, { threshold: 0.5 });
+      io.observe(box);
+      void items;
+    }
+  }
+</script>
+
+<style>
+  .dr__head { display: grid; gap: 1rem; margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem); }
+  .dr__title { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; max-width: 16em; text-wrap: balance; }
+  .dr__lede { color: var(--on-dark-2); max-width: 36rem; }
+  @media (min-width: 1000px) {
+    .dr__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 3rem; }
+    .dr__head .eyebrow { grid-column: 1 / -1; }
+  }
+
+  .dr__body > * { min-width: 0; }
+  .dr__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  @media (min-width: 760px) {
+    .dr__body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 2rem; align-items: start; }
+    .dr__yard { grid-column: 1 / -1; }
+    .dr__scene { position: sticky; top: max(6rem, 12vh); }
+  }
+  @media (min-width: 1180px) {
+    .dr__body { grid-template-columns: 14rem minmax(0, 1.1fr) minmax(0, 1fr); column-gap: clamp(1.5rem, 2vw, 2.5rem); }
+    .dr__yard { grid-column: 1; position: sticky; top: max(6rem, 12vh); }
+  }
+
+  /* ---------------------------------------------------------------- yard (tablist) */
+  .dr__yk { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--on-dark-2); margin-bottom: 0.6rem; }
+  .dr__tabs { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
+  :global(.dr.is-js) .dr__tabs { flex-wrap: nowrap; overflow-x: auto; padding: 3px 2px 10px; scrollbar-width: thin; scroll-snap-type: x proximity; }
+  @media (min-width: 1180px) { :global(.dr.is-js) .dr__tabs, .dr__tabs { flex-direction: column; flex-wrap: nowrap; overflow: visible; padding: 0; gap: 2px; } }
+  .dr__tab { flex: none; display: flex; align-items: center; gap: 0.6rem; min-height: var(--tap); padding: 0.35rem 0.8rem 0.35rem 0.4rem; border: 1px solid var(--hair); border-radius: 8px; background: rgb(243 238 226 / 0.03); color: var(--on-dark-2); font: inherit; font-size: 0.86rem; text-align: left; cursor: pointer; scroll-snap-align: center; transition: background-color 0.2s, color 0.2s, border-color 0.2s; }
+  @media (min-width: 1180px) { .dr__tab { border-color: transparent; background: none; } }
+  .dr__tab:hover { color: var(--on-dark); background: rgb(243 238 226 / 0.06); }
+  .dr__tab[aria-selected='true'] { color: var(--on-dark); border-color: var(--signal); background: rgb(240 162 2 / 0.1); }
+  .dr__tab:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .dr__end { flex: none; width: 1.55rem; aspect-ratio: 0.863; background: url(/images/container-end-320.webp) center / contain no-repeat; filter: var(--tint); }
+  .dr__tn { line-height: 1.15; }
+
+  /* ---------------------------------------------------------------- the box */
+  .dr__scene { perspective: 1300px; perspective-origin: 50% 35%; padding-inline: 15%; }
+  .dr__box { position: relative; aspect-ratio: 1.5; transform-style: preserve-3d; }
+  .dr__frame { position: absolute; inset: 0; width: 100%; height: 100%; display: block; filter: var(--tint); border-radius: 2px; }
+  .dr__in { position: absolute; left: 2.93%; right: 2.73%; top: 0; height: 85.55%; overflow: hidden; background: #0a0d14; }
+  .dr__w { position: absolute; inset: 0; }
+  .dr__w--top { background: linear-gradient(#151a24, #0d1119); clip-path: polygon(0 0, 100% 0, 66% 36%, 34% 36%); }
+  .dr__w--floor { background: repeating-linear-gradient(90deg, #5a3d24 0 7%, #4d331e 7% 7.6%), linear-gradient(#000 0, transparent); background-blend-mode: multiply; clip-path: polygon(0 100%, 100% 100%, 66% 64%, 34% 64%); filter: brightness(0.75); }
+  .dr__w--l, .dr__w--r { background: repeating-linear-gradient(180deg, #2b313c 0 4%, #1d222b 4% 8%); }
+  .dr__w--l { clip-path: polygon(0 0, 34% 36%, 34% 64%, 0 100%); }
+  .dr__w--r { clip-path: polygon(100% 0, 66% 36%, 66% 64%, 100% 100%); filter: brightness(0.8); }
+  .dr__w--back { inset: 36% 34%; background: #0c0f16; }
+  .dr__lamp { position: absolute; inset: 0; background: radial-gradient(60% 50% at 50% 70%, rgb(255 214 150 / 0.22), transparent 70%); mix-blend-mode: screen; }
+  /* the load still inside, seen in the doorway: six packs of the category's kind */
+  .dr__load { position: absolute; left: 36%; right: 36%; top: 46%; bottom: 35%; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, 1fr); gap: 3%; transition: opacity 0.5s 0.6s; }
+  .dr__lp { border-radius: 1px; background: #b98a55; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35); }
+  .dr__box[data-pack='carton'] .dr__lp { background: #c49a62; }
+  .dr__box[data-pack='sack'] .dr__lp { background: #d9cfb5; border-radius: 30% 30% 10% 10%; }
+  .dr__box[data-pack='drum'] .dr__lp { background: #2f5fa6; border-radius: 4px / 2px; }
+  .dr__box[data-pack='roll'] .dr__lp { background: #8b4f7c; border-radius: 40%; }
+  .dr__box[data-pack='bundle'] .dr__lp { background: #d8b98a; }
+  .dr__box[data-pack='coil'] .dr__lp { background: radial-gradient(circle, #0a0d14 25%, #aab3bb 27%, #6c757d 70%, transparent 72%); box-shadow: none; }
+  .dr__box[data-pack='bale'] .dr__lp { background: #bdb6a6; }
+
+  .dr__leaf { position: absolute; top: 0; height: 85.55%; transform-style: preserve-3d; transition: transform 0.85s cubic-bezier(.45, .05, .2, 1); }
+  .dr__leaf--l { left: 2.93%; width: 46.94%; transform-origin: 0 50%; }
+  .dr__leaf--r { left: 49.87%; width: 47.4%; transform-origin: 100% 50%; }
+  .dr__face, .dr__back { position: absolute; inset: 0; backface-visibility: hidden; }
+  .dr__back { transform: rotateY(180deg); }
+  .dr__back::before { content: ''; position: absolute; inset: 0; background: var(--img) 0 0 / 100% 100%; filter: var(--tint) brightness(0.55); transform: scaleX(-1); }
+  .dr__face::before { content: ''; position: absolute; inset: 0; background: var(--img) 0 0 / 100% 100%; filter: var(--tint); }
+  .dr__face::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: linear-gradient(90deg, rgb(0 0 0 / 0), rgb(0 0 0 / 0)); transition: background 0.85s; }
+  .dr__rod { position: absolute; top: 0; bottom: -2%; width: 2.9%; background: linear-gradient(90deg, #8f969c, #eef0f1 45%, #9aa1a7); box-shadow: 3px 0 4px rgb(0 0 0 / 0.3); }
+  .dr__rod::after { content: ''; position: absolute; top: 57%; left: -260%; width: 620%; height: 2.6%; min-height: 3px; background: linear-gradient(#e7eaec, #8f969c); border-radius: 2px; box-shadow: 0 2px 2px rgb(0 0 0 / 0.3); }
+  .dr__leaf--l .dr__rod::after { left: -560%; }
+  .dr__no, .dr__hs, .dr__name { position: absolute; color: #fff; text-shadow: 0 1px 0 rgb(0 0 0 / 0.25); }
+  .dr__no, .dr__hs { left: 14%; font-family: var(--font-mono); letter-spacing: 0.12em; font-size: clamp(0.5rem, 0.35rem + 0.5vw, 0.75rem); }
+  .dr__no { top: 8%; }
+  .dr__hs { top: 14%; }
+  .dr__name { left: 62%; right: 6%; top: 8%; font-weight: 700; text-transform: uppercase; letter-spacing: -0.01em; line-height: 1; font-size: clamp(0.7rem, 0.4rem + 0.9vw, 1.15rem); text-wrap: balance; }
+  .dr__box.is-light .dr__no, .dr__box.is-light .dr__hs, .dr__box.is-light .dr__name { color: #1a2030; text-shadow: none; }
+
+  /* open: the doors swing out towards us and round to the sides */
+  .dr__box.is-open .dr__leaf--l { transform: rotateY(-102deg); }
+  .dr__box.is-open .dr__leaf--r { transform: rotateY(102deg); }
+  .dr__box.is-open .dr__face::after { background: linear-gradient(90deg, rgb(0 0 0 / 0.45), rgb(0 0 0 / 0.2)); }
+  .dr__apron { height: clamp(14px, 3vw, 26px); margin: -2px -12% 0; background: linear-gradient(rgb(0 0 0 / 0.55), transparent), repeating-linear-gradient(90deg, rgb(243 238 226 / 0.08) 0 1px, transparent 1px 12%); border-radius: 0 0 50% 50% / 0 0 100% 100%; }
+
+  /* ---------------------------------------------------------------- the panel: crates on the floor, then the papers */
+  .dr__pan { outline-offset: 4px; }
+  .dr__pan + .dr__pan { margin-top: 3rem; padding-top: 2rem; border-top: 1px solid var(--hair); }
+  :global(.dr.is-js) .dr__pan + .dr__pan { margin-top: 0; padding-top: 0; border-top: 0; }
+  .dr__pan:focus-visible { outline: 2px solid var(--signal); }
+  .dr__k { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--signal); }
+  .dr__t { font-size: var(--step-2); line-height: 1.05; letter-spacing: -0.03em; font-weight: 500; margin-top: 0.5rem; text-wrap: balance; }
+  .dr__d { color: var(--on-dark-2); margin-top: 0.5rem; max-width: 34rem; }
+
+  .dr__packs { list-style: none; padding: 0; margin: 1.25rem 0 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 10px; }
+  @media (min-width: 1400px) { .dr__packs { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .pk { position: relative; display: grid; min-height: 6.6rem; padding: 10px 10px 18px; isolation: isolate; }
+  .pk::after { content: ''; position: absolute; left: 4%; right: 4%; bottom: 0; height: 12px; z-index: -1;           /* the pallet */
+    background: linear-gradient(#7d5a36 0 4px, transparent 4px 8px, #7d5a36 8px), repeating-linear-gradient(90deg, #6d4e2e 0 14%, transparent 14% 43%); box-shadow: 0 8px 10px -6px rgb(0 0 0 / 0.8); }
+  .pk__body { position: absolute; inset: 0 0 12px; z-index: -1; border-radius: 3px; }
+  .pk__tag { align-self: center; justify-self: center; display: grid; grid-template-columns: auto 1fr; gap: 0.15rem 0.45rem; align-items: baseline; max-width: 94%; padding: 0.4rem 0.55rem; background: #f4efe2; color: #1b2230; border-radius: 2px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.35); font-size: 0.84rem; line-height: 1.2; font-weight: 500; rotate: -1deg; }
+  .pk:nth-child(even) .pk__tag { rotate: 0.8deg; }
+  .pk__n { font-family: var(--font-mono); font-size: 0.68rem; color: #9a5c00; font-weight: 600; }
+
+  .pk--crate .pk__body { background: linear-gradient(90deg, #6e4d2b 0 6%, transparent 6% 94%, #6e4d2b 94%), linear-gradient(#6e4d2b 0 8%, transparent 8% 92%, #6e4d2b 92%), repeating-linear-gradient(180deg, #c19260 0 23%, #a87a4a 23% 25%); }
+  .pk--carton .pk__body { background: linear-gradient(90deg, transparent 44%, rgb(255 255 255 / 0.25) 44% 56%, transparent 56%), linear-gradient(180deg, #d1a76e, #b98d55); box-shadow: inset 0 -6px 0 rgb(0 0 0 / 0.08); }
+  .pk--sack .pk__body { inset: 0 3% 12px; border-radius: 34% 34% 14% 14% / 26% 26% 10% 10%; background: repeating-linear-gradient(45deg, rgb(0 0 0 / 0.04) 0 2px, transparent 2px 5px), linear-gradient(180deg, #ece4ce, #cfc4a6); box-shadow: inset 0 -8px 12px rgb(0 0 0 / 0.15); }
+  .pk--sack .pk__body::before { content: ''; position: absolute; left: 18%; right: 18%; top: 6px; border-top: 2px dashed rgb(80 60 30 / 0.4); }
+  .pk--drum .pk__body { inset: 0 8% 12px; border-radius: 12px / 7px; background: linear-gradient(transparent 30%, rgb(0 0 0 / 0.25) 30% 33%, transparent 33% 66%, rgb(0 0 0 / 0.25) 66% 69%, transparent 69%), linear-gradient(90deg, #22457c, #3b72c4 40%, #22457c); }
+  .pk--roll .pk__body { background: radial-gradient(circle at 6% 50%, #f4efe2 3%, transparent 3.5%) 0 0 / 100% 33.33%, linear-gradient(180deg, #9a5a8a, #6d3b62) 0 0 / 100% 33.33%; border-radius: 999px / 22%; }
+  .pk--bundle .pk__body { background: linear-gradient(90deg, transparent 22%, #3a3f46 22% 25%, transparent 25% 75%, #3a3f46 75% 78%, transparent 78%), repeating-linear-gradient(180deg, #dcc092 0 7px, #b89566 7px 8px); }
+  .pk--coil .pk__body { background: radial-gradient(circle closest-side, transparent 30%, #6d767e 31%, #cfd5da 55%, #79828a 85%, transparent 87%); }
+  .pk--bale .pk__body { border-radius: 8px; background: linear-gradient(90deg, transparent 26%, #2d3138 26% 29%, transparent 29% 71%, #2d3138 71% 74%, transparent 74%), linear-gradient(180deg, #cbc4b2, #a9a190); }
+
+  .dr__paper { margin-top: 1.5rem; padding: 1rem 1.1rem 1.2rem; border-radius: 4px; background: #f4efe2; color: #1b2230; box-shadow: 0 10px 22px -12px rgb(0 0 0 / 0.8); position: relative; }
+  .dr__paper::before { content: ''; position: absolute; left: 50%; top: -10px; width: 4.5rem; height: 16px; translate: -50% 0; border-radius: 4px; background: linear-gradient(#c8ccd0, #8d949a); box-shadow: 0 2px 3px rgb(0 0 0 / 0.4); }
+  .dr__paper .confirm { color: #1b2230 !important; border-color: #1b2230 !important; }
+  .dr__dk { font-size: 0.8rem; color: #3e4b47; display: flex; gap: 0.5rem; align-items: center; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.06em; }
+  .dr__docs { list-style: none; padding: 0; margin: 0.6rem 0 0; }
+  .dr__docs li { padding: 0.35rem 0 0.35rem 1.6rem; border-bottom: 1px solid rgb(27 34 48 / 0.14); position: relative; }
+  .dr__docs li::before { content: ''; position: absolute; left: 0.1rem; top: 0.55rem; width: 0.85rem; height: 0.85rem; border: 1.5px solid #1b2230; border-radius: 2px; }
+  .dr__go { display: inline-block; margin-top: 0.9rem; color: #0b5d4b; font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; }
+  .dr__go:hover { color: #10201c; }
+  .dr__go:focus-visible { outline: 2px solid #0b5d4b !important; outline-offset: 2px; }
+
+  /* ---------------------------------------------------------------- motion: crates roll out of the doorway */
+  .pk.is-boxed { transform: translate(var(--dx), var(--dy)) scale(0.18); opacity: 0; transition: none; }
+  .pk.is-rolling { transition: transform 0.7s cubic-bezier(.25, .8, .25, 1.06), opacity 0.25s; transition-delay: calc(var(--j) * 0.12s); }
+  .dr__pan.is-boxed .dr__paper, .dr__pan.is-boxed .dr__t, .dr__pan.is-boxed .dr__d, .dr__pan.is-boxed .dr__k { opacity: 0; translate: 0 8px; transition: none; }
+  :global(html.motion) .dr__paper, :global(html.motion) .dr__t, :global(html.motion) .dr__d, :global(html.motion) .dr__k { transition: opacity 0.45s var(--ease), translate 0.45s var(--ease); }
+  :global(html.motion) .dr__paper { transition-delay: 0.7s; }
+  .dr__box:not(.is-open) .dr__load { opacity: 1; transition: none; }
+  .dr__box.is-open .dr__load { opacity: 0.35; }
+  :global(html:not(.motion)) .dr__leaf { transition: none; }
+  @media (prefers-reduced-motion: reduce) { .dr__leaf, .pk { transition: none !important; } }
+</style>

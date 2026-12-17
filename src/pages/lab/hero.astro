@@ -1,0 +1,80 @@
+---
+/*
+  Hero lab index: three hero variants to compare, each on its own page with the real home page under it.
+  The research and ranking are in IDEAS-hero.md at the project root. Not linked from the site.
+*/
+import Base from '../../layouts/Base.astro';
+const variants = [
+  {
+    n: 1, href: '/lab/hero-1/', name: 'Descent', tag: 'Recommended',
+    pitch: 'The drone’s first shot. A straight-down camera falls from about 2 km over the Karnaphuli mouth, through a cloud and past the ships at anchor, to a hundred metres over your ship, with the journey’s own HUD (place, altitude, scale bar).',
+    joins: 'It ends on the journey’s ship with the products section’s wake, so the products band and the journey read as the same flight carrying on.',
+    ref: 'Terminal Industries, Mercury, Zipline',
+    cost: 'One new Codex image (the estuary from above). About 650 KB on desktop, partly shared with the products section.',
+  },
+  {
+    n: 2, href: '/lab/hero-2/', name: 'Night shift', tag: 'Speed',
+    pitch: 'A film still at sea level. Scrolling runs the clock from 02:10 to 09:10: the sky breaks to dawn, your ship sails in towards the cranes, and a log ticks off the desk’s night work (documents, HS codes, permits, pilot, alongside).',
+    joins: 'It ends at DAY 0 · 09:10, the time the journey’s route bar shows on its first frame, so the journey picks up the same morning.',
+    ref: 'SpaceX countdown, Stripe and Ramp live figures, Saronic',
+    cost: 'No new images: the journey’s night and sunrise sea plates, the ship cut-out, the old hero’s glitter and clouds. About 190 KB.',
+  },
+  {
+    n: 3, href: '/lab/hero-3/', name: 'Desk view', tag: 'What a C&F agent does',
+    pitch: 'The current hero’s port photograph, with a scan line that sweeps across it. Behind the line the picture turns into the desk’s view, and the paper trail appears pinned to real things: your box, the spreader, the customs yard, the gate, our truck.',
+    joins: 'The five pins are the journey’s five stages, 01 to 05, so the journey below is the same container, followed.',
+    ref: 'Sea Machines, Madar, Flexport',
+    cost: 'No new images: the current hero photograph, day and night. About 95 KB.',
+  },
+];
+---
+<Base title="Lab · Hero" description="Design lab: three hero variants for the home page, to compare.">
+  <div class="hl wrap">
+    <p class="eyebrow">Design lab · hero · not linked from the site</p>
+    <h1>Three heroes to match the journey</h1>
+    <p class="hl__lede">Each one opens on its own page, with the real home page underneath, so you can scroll from the new hero into the clients, the products and the journey. On a computer, scroll slowly through the first two or three screens: that is the hero. The small bar at the bottom left switches between them, or back to the current hero. The research and the ranking are in <code>IDEAS-hero.md</code> in the project folder.</p>
+
+    <ol class="hl__list">
+      {variants.map((v) => (
+        <li class="hl__card">
+          <a class="hl__shot" href={v.href} aria-hidden="true" tabindex="-1">
+            <img src={`/images/lab/hero/shot-${v.n}.webp`} width="960" height="555" alt="" loading="lazy" decoding="async" />
+          </a>
+          <div class="hl__text">
+            <p class="hl__meta"><span class="hl__n">{v.n}</span> {v.tag}</p>
+            <h2><a href={v.href}>{v.name}</a></h2>
+            <p>{v.pitch}</p>
+            <p><strong>How it joins the page:</strong> {v.joins}</p>
+            <p class="hl__small">After: {v.ref}. {v.cost}</p>
+            <a class="link-arrow" href={v.href}>Open variant {v.n}</a>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <p class="hl__foot">All three respect reduced motion: without motion each is a single still under the headline (variant 1: the opening view; 2: the morning, every step ticked; 3: the desk view, every pin shown). Scene figures, times and the box are illustrative. <a href="/">The current home page</a>.</p>
+  </div>
+</Base>
+
+<style>
+  .hl { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) var(--section); display: grid; gap: 1.25rem; }
+  .hl h1 { font-size: var(--step-4); line-height: 1; letter-spacing: -0.035em; font-weight: 500; }
+  .hl__lede { color: var(--ink-2); max-width: 48rem; }
+  .hl code { font-family: var(--font-mono); font-size: 0.9em; }
+  .hl__list { display: grid; gap: clamp(2rem, 1.5rem + 2vw, 3.5rem); margin-top: 1.5rem; }
+  .hl__card { display: grid; gap: 1.25rem 2.5rem; align-items: center; }
+  @media (min-width: 900px) { .hl__card { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
+  .hl__shot { display: block; border-radius: var(--radius); overflow: hidden; box-shadow: 0 18px 50px var(--shadow-ink); }
+  .hl__shot img { display: block; width: 100%; height: auto; transition: transform 0.6s var(--ease); }
+  .hl__shot:hover img { transform: scale(1.02); }
+  .hl__text { display: grid; gap: 0.7rem; justify-items: start; }
+  .hl__text p { color: var(--ink-2); }
+  .hl__text strong { color: var(--ink); font-weight: 600; }
+  .hl__meta { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.05em; text-transform: uppercase; }
+  .hl__n { display: grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%; background: var(--signal); color: var(--ink-fixed); font-weight: 600; }
+  .hl__text h2 { font-size: var(--step-3); line-height: 1; letter-spacing: -0.03em; font-weight: 500; }
+  .hl__text h2 a { color: inherit; text-decoration: none; }
+  .hl__text h2 a:hover { color: var(--primary); }
+  .hl__small { font-size: var(--step--1); }
+  .hl__foot { color: var(--ink-2); font-size: var(--step--1); max-width: 48rem; margin-top: 1rem; }
+</style>

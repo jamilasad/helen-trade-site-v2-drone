@@ -1,0 +1,141 @@
+---
+import { company, stations } from '../data/site';
+import Wave from './Wave.astro';
+/** shore: end the section on an open-sea band (home page only), which runs into the footer's tide */
+interface Props { shore?: boolean }
+const { shore = false } = Astro.props;
+---
+<section class:list={['section desk', { 'desk--shore': shore }]} id="contact" aria-labelledby="desk-title">
+  <div class="wrap desk__grid">
+    <div class="desk__talk">
+      <p class="eyebrow">Talk to the desk</p>
+      <p class="desk__lead">Send us your invoice. We tell you the documents, the duty and the time.</p>
+      <h2 id="desk-title" class="visually-hidden">Contact Helen Trade</h2>
+      <a class="desk__phone" href={company.phoneHref}>{company.phoneDisplay}</a>
+      <p class="muted">{company.hours} <span class="confirm">confirm hours</span></p>
+      <div class="desk__actions">
+        <a class="btn btn--primary" href={company.whatsappHref}>WhatsApp us</a>
+        <a class="btn" href={company.phoneHref}>Call</a>
+      </div>
+      <ul class="desk__offices">
+        {company.offices.map((o) => (
+          <li>
+            <span class="eyebrow">{o.city} · {o.role}</span>
+            <span>{o.address}<span class="confirm">confirm</span></span>
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <form class="quote" id="quote-form" novalidate>
+      <h3>Get a quote</h3>
+      <p class="muted">Send your invoice and we reply the same working day. <span class="confirm">confirm promise</span></p>
+      <div class="quote__row">
+        <label>Name<input name="name" autocomplete="name" required /></label>
+        <label>Company<input name="company" autocomplete="organization" /></label>
+      </div>
+      <div class="quote__row">
+        <label>Phone or WhatsApp<input name="phone" type="tel" autocomplete="tel" required /></label>
+        <label>Email<input name="email" type="email" autocomplete="email" /></label>
+      </div>
+      <fieldset class="quote__seg">
+        <legend>Shipment</legend>
+        <label><input type="radio" name="dir" value="import" checked /> Import</label>
+        <label><input type="radio" name="dir" value="export" /> Export</label>
+        <label><input type="radio" name="dir" value="unsure" /> Not sure</label>
+      </fieldset>
+      <div class="quote__row">
+        <label>Station
+          <select name="station">
+            {stations.map((s) => <option>{s.short}</option>)}<option>I don’t know</option>
+          </select>
+        </label>
+        <label>Goods<input name="goods" placeholder="e.g. fabric, machinery parts" /></label>
+      </div>
+      <label class="quote__file">Invoice, packing list or bill of lading (optional)
+        <input type="file" name="docs" multiple accept=".pdf,.jpg,.jpeg,.png" />
+      </label>
+      <label>Anything else<textarea name="note" rows="3"></textarea></label>
+      <button class="btn btn--primary" type="submit">Send request</button>
+      <p class="quote__status" role="status"></p>
+    </form>
+  </div>
+  {shore && <Wave variant="shore" />}
+</section>
+
+<script>
+  const form = document.getElementById('quote-form') as HTMLFormElement;
+  // Arriving from the hero's "or" field (?ref=B/L or container number): put it in the note.
+  const ref = new URLSearchParams(location.search).get('ref')?.trim().slice(0, 40);
+  const note = form?.elements.namedItem('note') as HTMLTextAreaElement | null;
+  if (ref && note && !note.value) note.value = `Status of B/L or container: ${ref}`;
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const status = form.querySelector('.quote__status')!;
+    status.textContent = 'Prototype: this form does not send anything yet.';
+  });
+</script>
+
+<style>
+    .desk { background: var(--paper); color: var(--ink); border-top: 1px solid var(--line); }
+  .desk--shore { position: relative; padding-bottom: calc(var(--section) + clamp(5rem, 3rem + 7vw, 10rem) * 0.6); }
+  .desk__grid { display: grid; gap: 3rem; }
+  @media (min-width: 1000px) { .desk__grid { grid-template-columns: 6fr 6fr; gap: 5rem; } }
+  .desk__talk { display: grid; gap: 1.25rem; align-content: start; }
+  .desk__lead { font-size: var(--step-2); letter-spacing: var(--tracking-display); line-height: 1.1; max-width: 18ch; }
+  .desk__grid { position: relative; }
+  .desk__phone {
+    font-size: var(--step-3);
+    letter-spacing: var(--tracking-display);
+    line-height: 1;
+    text-decoration: none;
+    white-space: nowrap;
+  }
+  .desk__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .desk__phone { color: var(--primary); }
+  .desk__offices { display: grid; gap: 1rem; margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+  .desk__offices li { display: grid; gap: 0.25rem; }
+
+  .quote {
+    display: grid;
+    gap: 1rem;
+    padding: clamp(1.25rem, 1rem + 1.5vw, 2.5rem);
+    background: var(--paper-2);
+    color: var(--ink);
+    border-radius: var(--radius);
+    border: 1px solid var(--line);
+  }
+  .quote h3 { font-size: var(--step-2); }
+  .quote .muted { color: var(--ink-2); }
+  .quote .confirm { color: var(--ink-2); border-color: var(--ink-2); }
+  .quote__row { display: grid; gap: 1rem; }
+  @media (min-width: 600px) { .quote__row { grid-template-columns: 1fr 1fr; } }
+  .quote label { display: grid; gap: 0.35rem; font-size: var(--step--1); color: var(--ink-2); }
+  .quote input:not([type=radio]):not([type=file]), .quote select, .quote textarea {
+    min-height: var(--tap);
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--field);
+    font-size: var(--step-0);
+    color: var(--ink);
+  }
+  .quote textarea { resize: vertical; }
+  .quote__seg { border: 0; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .quote__seg legend { font-size: var(--step--1); color: var(--ink-2); margin-bottom: 0.35rem; }
+  .quote__seg label {
+    display: flex; align-items: center; gap: 0.5rem;
+    min-height: var(--tap);
+    padding: 0 1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--ink);
+    font-size: var(--step-0);
+    cursor: pointer;
+  }
+  .quote__seg label:has(input:checked) { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .quote__seg input { accent-color: var(--signal); }
+  .quote__file input { padding: 0.75rem; border: 1px dashed var(--line-strong); border-radius: var(--radius-sm); background: var(--field); color: var(--ink); }
+  .quote .btn { justify-self: start; }
+  .quote__status { font-size: var(--step--1); color: var(--primary); min-height: 1.5em; }
+</style>

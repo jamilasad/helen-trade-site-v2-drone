@@ -1,0 +1,94 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import RouteMap from '../../components/art/RouteMap.astro';
+import Pic from '../../components/Pic.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { stations, services, company } from '../../data/site';
+const stnPhoto: Record<string, { name: string; alt: string }> = {
+  'chattogram': { name: 'stn-chattogram', alt: 'Chattogram port quay with stacked containers and a ship at berth' },
+  'dhaka-airport': { name: 'stn-dhaka-airport', alt: 'Air cargo apron at Dhaka airport' },
+  'icd-kamalapur': { name: 'stn-icd-kamalapur', alt: 'Inland container depot at Kamalapur with stacked containers' },
+  'pangaon': { name: 'stn-pangaon', alt: 'Container terminal at Pangaon with trucks in the yard' },
+};
+
+export function getStaticPaths() {
+  return stations.map((s) => ({ params: { slug: s.slug } }));
+}
+const { slug } = Astro.params;
+const st = stations.find((x) => x.slug === slug)!;
+const svc = services.filter((s) => s.stations.includes(st.slug));
+const office = company.offices.find((o) => o.city === st.office)!;
+const photo = stnPhoto[st.slug];
+---
+<Base title={st.name} description={`${st.summary} Helen Trade customs agent licence ${st.licence}.`}>
+  <PageHero
+    eyebrow={st.place}
+    title={st.name}
+    lede={st.summary}
+    crumbs={[{ href: '/where-we-work/', label: 'Where we work' }, { href: `/where-we-work/${st.slug}/`, label: st.short }]}
+    image={photo.name}
+    imageAlt={photo.alt}
+    caption="Illustrative image"
+  >
+    <dl class="facts" slot="actions">
+      <div><dt>Licence</dt><dd class="mono">{st.licence}</dd></div>
+      <div><dt>Since</dt><dd class="mono">{st.since}</dd></div>
+      <div><dt>Served from</dt><dd>{st.office} office</dd></div>
+      <span class="confirm">confirm</span>
+    </dl>
+  </PageHero>
+
+  <section class="section">
+    <div class="wrap st-detail">
+      <div class="st-detail__main">
+        <h2>What we handle here</h2>
+        <ul class="handles">
+          {st.handles.map((h) => <li class="reveal">{h}</li>)}
+        </ul>
+        <h2>Good to know</h2>
+        <div class="notes">
+          {st.notes.map((n) => <p class="note reveal">{n}</p>)}
+        </div>
+        <h2>Services at this station</h2>
+        <ul class="svc-links">
+          {svc.map((s) => <li><a class="link-arrow" href={`/services/${s.slug}/`}>{s.title}</a></li>)}
+        </ul>
+      </div>
+      <aside class="st-detail__side">
+        <div class="map-card"><RouteMap highlight={st.slug} /></div>
+        <div class="office-card">
+          <p class="eyebrow">{office.city} office</p>
+          <p>{office.address}<span class="confirm">confirm</span></p>
+          <a class="btn btn--primary" href="/contact/">Contact the desk</a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>
+
+<style>
+  .facts { display: flex; flex-wrap: wrap; align-items: end; gap: 1rem 2rem; margin: 0.5rem 0 0; }
+  .facts div { display: grid; gap: 0.15rem; }
+  .facts dt { font-family: var(--font-mono); font-size: var(--step--1); color: var(--ink-2); text-transform: uppercase; }
+  .facts dd { margin: 0; font-size: var(--step-1); }
+  .st-detail { display: grid; gap: 3rem; }
+  @media (min-width: 1000px) { .st-detail { grid-template-columns: 7fr 5fr; gap: 5rem; } .st-detail__side { position: sticky; top: calc(var(--header-h) + 2rem); align-self: start; } }
+  .st-detail__main { display: grid; gap: 1.5rem; align-content: start; }
+  .st-detail__main h2 { font-size: var(--step-2); }
+  .st-detail__main h2:not(:first-child) { margin-top: 1.5rem; }
+  .handles { display: grid; border-top: 1px solid var(--line); }
+  .handles li { padding: 1rem 0 1rem 2rem; border-bottom: 1px solid var(--line); position: relative; font-size: var(--step-1); }
+  .handles li::before { content: ''; position: absolute; left: 0; top: 1.45rem; width: 0.9rem; height: 0.5rem; background: var(--signal); border: 1px solid var(--ink); }
+  .notes { display: grid; gap: 1rem; }
+  .note { padding: 1.25rem 1.5rem; border-left: 4px solid var(--primary); background: var(--paper-2); border-radius: 0 var(--radius-sm) var(--radius-sm) 0; color: var(--ink-2); }
+  .svc-links { display: flex; flex-wrap: wrap; gap: 0.5rem 2rem; }
+  .st-detail__side { display: grid; gap: 1rem; }
+  .map-card { padding: 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2); }
+  .office-card { display: grid; gap: 0.75rem; padding: 1.5rem; border-radius: var(--radius); background: var(--panel-dark); color: var(--on-dark); }
+  .office-card .eyebrow { color: #C5CCC8; }
+  .office-card .confirm { color: #C5CCC8; border-color: #C5CCC8; }
+  .office-card .btn { justify-self: start; background: var(--signal); border-color: var(--signal); color: var(--ink-fixed); }
+</style>

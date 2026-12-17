@@ -1,0 +1,31 @@
+---
+/* A forty-foot box seen from above (the journey's own drone/container sprite, recoloured), with a client's mark painted
+   on the roof. It fills its parent; the parent sets the size (5:1). `decor` makes it a silent copy (alt="", hidden). */
+import type { Box } from './parts';
+import { more } from './parts';
+interface Props { box: Box; decor?: boolean; class?: string }
+const { box, decor = false, class: cls } = Astro.props;
+---
+<span class:list={['roof', `roof--${box.ink}`, cls]} style={`--tint:${box.tint}`} aria-hidden={decor ? 'true' : undefined}>
+  <i class="roof__steel"></i>
+  {box.more
+    ? <span class="roof__more"><b>+{more.n}</b><small>{more.label}</small></span>
+    : <span class="roof__decal"><img class="roof__logo" src={box.logo} alt={decor ? '' : box.name} loading="lazy" decoding="async" /></span>}
+</span>
+
+<style>
+  .roof { position: absolute; inset: 0; display: grid; place-items: center; container-type: size; border-radius: 1px; }
+  .roof__steel { position: absolute; inset: 0; background: url(/images/drone/container-600.webp) 0 0 / 100% 100%; filter: var(--tint); }
+  /* sun from the top left: a soft sheen, darker far edge */
+  .roof::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(160deg, rgb(255 255 255 / 0.1), transparent 40%, rgb(0 0 0 / 0.16)); }
+  .roof__decal { position: relative; z-index: 1; display: block; box-sizing: border-box; width: 54%; height: 62%; }
+  .roof__logo { display: block; width: 100%; height: 100%; object-fit: contain; }
+  /* dark artwork: a painted cream panel, the ribs showing through */
+  .roof--dark .roof__decal, .roof--plate .roof__decal { width: 46%; height: 70%; padding: 6cqh 3cqw; background: linear-gradient(180deg, #F2EDE0, #E2DAC6); border-radius: 1px; box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18); }
+  .roof--dark .roof__decal::after, .roof--plate .roof__decal::after { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 2.2cqw); }
+  .roof--dark .roof__logo, .roof--plate .roof__logo { mix-blend-mode: multiply; }
+  .roof--light .roof__logo { filter: drop-shadow(0 0 1px rgb(0 0 0 / 0.5)); }
+  .roof__more { position: relative; z-index: 1; display: flex; align-items: baseline; gap: 3cqw; color: var(--ink-fixed); font-family: var(--font-mono); white-space: nowrap; }
+  .roof__more b { font-size: 38cqh; letter-spacing: -0.04em; line-height: 1; }
+  .roof__more small { font-size: 13cqh; text-transform: uppercase; letter-spacing: 0.06em; max-width: 34cqw; white-space: normal; line-height: 1.15; }
+</style>

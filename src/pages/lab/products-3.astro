@@ -1,0 +1,42 @@
+---
+/*
+  Lab, rounds 3 to 5: ideas 1 and 3 as one section ("Stowed" + "Unfold"), on a live sea, running into the real journey.
+  Round 4: real container interior, goods fitted to the floor, one smooth lift, the section's own sea, put back and browse.
+  Round 5: the same flow as the home page: <Journey handin />, so the stowed ship glides straight into the journey's
+  first frame (the only Journey / drone.ts additions are behind that prop). Not linked from the site.
+  Round 2 is /lab/products-2/, round 1 /lab/products/.
+*/
+import Base from '../../layouts/Base.astro';
+import StowUnfold from '../../components/lab/products/StowUnfold.astro';
+import Journey from '../../components/Journey.astro';
+import Services from '../../components/Services.astro';
+---
+<Base title="Lab · Stowed and unfolded" description="Design lab: the products section loading the journey's ship, with boxes that open in 3D.">
+  <div class="lab-intro wrap">
+    <p class="eyebrow">Design lab · round 5 · not linked from the site</p>
+    <h1>Ideas 1 and 3, together</h1>
+    <p>Scroll: two boxes open by themselves, then the rest are stowed on the journey’s ship. Pick any box, in the list or on deck: it lifts off and opens in 3D. Click anywhere to put it back, or browse with the arrow keys. Keep scrolling and the ship glides straight into the journey’s first frame, as on the home page. Earlier rounds: <a href="/lab/products-2/">round 2</a>, <a href="/lab/products/">round 1</a>.</p>
+  </div>
+  <section class="lab-band" aria-label="What we clear">
+    <StowUnfold />
+  </section>
+  <Journey handin />
+  <Services />
+</Base>
+
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) clamp(2rem, 1.5rem + 2vw, 3.5rem); display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-4); line-height: 1; letter-spacing: -0.035em; font-weight: 500; }
+  .lab-intro p { color: var(--ink-2); max-width: 46rem; }
+  .lab-band {
+    --band: #0E1628;
+    --hair: rgb(243 238 226 / 0.13);
+    background: var(--band); color: var(--on-dark);
+    padding-block: clamp(3rem, 2rem + 4vw, 6rem) 0;
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .lab-band { --band: #0A1120; }
+  .lab-band :global(.eyebrow) { color: var(--signal); }
+  .lab-band :global(.confirm) { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  .lab-band :global(:focus-visible) { outline-color: var(--signal); }
+</style>

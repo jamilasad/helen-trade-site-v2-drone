@@ -1,0 +1,34 @@
+---
+import Base from '../layouts/Base.astro';
+import Pic from '../components/Pic.astro';
+---
+<Base title="Page not found" description="This page could not be found.">
+  <section class="section nf">
+    <div class="wrap nf__grid">
+      <div class="nf__art">
+        <Pic name="nf-lost-container" alt="A single shipping container standing alone on a foggy quay" sizes="(min-width: 900px) 50vw, 100vw" />
+      </div>
+      <div class="nf__text">
+        <p class="eyebrow">Error 404</p>
+        <h1>This container went missing.</h1>
+        <p class="muted">The page you asked for isn’t here. Unlike your cargo, we can’t track it down.</p>
+        <div class="nf__actions">
+          <a class="btn btn--primary" href="/">Back to the home page</a>
+          <a class="btn" href="/contact/">Contact the desk</a>
+        </div>
+      </div>
+    </div>
+  </section>
+</Base>
+
+<style>
+  .nf__grid { display: grid; gap: 3rem; align-items: center; }
+  @media (min-width: 900px) { .nf__grid { grid-template-columns: 1fr 1fr; } }
+  .nf__art { position: relative; min-height: 22rem; border-radius: var(--radius); overflow: hidden; background: var(--night); }
+  .nf__art :global(picture), .nf__art :global(img) { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .nf__art :global(img) { object-fit: cover; }
+  @media (min-width: 900px) { .nf__art { min-height: 70vh; } }
+  .nf__text { display: grid; gap: 1.25rem; }
+  .nf__text h1 { font-size: var(--step-4); }
+  .nf__actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+</style>

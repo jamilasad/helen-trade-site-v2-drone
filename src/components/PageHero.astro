@@ -1,0 +1,72 @@
+---
+/*
+  Inner-page hero: breadcrumbs, title, lede, and an optional illustration slot.
+  Optional `image` (a Pic name) adds a 21:9 banner under the title block, with scrim and an optional caption.
+  The `art` slot is kept for pages that still pass their own illustration.
+*/
+import Pic from './Pic.astro';
+interface Props {
+  eyebrow: string;
+  title: string;
+  lede?: string;
+  crumbs?: { href: string; label: string }[];
+  image?: string;
+  imageAlt?: string;
+  caption?: string;
+}
+const { eyebrow, title, lede, crumbs = [], image, imageAlt = '', caption } = Astro.props;
+const hasArt = Astro.slots.has('art');
+---
+<section class:list={['page-hero', { 'page-hero--art': hasArt, 'page-hero--image': !!image }]}>
+  <div class="wrap page-hero__grid">
+    <div class="page-hero__text">
+      {crumbs.length > 0 && (
+        <nav aria-label="Breadcrumb">
+          <ol class="crumbs">
+            <li><a href="/">Home</a></li>
+            {crumbs.map((c) => <li><a href={c.href}>{c.label}</a></li>)}
+          </ol>
+        </nav>
+      )}
+      <p class="eyebrow">{eyebrow}</p>
+      <h1>{title}</h1>
+      {lede && <p class="page-hero__lede">{lede}</p>}
+      <slot name="actions" />
+    </div>
+    {hasArt && <div class="page-hero__art"><slot name="art" /></div>}
+  </div>
+  {image && (
+    <div class="wrap">
+      <figure class="page-hero__banner grain">
+        <Pic name={image} alt={imageAlt} ratio={21 / 9} sizes="(min-width: 1440px) 1440px, 100vw" priority />
+        <span class="page-hero__scrim" aria-hidden="true"></span>
+        {caption && <figcaption class="page-hero__caption">{caption}</figcaption>}
+      </figure>
+    </div>
+  )}
+</section>
+
+<style>
+  .page-hero { border-bottom: 1px solid var(--line); background: linear-gradient(180deg, var(--paper) 0%, var(--paper-2) 100%); }
+  .page-hero__grid { display: grid; gap: 2.5rem 4rem; padding-block: clamp(2.5rem, 2rem + 4vw, 6rem); align-items: center; }
+  @media (min-width: 1000px) { .page-hero--art .page-hero__grid { grid-template-columns: 6fr 5fr; } }
+  .page-hero__text { display: grid; gap: 1.25rem; align-content: start; }
+  .page-hero h1 { font-size: var(--step-4); max-width: 16ch; }
+  .page-hero__lede { font-size: var(--step-1); line-height: 1.4; color: var(--ink-2); max-width: 38rem; }
+  .page-hero__art { border-radius: var(--radius); overflow: hidden; border: 1px solid var(--line); box-shadow: 0 40px 80px -50px rgb(16 32 28 / 0.5); }
+  .page-hero--image { padding-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem); }
+  .page-hero--image .page-hero__grid { padding-bottom: clamp(1.5rem, 1rem + 2vw, 2.5rem); }
+  .page-hero__banner { position: relative; margin: 0; border-radius: var(--radius); overflow: hidden; background: var(--night); }
+  .page-hero__banner :global(img) { width: 100%; height: auto; min-height: 11rem; object-fit: cover; }
+  .page-hero__scrim { position: absolute; inset: 0; background: linear-gradient(0deg, rgb(16 32 28 / 0.55), transparent 45%); pointer-events: none; }
+  .page-hero__caption { position: absolute; left: 1rem; bottom: 0.75rem; z-index: 1; font-family: var(--font-mono); font-size: var(--step--1); color: var(--on-dark); text-transform: uppercase; letter-spacing: 0.02em; }
+  :global(html.motion) .page-hero__text > * { animation: ph-fade 0.8s var(--ease) both; }
+  :global(html.motion) .page-hero__text > :nth-child(2) { animation-delay: 0.06s; }
+  :global(html.motion) .page-hero__text > :nth-child(3) { animation-delay: 0.12s; }
+  :global(html.motion) .page-hero__text > :nth-child(4) { animation-delay: 0.18s; }
+  :global(html.motion) .page-hero__text > :nth-child(5) { animation-delay: 0.24s; }
+  :global(html.motion) .page-hero__art, :global(html.motion) .page-hero__banner { animation: ph-fade 1s var(--ease) 0.2s both; }
+  :global(html.cinema) .page-hero__art, :global(html.cinema) .page-hero__banner { animation-name: ph-settle; }
+  @keyframes ph-fade { from { opacity: 0; } }
+  @keyframes ph-settle { from { opacity: 0; transform: scale(1.03); } }
+</style>

@@ -1,0 +1,101 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import Steps from '../../components/Steps.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { guides } from '../../data/guides';
+
+export function getStaticPaths() {
+  return guides.map((g) => ({ params: { slug: g.slug } }));
+}
+const { slug } = Astro.params;
+const g = guides.find((x) => x.slug === slug)!;
+const idOf = (h: string) => h.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+const i = guides.indexOf(g);
+const bannerName = /port-charges|free-time/.test(g.slug) ? 'guide-port-yard' : g.group === 'Process' ? 'guide-process' : 'guide-documents';
+const prev = guides[i - 1];
+const next = guides[i + 1];
+---
+<Base title={g.title} description={g.summary}>
+  <PageHero
+    eyebrow={`Customs guide · ${g.group}`}
+    title={g.title}
+    lede={g.summary}
+    crumbs={[{ href: '/customs-guide/', label: 'Customs guide' }, { href: `/customs-guide/${g.slug}/`, label: g.title }]}
+    image={bannerName}
+    imageAlt=""
+  >
+    <p class="checked" slot="actions"><span class="mono">Last checked · to be added</span><span class="confirm">draft</span></p>
+  </PageHero>
+
+  <section class="section">
+    <div class="wrap guide-page">
+      <nav class="toc" aria-label="On this page">
+        <p class="eyebrow">On this page</p>
+        <ol>
+          {g.sections.map((s) => <li><a href={`#${idOf(s.heading)}`}>{s.heading}</a></li>)}
+        </ol>
+        <a class="btn btn--primary toc__cta" href="/contact/">Ask the desk</a>
+      </nav>
+
+      <article class="prose guide-body">
+        {g.sections.map((s) => (
+          <section class="g-sec" id={idOf(s.heading)}>
+            <h2>{s.heading}</h2>
+            {s.body?.map((p) => <p>{p}</p>)}
+            {s.list && <ul class="bullets">{s.list.map((l) => <li>{l}</li>)}</ul>}
+            {s.steps && <Steps steps={s.steps} label={s.heading} />}
+            {s.table && (
+              <div class="table-scroll">
+                <table class="data-table">
+                  <thead><tr>{s.table.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+                  <tbody>{s.table.rows.map((r) => <tr>{r.map((c) => <td>{c}</td>)}</tr>)}</tbody>
+                </table>
+              </div>
+            )}
+            {s.links && (
+              <ul class="ext-links">
+                {s.links.map((l) => (
+                  <li>
+                    <a href={l.href} rel="noopener" target="_blank">{l.label}<span aria-hidden="true"> ↗</span><span class="visually-hidden"> (opens in a new tab)</span></a>
+                    <span>{l.note}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        ))}
+
+        <nav class="pager" aria-label="More guides">
+          {prev ? <a href={`/customs-guide/${prev.slug}/`}><span class="eyebrow">Previous</span>{prev.title}</a> : <span></span>}
+          {next && <a class="pager__next" href={`/customs-guide/${next.slug}/`}><span class="eyebrow">Next</span>{next.title}</a>}
+        </nav>
+      </article>
+    </div>
+  </section>
+
+  <CtaBand title="Rather we handle it?" text="Send the documents. We check them, classify the goods and clear the cargo." />
+</Base>
+
+<style>
+  .checked { display: flex; gap: 0.75rem; align-items: center; color: var(--ink-2); font-size: var(--step--1); }
+  .checked .confirm { margin: 0; }
+  .guide-page { display: grid; gap: 2.5rem; }
+  @media (min-width: 1000px) { .guide-page { grid-template-columns: 3fr 9fr; gap: 5rem; } .toc { position: sticky; top: calc(var(--header-h) + 2rem); align-self: start; } }
+  .toc { display: grid; gap: 0.75rem; align-content: start; }
+  .toc ol { display: grid; border-left: 2px solid var(--line); }
+  .toc ol a { display: block; padding: 0.45rem 0 0.45rem 1rem; text-decoration: none; color: var(--ink-2); margin-left: -2px; border-left: 2px solid transparent; }
+  .toc ol a:hover { color: var(--primary); border-left-color: var(--primary); }
+  .toc__cta { justify-self: start; margin-top: 0.75rem; }
+  .guide-body { max-width: 52rem; gap: 3rem; }
+  .g-sec { display: grid; gap: 1rem; scroll-margin-top: calc(var(--header-h) + 1.5rem); }
+  .g-sec h2 { font-size: var(--step-2); }
+  .ext-links { display: grid; border-top: 1px solid var(--line); }
+  .ext-links li { display: grid; gap: 0.2rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+  .ext-links a { font-size: var(--step-1); color: var(--primary); }
+  .ext-links span { color: var(--ink-2); }
+  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; border-top: 1px solid var(--line); padding-top: 2rem; }
+  .pager a { display: grid; gap: 0.25rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; }
+  .pager a:hover { border-color: var(--primary); }
+  .pager__next { text-align: right; grid-column: 2; }
+</style>

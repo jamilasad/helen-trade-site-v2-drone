@@ -1,0 +1,53 @@
+---
+import Base from '../../layouts/Base.astro';
+import PartnersVisit from '../../components/lab/partners/PartnersVisit.astro';
+import StowUnfold from '../../components/lab/products/StowUnfold.astro';
+import Journey from '../../components/Journey.astro';
+/*
+  Lab: partners board, round 3 (F · Yard visit). Not linked from the site.
+  The visit runs straight into the real products section (StowUnfold) and the journey, as they are on the home page:
+  yard -> drone out to the ship -> products on deck (two opened) -> the berth -> the journey.
+*/
+---
+<Base title="Lab · Partners board, round 3" description="Design lab: a 3D visit to the container yard that merges into the ship and the journey.">
+  <div class="lab-intro wrap">
+    <p class="eyebrow">Design lab · round 3 · not linked from the site</p>
+    <h1>Partners board: a visit to the yard</h1>
+    <p class="muted">F · A 3D visit into the container yard. “The partners who put their trust in us” is painted on the aisle road; each partner’s box lights up as the drone passes, its name on a lit tag over focus brackets. From the air (quay cranes, gantries, trucks) a pin with each partner’s mark stands on one of their boxes. The drone comes down onto one ship’s load stacked in a block, closes in; the yard turns into the inbound ship’s deck as the boxes slide into her bays, and the drone pulls back to her on the open sea, where the products section takes over. She then berths, and the journey takes over. Logos are demo only, pending each company’s permission. Round 2 is at <a href="/lab/partners-2/">/lab/partners-2</a>.</p>
+  </div>
+
+  <header class="lab-label wrap" id="v-F">
+    <span class="lab-label__k">F</span>
+    <div><h2>Yard visit (merges into the ship)</h2><p>Scroll to walk the aisle, then rise with the drone. Every face is the site’s own photoreal container; the floor is a photo pavement tile.</p></div>
+  </header>
+  <PartnersVisit />
+  <section class="products" id="what-we-clear" aria-labelledby="su-title">
+    <StowUnfold />
+  </section>
+  <Journey handin />
+</Base>
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) 2rem; display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-3); letter-spacing: -0.035em; font-weight: 500; line-height: 1.05; }
+  .lab-intro .muted { max-width: 48rem; }
+  .lab-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+  .lab-nav a { font-family: var(--font-mono); font-size: var(--step--1); padding: 0.45rem 0.8rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); text-decoration: none; min-height: var(--tap); display: inline-flex; align-items: center; }
+  .lab-nav a:hover { border-color: var(--ink); }
+  .lab-label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 1.25rem; align-items: start; padding-block: clamp(3rem, 2rem + 3vw, 5rem) 1.5rem; scroll-margin-top: var(--header-h); }
+  .lab-label__k { display: grid; place-items: center; min-width: 3.2rem; height: 3.2rem; padding-inline: 0.6rem; border-radius: 10px; background: var(--signal); color: var(--ink-fixed); font-family: var(--font-mono); font-weight: 600; font-size: 1.4rem; }
+  .lab-label h2 { font-size: var(--step-2); letter-spacing: -0.03em; font-weight: 500; line-height: 1.1; }
+  .lab-label p { color: var(--ink-2); max-width: 48rem; margin-top: 0.4rem; }
+
+  /* the products band, as on the home page (src/pages/index.astro) */
+  .products {
+    --band: #0A1222;
+    --hair: rgb(243 238 226 / 0.13);
+    padding-block: clamp(3rem, 2rem + 4vw, 6rem) 0;
+    background: var(--band); color: var(--on-dark);
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .products { --band: #070D1A; }
+  .products :global(.eyebrow) { color: var(--signal); }
+  .products :global(.confirm) { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  .products :global(:focus-visible) { outline-color: var(--signal); }
+</style>

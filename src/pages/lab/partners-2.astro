@@ -1,0 +1,100 @@
+---
+import Base from '../../layouts/Base.astro';
+import Clients from '../../components/Clients.astro';
+import PartnersLight from '../../components/lab/partners/PartnersLight.astro';
+import PartnersHook from '../../components/lab/partners/PartnersHook.astro';
+import PartnersRing from '../../components/lab/partners/PartnersRing.astro';
+import PartnersClimb from '../../components/lab/partners/PartnersClimb.astro';
+import PartnersLoad from '../../components/lab/partners/PartnersLoad.astro';
+import StowUnfold from '../../components/lab/products/StowUnfold.astro';
+import Journey from '../../components/Journey.astro';
+/*
+  Lab: partners board, round 2 (five new directions). Not linked from the site.
+  E merges into the ship, so it comes last and runs straight into the real products section (StowUnfold) and the
+  journey, exactly as on the home page.
+*/
+const variants = [
+  { key: 'A', title: 'Searchlight', idea: 'Night over the stacking yard. The drone’s light follows your pointer, with a little weight, and lights each client’s box in full colour; left alone, it patrols from box to box.', C: PartnersLight },
+  { key: 'B', title: 'On the hook', idea: 'A gantry carries the clients past, each box hanging from a spreader. Real pendulum physics: they lag when the rail speeds up, swing on when it stops, and swing away when you flick them.', C: PartnersHook },
+  { key: 'C', title: 'Turntable', idea: 'The tilted 3D logo ring, made of real boxes: sixteen containers in true 3D on a turntable. Scroll turns it; drag it and it spins with inertia, then rests square on a box.', C: PartnersRing },
+  { key: 'D', title: 'The climb', idea: 'The drone starts a metre above one client’s box and climbs: the block of sixteen, then the whole terminal from the journey’s map, while the count runs from 1 to 450+.', C: PartnersClimb },
+];
+---
+<Base title="Lab · Partners board, round 2" description="Design lab: five new directions for the clients and partners section.">
+  <div class="lab-intro wrap">
+    <p class="eyebrow">Design lab · round 2 · not linked from the site</p>
+    <h1>Partners board: five new directions</h1>
+    <p class="muted">The live board first for reference, then A to E. Every box is the site’s own photoreal container with a client’s mark painted on it. E merges into the ship: it runs straight into the real products section and the journey, as on the home page. Logos are demo only, pending each company’s permission.</p>
+    <nav class="lab-nav" aria-label="Variants">
+      <a href="#v-ref">Current</a>
+      {variants.map((v) => <a href={`#v-${v.key}`}>{v.key} · {v.title}</a>)}
+      <a href="#v-E">E · Loaded alongside</a>
+    </nav>
+  </div>
+
+  <header class="lab-label wrap" id="v-ref">
+    <span class="lab-label__k">Now</span>
+    <div><h2>Current board (live home page)</h2><p>Split-flap cards on the navy band, cut off under the board.</p></div>
+  </header>
+  <div class="lab-ref" data-lab-ref><Clients /></div>
+
+  {variants.map(({ key, title, idea, C }) => (
+    <>
+      <header class="lab-label wrap" id={`v-${key}`}>
+        <span class="lab-label__k">{key}</span>
+        <div><h2>{title}</h2><p>{idea}</p></div>
+      </header>
+      <C />
+    </>
+  ))}
+
+  <header class="lab-label wrap" id="v-E">
+    <span class="lab-label__k">E</span>
+    <div><h2>Loaded alongside (merges into the ship)</h2><p>The clients wait on the quay as boxes. Scroll on into the products section and each one is craned aboard the journey’s ship, into the half of the deck the cargo boxes don’t use, then sails into the journey with the cargo.</p></div>
+  </header>
+  <PartnersLoad />
+  <section class="products" id="what-we-clear" aria-labelledby="su-title">
+    <StowUnfold />
+  </section>
+  <Journey handin />
+</Base>
+
+<script>
+  // Clip the reference section just under its logo board.
+  const wrap = document.querySelector<HTMLElement>('[data-lab-ref]');
+  if (wrap) {
+    const fit = () => {
+      const board = wrap.querySelector<HTMLElement>('.board');
+      if (board) wrap.style.maxHeight = `${Math.ceil(board.getBoundingClientRect().bottom - wrap.getBoundingClientRect().top + 48)}px`;
+    };
+    fit();
+    new ResizeObserver(fit).observe(wrap.querySelector('.board') ?? wrap);
+  }
+</script>
+
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) 2rem; display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-3); letter-spacing: -0.035em; font-weight: 500; line-height: 1.05; }
+  .lab-intro .muted { max-width: 48rem; }
+  .lab-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+  .lab-nav a { font-family: var(--font-mono); font-size: var(--step--1); padding: 0.45rem 0.8rem; border: 1px solid var(--line-strong); border-radius: 999px; color: var(--ink); text-decoration: none; min-height: var(--tap); display: inline-flex; align-items: center; }
+  .lab-nav a:hover { border-color: var(--ink); }
+  .lab-label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 1.25rem; align-items: start; padding-block: clamp(3rem, 2rem + 3vw, 5rem) 1.5rem; scroll-margin-top: var(--header-h); }
+  .lab-label__k { display: grid; place-items: center; min-width: 3.2rem; height: 3.2rem; padding-inline: 0.6rem; border-radius: 10px; background: var(--signal); color: var(--ink-fixed); font-family: var(--font-mono); font-weight: 600; font-size: 1.4rem; }
+  .lab-label h2 { font-size: var(--step-2); letter-spacing: -0.03em; font-weight: 500; line-height: 1.1; }
+  .lab-label p { color: var(--ink-2); max-width: 48rem; margin-top: 0.4rem; }
+  .lab-ref { overflow: clip; position: relative; }
+
+  /* the products band, as on the home page (src/pages/index.astro) */
+  .products {
+    --band: #0A1222;
+    --hair: rgb(243 238 226 / 0.13);
+    padding-block: clamp(3rem, 2rem + 4vw, 6rem) 0;
+    background: var(--band); color: var(--on-dark);
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .products { --band: #070D1A; }
+  .products :global(.eyebrow) { color: var(--signal); }
+  .products :global(.confirm) { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  .products :global(:focus-visible) { outline-color: var(--signal); }
+</style>

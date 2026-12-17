@@ -1,0 +1,374 @@
+---
+/*
+  Lab C · The supplier's dock, from the drone. The journey runs in reverse: seen from straight above, in the
+  drone's top-down language (its container and spreader sprites), a forklift drives one pallet lot per product
+  out of the warehouse into an open container. The doors swing shut, a bolt seal snaps on, the roof closes over,
+  the spreader comes down and lifts the box into its slot on the ship. "From here on, it's ours."
+  Plus "What's in my box?": type any product, category or HS chapter; the matching box gets loaded and the
+  product's lot and manifest line light up. It doubles as an HS lookup.
+  - Readable layer: the search form, a 16-tab tablist, one manifest tabpanel per category. The scene is aria-hidden.
+  - No JS: all manifests shown, scene static (box open with its lots); the search falls back to a plain datalist.
+  - Reduced motion / no html.motion: no driving, lifting or swinging: the box sits open and loaded.
+*/
+import { categories } from '../../../data/site';
+import Manifest from './Manifest.astro';
+import { boxNo, pack, n2, light } from './shared';
+const first = categories[0];
+const shipTints = [categories[3].tint, categories[10].tint, categories[4].tint, categories[13].tint];
+const all = categories.flatMap((c) => c.products.map((p) => ({ p, c: c.name })));
+---
+<div class="dl" data-dl>
+  <div class="wrap dl__head">
+    <p class="eyebrow">What we clear</p>
+    <h3 class="dl__title">Packed at your supplier’s dock. From the moment it’s lifted, it’s ours.</h3>
+    <p class="dl__lede">{categories.length} cargo types we clear week in, week out. Pick a box, or ask what’s in yours.</p>
+  </div>
+
+  <div class="wrap dl__body">
+    <form class="dl__find" role="search" data-dl-find action="/contact/">
+      <label class="dl__fl" for="dl-q">What’s in your box?</label>
+      <div class="dl__fr">
+        <input id="dl-q" name="cargo" list="dl-all" type="search" autocomplete="off" placeholder="Try “ball clay”, “chocolates” or HS 84" aria-describedby="dl-msg" />
+        <button type="submit">Find its box</button>
+      </div>
+      <datalist id="dl-all">{all.map((x) => <option value={x.p}>{x.c}</option>)}</datalist>
+      <p class="dl__msg" id="dl-msg" aria-live="polite"></p>
+    </form>
+
+    <div class="dl__scene" aria-hidden="true">
+      <div class="dl__sea"></div>
+      <div class="dl__ship">
+        <i class="dl__hull"></i>
+        {shipTints.map((t, k) => <i class={`dl__sb dl__sb--${k}`} style={`--tint:${t}`}></i>)}
+        <i class="dl__slot" data-dl-slot></i>
+      </div>
+      <i class="dl__rail dl__rail--a"></i><i class="dl__rail dl__rail--b"></i>
+      <div class="dl__unit" data-dl-unit>
+        <div class:list={['dl__box', 'is-open', { 'is-light': light.has(first.id) }]} style={`--tint:${first.tint}`} data-pack={pack[first.id]}>
+          <i class="dl__walls"></i>
+          <div class="dl__floor">
+            {[0, 1, 2, 3, 4, 5].map((k) => (
+              <span class="dl__lot" style={`--k:${k}`} data-k={k}><i></i><i></i><b>{n2(k + 1)}</b></span>
+            ))}
+            <span class="dl__fork" data-dl-fork><i class="dl__forks"></i><i class="dl__cab"></i></span>
+          </div>
+          <i class="dl__door dl__door--a"></i><i class="dl__door dl__door--b"></i>
+          <i class="dl__seal"></i>
+          <span class="dl__roof"><span class="dl__rn" data-dl-name>{first.name}</span><span class="dl__rno" data-dl-no>{boxNo(first, 0)}</span></span>
+        </div>
+        <img class="dl__spr" src="/images/drone/spreader-360.webp" width="360" height="85" alt="" loading="lazy" decoding="async" />
+      </div>
+      <div class="dl__shed"><i></i></div>
+      <p class="dl__status"><span class="dl__led"></span><span data-dl-status>At the supplier’s dock</span></p>
+      <button class="dl__again" type="button" tabindex="-1" data-dl-again hidden>Load it again</button>
+    </div>
+
+    <div class="dl__pick">
+      <p class="dl__pk" id="dl-pk">Or pick a box · {categories.length}</p>
+      <div class="dl__tabs" role="tablist" aria-labelledby="dl-pk">
+        {categories.map((c, i) => (
+          <button class="dl__tab" type="button" role="tab" id={`dl-tab-${c.id}`} aria-controls={`dl-pan-${c.id}`}
+            aria-selected={i === 0 ? 'true' : 'false'} tabindex={i === 0 ? 0 : -1}
+            style={`--tint:${c.tint}`} data-id={c.id} data-name={c.name} data-no={boxNo(c, i)} data-pack={pack[c.id]} data-n={c.products.length} data-light={light.has(c.id) ? '1' : ''}>
+            <span class="dl__mini" aria-hidden="true"></span><span>{c.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+
+    <div class="dl__panels">
+      {categories.map((c, i) => (
+        <section class="dl__pan" role="tabpanel" id={`dl-pan-${c.id}`} aria-labelledby={`dl-tab-${c.id}`} tabindex="0">
+          <Manifest c={c} i={i} />
+        </section>
+      ))}
+    </div>
+  </div>
+</div>
+
+<script>
+  import { tabs, motionOn } from './tabs';
+  import { categories } from '../../../data/site';
+  const root = document.querySelector<HTMLElement>('[data-dl]');
+  if (root) {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const box = $('.dl__box');
+    const unit = $('[data-dl-unit]');
+    const lots = [...root.querySelectorAll<HTMLElement>('.dl__lot')];
+    const fork = $('[data-dl-fork]');
+    const status = $('[data-dl-status]');
+    const again = $<HTMLButtonElement>('[data-dl-again]');
+    const tabEls = [...root.querySelectorAll<HTMLElement>('.dl__tab')];
+    const panels = [...root.querySelectorAll<HTMLElement>('.dl__pan')];
+    let run = 0;
+    let hit = -1;
+    const later = (ms: number, id: number) => new Promise<boolean>((r) => setTimeout(() => r(id === run), ms));
+    const say = (s: string) => { status.textContent = s; };
+
+    const dress = (i: number) => {
+      const t = tabEls[i];
+      box.style.setProperty('--tint', t.style.getPropertyValue('--tint'));
+      box.dataset.pack = t.dataset.pack;
+      box.classList.toggle('is-light', !!t.dataset.light);
+      $('[data-dl-name]').textContent = t.dataset.name!;
+      $('[data-dl-no]').textContent = t.dataset.no!;
+      const n = Number(t.dataset.n);
+      lots.forEach((l, k) => { l.hidden = k >= n; l.classList.toggle('is-hit', k === hit); });
+      panels[i].querySelectorAll('.pm__list li').forEach((li, k) => li.classList.toggle('is-hit', k === hit));
+    };
+    const settle = () => {                                   // the static end state: open, loaded, on the dock
+      unit.className = 'dl__unit';
+      unit.style.removeProperty('--lift');
+      box.classList.add('is-open');
+      box.classList.remove('is-sealed', 'is-roofed');
+      lots.forEach((l) => l.classList.add('is-in'));
+      fork.className = 'dl__fork';
+    };
+
+    const play = async (i: number) => {
+      const id = ++run;
+      again.hidden = true;
+      if (!motionOn()) { dress(i); settle(); say('Loaded at the supplier’s dock'); return; }
+      // reset: an empty open box back on the dock
+      unit.classList.add('is-reset');
+      unit.className = 'dl__unit is-reset';
+      unit.style.removeProperty('--lift');
+      box.classList.add('is-open');
+      box.classList.remove('is-sealed', 'is-roofed');
+      lots.forEach((l) => l.classList.remove('is-in'));
+      fork.className = 'dl__fork';
+      dress(i);
+      void unit.offsetWidth;
+      unit.classList.remove('is-reset');
+      say('Stuffing the box');
+      const n = Number(tabEls[i].dataset.n);
+      for (let k = 0; k < n; k++) {
+        fork.style.setProperty('--k', String(k));
+        fork.className = 'dl__fork is-at';                    // drive in with the lot
+        lots[k].classList.add('is-in');
+        if (!(await later(470, id))) return;
+        fork.className = 'dl__fork is-back';                  // back out for the next one
+        if (!(await later(300, id))) return;
+      }
+      fork.className = 'dl__fork is-gone';
+      box.classList.remove('is-open');
+      say('Doors shut');
+      if (!(await later(500, id))) return;
+      box.classList.add('is-sealed');
+      say('Sealed');
+      if (!(await later(450, id))) return;
+      box.classList.add('is-roofed');
+      if (!(await later(450, id))) return;
+      unit.classList.add('is-hooked');
+      say('Spreader locked on');
+      if (!(await later(650, id))) return;
+      const slot = $('[data-dl-slot]').getBoundingClientRect();
+      const b = box.getBoundingClientRect();
+      unit.style.setProperty('--lift', `${Math.round(slot.top - b.top)}px`);
+      unit.classList.add('is-lifted');
+      say('Lifting on board');
+      if (!(await later(1300, id))) return;
+      unit.classList.add('is-landed');
+      say('On board. From here on, it’s ours');
+      again.hidden = false;
+    };
+
+    const t = tabs(root, (i, how) => { if (how === 'user') play(i); });
+    t.select(0, 'init');
+    again.addEventListener('click', () => play(t.cur));
+
+    if (motionOn()) {
+      lots.forEach((l) => l.classList.remove('is-in'));
+      say('Waiting at the supplier’s dock');
+      const io = new IntersectionObserver((es) => {
+        if (es[0].isIntersecting) { io.disconnect(); if (run === 0) play(t.cur); }
+      }, { threshold: 0.55 });
+      io.observe($('.dl__scene'));
+    } else { settle(); say('Loaded at the supplier’s dock'); }
+
+    /* ---------------------------------------------------------------- What's in my box? */
+    const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
+    const msg = $('#dl-msg');
+    const q = $<HTMLInputElement>('#dl-q');
+    type Hit = { i: number; j: number; score: number };
+    const find = (raw: string): Hit | null => {
+      const s = norm(raw.replace(/^hs\s*/i, ''));
+      if (!s) return null;
+      let best: Hit | null = null;
+      const take = (h: Hit) => { if (!best || h.score > best.score) best = h; };
+      categories.forEach((c, i) => {
+        if (/^\d{2,4}$/.test(s)) {                            // an HS chapter or heading
+          const ch = Number(s.slice(0, 2));
+          const parts = c.hs.split('·').map((x) => x.trim());
+          parts.forEach((p) => {
+            const m = p.match(/(\d+)\s*–\s*(\d+)/);
+            if ((m && ch >= Number(m[1]) && ch <= Number(m[2])) || Number(p) === ch) take({ i, j: -1, score: 50 });
+          });
+          return;
+        }
+        if (norm(c.name).includes(s)) take({ i, j: -1, score: 40 });
+        c.products.forEach((p, j) => {
+          const np = norm(p);
+          if (np === s) take({ i, j, score: 100 });
+          else if (np.includes(s)) take({ i, j, score: 80 - np.length / 100 });
+          else {
+            const words = s.split(' ').filter((w) => w.length > 2);
+            const got = words.filter((w) => np.includes(w.replace(/s$/, ''))).length;
+            if (got) take({ i, j, score: 20 + (got / words.length) * 30 });
+          }
+        });
+      });
+      return best;
+    };
+    $('[data-dl-find]').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const h = find(q.value);
+      if (!h) {
+        hit = -1;
+        msg.innerHTML = '';
+        msg.append('Not on our list yet, but we have probably cleared it. ');
+        const a = document.createElement('a'); a.href = `/contact/?cargo=${encodeURIComponent(q.value)}`; a.textContent = 'Ask the desk';
+        msg.append(a, '.');
+        return;
+      }
+      const c = categories[h.i];
+      hit = h.j;
+      msg.textContent = h.j >= 0
+        ? `“${c.products[h.j]}” travels in the ${c.name} box (HS ${c.hs}), line ${String(h.j + 1).padStart(2, '0')}.`
+        : `That’s the ${c.name} box (HS ${c.hs}).`;
+      t.select(h.i, 'user');
+    });
+    // a fresh search clears the highlight when a box is picked by hand
+    tabEls.forEach((el) => el.addEventListener('click', () => { hit = -1; msg.textContent = ''; }, { capture: true }));
+  }
+</script>
+
+<style>
+  .dl__head { display: grid; gap: 1rem; margin-bottom: clamp(2rem, 1.5rem + 2vw, 3.5rem); }
+  .dl__title { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; max-width: 16em; text-wrap: balance; }
+  .dl__lede { color: var(--on-dark-2); max-width: 36rem; }
+  @media (min-width: 1000px) {
+    .dl__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 3rem; }
+    .dl__head .eyebrow { grid-column: 1 / -1; }
+  }
+  .dl__body > * { min-width: 0; }
+  .dl__body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+  @media (min-width: 1000px) {
+    .dl__body { grid-template-columns: minmax(0, 7fr) minmax(0, 4.5fr); column-gap: clamp(2rem, 1rem + 3vw, 4rem); align-items: start; }
+    .dl__find { grid-column: 1; }
+    .dl__scene { grid-column: 1; }
+    .dl__pick { grid-column: 1; }
+    .dl__panels { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: max(6rem, 12vh); }
+  }
+
+  /* ---------------------------------------------------------------- search */
+  .dl__fl { display: block; font-size: var(--step-1); font-weight: 500; letter-spacing: -0.02em; margin-bottom: 0.5rem; }
+  .dl__fr { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+  .dl__fr input { flex: 1 1 14rem; min-width: 0; min-height: var(--tap); padding: 0.55rem 0.9rem; border-radius: 8px; border: 1px solid rgb(243 238 226 / 0.3); background: rgb(243 238 226 / 0.06); color: var(--on-dark); font: inherit; }
+  .dl__fr input::placeholder { color: rgb(243 238 226 / 0.55); }
+  .dl__fr input:focus-visible { outline: 2px solid var(--signal); outline-offset: 1px; }
+  .dl__fr button { min-height: var(--tap); padding: 0.55rem 1.1rem; border-radius: 8px; border: 0; background: var(--signal); color: var(--ink-fixed); font: inherit; font-weight: 600; cursor: pointer; }
+  .dl__fr button:hover { background: var(--on-dark); }
+  .dl__fr button:focus-visible { outline: 2px solid var(--on-dark); outline-offset: 2px; }
+  .dl__msg { min-height: 1.5em; margin-top: 0.5rem; color: var(--on-dark-2); font-size: 0.92rem; }
+  .dl__msg :global(a) { color: var(--signal); }
+
+  /* ---------------------------------------------------------------- the scene, from straight above */
+  .dl__scene { --cw: 62; --cx: 14; position: relative; aspect-ratio: 1.65; border-radius: 14px; overflow: hidden; border: 1px solid var(--hair);
+    background: repeating-linear-gradient(90deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 12.5%), repeating-linear-gradient(0deg, rgb(0 0 0 / 0.06) 0 1px, transparent 1px 16%), linear-gradient(#8e9398, #7c8186); }
+  @media (max-width: 639px) { .dl__scene { --cw: 64; --cx: 12; aspect-ratio: 1.3; } }
+  :global([data-theme='dark']) .dl__scene { filter: brightness(0.82); }
+  .dl__sea { position: absolute; left: 0; right: 0; top: 0; height: 9%; background: linear-gradient(#1c4f6e, #23607f); }
+  .dl__ship { position: absolute; left: -4%; right: -4%; top: 4%; height: 26%; background: linear-gradient(#5d6670, #6b747d); border-bottom: 5px solid #7a2e2e; box-shadow: 0 6px 10px -4px rgb(0 0 0 / 0.5); }
+  .dl__hull { position: absolute; inset: auto 0 18% 0; height: 2px; background: rgb(255 255 255 / 0.25); }
+  /* neighbours on deck, at the same scale as our box; the gap is our slot */
+  .dl__sb, .dl__slot { position: absolute; top: 50%; translate: 0 -50%; width: calc(var(--cw) / 1.08 * 1%); aspect-ratio: 5; }
+  .dl__sb { background: url(/images/drone/container-400.webp) 0 0 / 100% 100%; filter: var(--tint); }
+  .dl__sb--0 { left: calc((var(--cx) + 4 - var(--cw) - 3) / 1.08 * 1%); }
+  .dl__sb--1 { left: calc((var(--cx) + 4 + var(--cw) + 3) / 1.08 * 1%); }
+  .dl__sb--2, .dl__sb--3 { display: none; }
+  .dl__slot { left: calc((var(--cx) + 4) / 1.08 * 1%); border: 2px dashed rgb(255 255 255 / 0.35); border-radius: 2px; }
+  .dl__rail { position: absolute; left: 0; right: 0; height: 3px; background: rgb(40 44 50 / 0.5); box-shadow: 0 1px 0 rgb(255 255 255 / 0.15); }
+  .dl__rail--a { top: 36%; }
+  .dl__rail--b { bottom: 6%; }
+
+  .dl__unit { position: absolute; left: calc(var(--cx) * 1%); width: calc(var(--cw) * 1%); top: 56%; z-index: 2; transition: translate 1.25s cubic-bezier(.55, 0, .25, 1), filter 1.25s; }
+  .dl__box { position: relative; aspect-ratio: 5; }
+  .dl__walls { position: absolute; inset: 0; background: url(/images/drone/container-400.webp) 0 0 / 100% 100%; filter: var(--tint); border-radius: 2px; }
+  .dl__floor { position: absolute; inset: 12% 4% 12% 2.5%; display: block;
+    background: repeating-linear-gradient(0deg, #6e4a2c 0 9%, #5e3e24 9% 10%); box-shadow: inset 0 0 6px rgb(0 0 0 / 0.6); }
+  .dl__roof { position: absolute; inset: 0; z-index: 3; display: flex; flex-direction: column; justify-content: center; padding-left: 7%; opacity: 0; transition: opacity 0.45s; color: #fff; isolation: isolate; }
+  .dl__roof::before { content: ''; position: absolute; inset: 0; z-index: -1; background: url(/images/drone/container-400.webp) 0 0 / 100% 100%; filter: var(--tint); }
+  .dl__rn { font-weight: 700; text-transform: uppercase; font-size: clamp(0.55rem, 0.3rem + 0.9vw, 1rem); line-height: 1; letter-spacing: -0.01em; }
+  .dl__rno { font-family: var(--font-mono); font-size: clamp(0.45rem, 0.3rem + 0.4vw, 0.66rem); letter-spacing: 0.12em; opacity: 0.85; margin-top: 0.2em; }
+  .dl__box.is-light .dl__roof { color: #1a2030; }
+  .dl__box.is-roofed .dl__roof { opacity: 1; }
+
+  /* lots: one per product, two pallets across the box, numbered like the manifest lines */
+  .dl__lot { position: absolute; top: 3%; bottom: 3%; left: calc(var(--k) * 16.4% + 0.8%); width: 15%; display: grid; grid-template-rows: 1fr 1fr; gap: 6%; transition: left 0.45s cubic-bezier(.3, .7, .3, 1), opacity 0.15s; }
+  .dl__lot[hidden] { display: none; }
+  .dl__lot:not(.is-in) { left: 112%; opacity: 0; }
+  .dl__lot i { border-radius: 2px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.5), inset 0 0 0 1px rgb(0 0 0 / 0.2); background: #b98a55; }
+  .dl__lot b { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 0 0.25em; border-radius: 2px; background: rgb(14 22 40 / 0.85); color: #fff; font-family: var(--font-mono); font-weight: 600; font-size: clamp(0.45rem, 0.3rem + 0.45vw, 0.7rem); line-height: 1.3; }
+  .dl__lot.is-hit i { box-shadow: 0 0 0 2px var(--signal), 0 0 12px var(--signal); }
+  .dl__box[data-pack='crate'] .dl__lot i { background: repeating-linear-gradient(90deg, #c39463 0 22%, #9b6f42 22% 25%); }
+  .dl__box[data-pack='carton'] .dl__lot i { background: linear-gradient(90deg, transparent 46%, rgb(255 255 255 / 0.35) 46% 54%, transparent 54%), linear-gradient(transparent 46%, rgb(255 255 255 / 0.35) 46% 54%, transparent 54%), #c9a06a; }
+  .dl__box[data-pack='sack'] .dl__lot i { background: radial-gradient(circle at 50% 50%, #efe7d0, #cdbf9c); border-radius: 30%; }
+  .dl__box[data-pack='drum'] .dl__lot i { background: radial-gradient(circle closest-side, #3b72c4 70%, #1d3d6e 72%, transparent 76%) 0 0 / 50% 50%; box-shadow: none; }
+  .dl__box[data-pack='roll'] .dl__lot i { background: repeating-linear-gradient(0deg, #9a5a8a 0 28%, #6d3b62 28% 33%); border-radius: 4px; }
+  .dl__box[data-pack='bundle'] .dl__lot i { background: linear-gradient(90deg, transparent 24%, #333 24% 28%, transparent 28% 72%, #333 72% 76%, transparent 76%), repeating-linear-gradient(0deg, #dcc092 0 3px, #bf9d6c 3px 4px); }
+  .dl__box[data-pack='coil'] .dl__lot i { background: radial-gradient(circle closest-side, #6b5136 26%, #cfd5da 30%, #7e878f 80%, transparent 84%); box-shadow: none; }
+  .dl__box[data-pack='bale'] .dl__lot i { background: linear-gradient(90deg, transparent 26%, #2d3138 26% 30%, transparent 30% 70%, #2d3138 70% 74%, transparent 74%), #c3bcaa; }
+
+  /* the forklift: drives in behind lot k, then backs out */
+  .dl__fork { position: absolute; top: 18%; bottom: 18%; width: 17%; left: 135%; opacity: 0; transition: left 0.45s cubic-bezier(.3, .7, .3, 1), opacity 0.3s; z-index: 1; }
+  .dl__fork.is-at { opacity: 1; left: calc(var(--k) * 16.4% + 15.8%); }
+  .dl__fork.is-back { opacity: 1; left: 118%; transition-duration: 0.3s; }
+  .dl__fork.is-gone { opacity: 0; left: 135%; }
+  .dl__forks { position: absolute; left: 0; width: 30%; top: 18%; bottom: 18%; background: linear-gradient(#3a3f45 0 22%, transparent 22% 78%, #3a3f45 78%); }
+  .dl__cab { position: absolute; left: 26%; right: 0; top: 0; bottom: 0; border-radius: 3px 40% 40% 3px / 3px 50% 50% 3px; background: linear-gradient(90deg, #f0a202, #d68e00); box-shadow: 0 2px 3px rgb(0 0 0 / 0.5); }
+  .dl__cab::after { content: ''; position: absolute; left: 14%; width: 40%; top: 16%; bottom: 16%; border-radius: 2px; background: repeating-linear-gradient(90deg, #222 0 2px, transparent 2px 6px), rgb(0 0 0 / 0.35); }
+
+  /* doors: in the top view they swing in the picture plane, about the box's corners */
+  .dl__door { position: absolute; right: 0; width: 1.6%; height: 50%; z-index: 2; background: #e8930a; filter: var(--tint); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.35); transition: rotate 0.45s cubic-bezier(.4, .1, .2, 1); }
+  .dl__door--a { top: 0; transform-origin: 100% 0; }
+  .dl__door--b { bottom: 0; transform-origin: 100% 100%; }
+  .dl__box.is-open .dl__door--a { rotate: -100deg; }
+  .dl__box.is-open .dl__door--b { rotate: 100deg; }
+  .dl__seal { position: absolute; right: -1.2%; top: 50%; width: 2.2%; aspect-ratio: 1; translate: 0 -50%; border-radius: 50%; background: #ffd23f; box-shadow: 0 0 0 2px #1b2230, 0 0 10px #ffd23f; scale: 0; transition: scale 0.3s cubic-bezier(.3, 1.6, .5, 1); z-index: 4; }
+  .dl__box.is-sealed .dl__seal { scale: 1; }
+
+  /* the spreader comes down onto the roof, then the unit lifts to the slot on the ship */
+  .dl__spr { position: absolute; left: -2%; width: 104%; top: 50%; translate: 0 -50%; height: auto; opacity: 0; scale: 1.35; transition: opacity 0.5s, scale 0.6s cubic-bezier(.2, .7, .2, 1); pointer-events: none; z-index: 3; }
+  .dl__unit.is-hooked .dl__spr { opacity: 1; scale: 1; }
+  .dl__unit.is-lifted { translate: 0 var(--lift, -60%); filter: drop-shadow(0 18px 10px rgb(0 0 0 / 0.45)); }
+  .dl__unit.is-lifted .dl__box { animation: dl-lift 1.25s ease-in-out both; }
+  @keyframes dl-lift { 0%, 100% { scale: 1; } 50% { scale: 1.07; } }
+  .dl__unit.is-landed { filter: none; }
+  .dl__unit.is-landed .dl__spr { opacity: 0; scale: 1.35; }
+  .dl__unit.is-reset, .dl__unit.is-reset * { transition: none !important; }
+
+  .dl__shed { position: absolute; right: 0; top: 42%; bottom: 0; width: 13%; z-index: 4; background: repeating-linear-gradient(0deg, #c9ccd0 0 6px, #b5b9be 6px 7px); box-shadow: -6px 0 12px rgb(0 0 0 / 0.35); }
+  .dl__shed i { position: absolute; left: -6px; top: 24%; height: 29%; width: 6px; background: repeating-linear-gradient(0deg, #f0a202 0 8px, #1b2230 8px 14px); }
+  .dl__status { position: absolute; left: 0.8rem; bottom: 0.7rem; z-index: 5; display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.65rem; border-radius: 999px; background: rgb(14 22 40 / 0.82); color: var(--on-dark); font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; max-width: calc(100% - 1.6rem); }
+  .dl__led { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 8px var(--signal); }
+  .dl__again { position: absolute; right: 0.8rem; top: 34%; z-index: 5; padding: 0.35rem 0.8rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.6); background: rgb(14 22 40 / 0.82); color: var(--on-dark); font: inherit; font-size: 0.78rem; cursor: pointer; pointer-events: auto; }
+
+  /* ---------------------------------------------------------------- pick (tablist) */
+  .dl__pk { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--on-dark-2); margin-bottom: 0.6rem; }
+  .dl__tabs { position: relative; display: flex; flex-wrap: wrap; gap: 6px; }
+  @media (max-width: 639px) { :global(.dl.is-js) .dl__tabs { flex-wrap: nowrap; overflow-x: auto; padding: 3px 2px 10px; scrollbar-width: thin; scroll-snap-type: x proximity; } }
+  .dl__tab { flex: none; display: flex; align-items: center; gap: 0.5rem; min-height: var(--tap); padding: 0.3rem 0.75rem 0.3rem 0.45rem; border: 1px solid var(--hair); border-radius: 999px; background: rgb(243 238 226 / 0.03); color: var(--on-dark-2); font: inherit; font-size: 0.84rem; cursor: pointer; scroll-snap-align: center; }
+  .dl__tab:hover { color: var(--on-dark); border-color: rgb(243 238 226 / 0.35); }
+  .dl__tab[aria-selected='true'] { color: var(--on-dark); border-color: var(--signal); background: rgb(240 162 2 / 0.12); }
+  .dl__tab:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .dl__mini { width: 2.2rem; aspect-ratio: 5; background: url(/images/drone/container-400.webp) 0 0 / 100% 100%; filter: var(--tint); border-radius: 1px; }
+
+  .dl__pan { padding: 1.4rem 1.5rem 1.6rem; border-radius: 14px; background: linear-gradient(180deg, rgb(243 238 226 / 0.07), rgb(243 238 226 / 0.03)); border: 1px solid var(--hair); }
+  .dl__pan + .dl__pan { margin-top: 1rem; }
+  :global(.dl.is-js) .dl__pan + .dl__pan { margin-top: 0; }
+  .dl__pan:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+
+  :global(html:not(.motion)) .dl__unit, :global(html:not(.motion)) .dl__unit * { transition: none !important; animation: none !important; }
+  @media (prefers-reduced-motion: reduce) { .dl__unit, .dl__unit * { transition: none !important; animation: none !important; } }
+</style>

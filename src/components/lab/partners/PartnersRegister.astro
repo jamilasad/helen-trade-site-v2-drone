@@ -1,0 +1,185 @@
+---
+import { clients, clientsMore } from '../../../data/site';
+import PartnersHead from './PartnersHead.astro';
+/*
+  Lab B: "The clearance register". Customs work is paper, so the clients go on paper: Helen's own register of
+  consignees (an in-house sheet, not a government form), clipped on the navy band with its carbon copy under it.
+  - Motion: as the sheet scrolls through, each client's mark lands in its box like a rubber stamp (big and blurred,
+    then pressed down with a slight overshoot), then the round CLEARED seal comes down and the signature is drawn.
+  - The stamps carry a little ink texture (an SVG noise mask) and a random tilt, so they read as pressed, not placed.
+  - ink: the sheet is cream, so light logos are inverted (colours keep their hue), dark logos print as they are,
+    plates melt into the paper by multiply, and HATIL keeps its red box.
+  Reduced motion or no JS: every stamp already on the sheet.
+*/
+const tilt = [-2.2, 1.4, -0.8, 2.6, -1.6, 0.6, -2.8, 1.9, -0.4, 2.2, -1.2, 0.9, -2.4, 1.5, -0.6];
+const pad = (n: number) => String(n).padStart(2, '0');
+const lastStamp = clients.length + 1;
+---
+<section class="regv" aria-labelledby="reg-title">
+  <div class="wrap">
+    <PartnersHead id="reg-title" />
+
+    <div class="sheetwrap" data-reg>
+      <div class="sheet__under" aria-hidden="true"></div>
+      <article class="sheet" aria-label="Register of consignees">
+        <svg class="sheet__clip" viewBox="0 0 40 110" aria-hidden="true"><path d="M12 100V22a8 8 0 0 1 16 0v70a4 4 0 0 1-8 0V30" fill="none" stroke="#9AA3AB" stroke-width="3.4" stroke-linecap="round" /></svg>
+
+        <header class="sheet__head">
+          <div>
+            <p class="sheet__org">Helen Trade International</p>
+            <p class="sheet__sub">Customs clearing &amp; forwarding agent · Chattogram</p>
+          </div>
+          <p class="sheet__form">Register HT-07<br />Sheet 1 of 30</p>
+        </header>
+        <h3 class="sheet__title">Consignees cleared</h3>
+        <dl class="sheet__meta">
+          <div><dt>Port</dt><dd>Chattogram</dd></div>
+          <div><dt>Period</dt><dd>Last 12 months</dd></div>
+          <div><dt>Bills of entry</dt><dd>2,000+</dd></div>
+          <div><dt>Importers</dt><dd>450+ <span class="confirm">confirm</span></dd></div>
+        </dl>
+
+        <ol class="reg" aria-label="Clients">
+          {clients.map((c, i) => (
+            <li class:list={['cell', `cell--${c.ink}`]} style={`--i:${i};--c4:${i % 4};--c2:${i % 2};--r:${tilt[i % tilt.length]}deg`}>
+              <span class="cell__k" aria-hidden="true">{pad(i + 1)}</span>
+              <span class="cell__stamp"><img class="cell__logo" src={`/images/clients/${c.logo}`} alt={c.name} loading="lazy" decoding="async" /></span>
+            </li>
+          ))}
+          <li class="cell cell--more" style={`--i:${clients.length};--c4:${clients.length % 4};--c2:${clients.length % 2};--r:-1deg`}>
+            <span class="cell__k" aria-hidden="true">{pad(clients.length + 1)}–</span>
+            <span class="cell__hand">+{clientsMore.n} more<small>{clientsMore.label} <span class="confirm">confirm</span></small></span>
+          </li>
+        </ol>
+
+        <footer class="sheet__foot">
+          <div class="sheet__sign">
+            <svg class="sheet__scrawl" viewBox="0 0 220 60" aria-hidden="true"><path pathLength="1" d="M6 40C20 18 30 12 34 22S26 50 40 42 62 10 70 18 60 46 74 40 96 22 104 28 98 44 112 40 134 26 142 30 140 42 152 40C170 36 186 30 214 24" fill="none" stroke="#1F3A8A" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" /></svg>
+            <span class="sheet__line">Checked and filed, C&amp;F desk</span>
+          </div>
+          <svg class="seal" viewBox="0 0 200 200" style={`--i:${lastStamp}`} role="img" aria-label="Stamp: cleared">
+            <defs><path id="seal-ring" d="M100 100m-72 0a72 72 0 1 1 144 0a72 72 0 1 1-144 0" /></defs>
+            <circle cx="100" cy="100" r="92" fill="none" stroke="currentColor" stroke-width="5" />
+            <circle cx="100" cy="100" r="56" fill="none" stroke="currentColor" stroke-width="2.5" />
+            <text font-family="IBM Plex Mono, monospace" font-size="14" font-weight="600" letter-spacing="2" fill="currentColor"><textPath href="#seal-ring" textLength="446" lengthAdjust="spacing">HELEN TRADE · C&amp;F AGENT · CHATTOGRAM ·</textPath></text>
+            <text x="100" y="108" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="24" font-weight="600" letter-spacing="1" fill="currentColor">CLEARED</text>
+          </svg>
+        </footer>
+      </article>
+    </div>
+  </div>
+</section>
+
+<script>
+  // Browsers without scroll timelines: stamp the boxes once, in turn, when the sheet comes into view.
+  if (document.documentElement.classList.contains('motion') && !CSS.supports('animation-timeline: view()')) {
+    document.querySelectorAll<HTMLElement>('[data-reg]').forEach((w) => {
+      w.classList.add('sheetwrap--io');
+      const io = new IntersectionObserver(([e]) => {
+        if (e.isIntersecting) { w.classList.add('is-in'); io.disconnect(); }
+      }, { threshold: 0.25 });
+      io.observe(w);
+    });
+  }
+</script>
+
+<style>
+  .regv {
+    --band: #0E1628;
+    background: radial-gradient(90% 70% at 50% 40%, #16233D, var(--band) 75%);
+    padding-block: clamp(4rem, 2.5rem + 5vw, 7.5rem);
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .regv { --band: #0A1120; }
+
+  .sheetwrap { position: relative; max-width: 62rem; margin-inline: auto; }
+  .sheet, .sheet__under {
+    --paper-c: #F5F0E3;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #F8F4EA, var(--paper-c) 30%, #EEE7D5);
+  }
+  /* a whisper of paper tooth */
+  .sheet::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: url('/images/grain.png') 0 0 / 128px; opacity: 0.07; mix-blend-mode: multiply; pointer-events: none; }
+  .sheet__under { position: absolute; inset: 0; background: linear-gradient(180deg, #EBD9D3, #E2CBC4); rotate: 1.6deg; translate: 10px 8px; box-shadow: 0 20px 40px -10px rgb(0 0 0 / 0.6); }
+  .sheet {
+    position: relative;
+    color: var(--ink-fixed);
+    padding: clamp(1.4rem, 0.8rem + 2.8vw, 3.4rem);
+    rotate: -0.6deg;
+    box-shadow: 0 1px 0 rgb(255 255 255 / 0.6) inset, 0 30px 60px -18px rgb(0 0 0 / 0.75), 0 2px 6px rgb(0 0 0 / 0.3);
+  }
+  @media (max-width: 699px) { .sheet { rotate: 0deg; } .sheet__under { rotate: 1deg; translate: 5px 6px; } }
+  .sheet__clip { position: absolute; top: -34px; left: clamp(1.4rem, 1rem + 3vw, 3.4rem); width: 22px; height: 64px; filter: drop-shadow(1px 2px 1px rgb(0 0 0 / 0.35)); }
+
+  .sheet__head { display: flex; justify-content: space-between; gap: 1rem; align-items: start; padding-bottom: 0.9rem; border-bottom: 2px solid var(--ink-fixed); }
+  .sheet__org { font-weight: 600; font-size: var(--step-1); letter-spacing: -0.01em; }
+  .sheet__sub, .sheet__form { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.04em; text-transform: uppercase; color: #4A5350; }
+  .sheet__form { text-align: right; line-height: 1.5; white-space: nowrap; }
+  .sheet__title { margin-top: 1.4rem; font-size: var(--step-2); font-weight: 500; letter-spacing: -0.03em; }
+  .sheet__meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.6rem 1.4rem; margin: 1.1rem 0 1.8rem; }
+  @media (min-width: 800px) { .sheet__meta { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .sheet__meta div { display: grid; gap: 0.15rem; border-bottom: 1px solid rgb(16 32 28 / 0.35); padding-bottom: 0.35rem; }
+  .sheet__meta dt { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: #5A625F; }
+  .sheet__meta dd { margin: 0; font-family: var(--font-mono); font-size: 0.95rem; color: #1F3A8A; }   /* filled in by hand, in ballpoint blue */
+  .sheet .confirm { color: #5A625F; border-color: #8A928F; font-size: 0.6rem; }
+
+  /* the register: a ruled grid of boxes */
+  .reg { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid rgb(16 32 28 / 0.45); border-left: 1px solid rgb(16 32 28 / 0.45); counter-reset: none; }
+  @media (min-width: 800px) { .reg { grid-template-columns: repeat(4, minmax(0, 1fr)); } .cell { --c: var(--c4); } }
+  .cell { --c: var(--c2); position: relative; display: grid; place-items: center; min-height: clamp(5.6rem, 4rem + 4vw, 8.5rem); padding: 1.4rem 0.8rem 0.9rem; border-right: 1px solid rgb(16 32 28 / 0.45); border-bottom: 1px solid rgb(16 32 28 / 0.45); list-style: none; }
+  .cell__k { position: absolute; top: 0.4rem; left: 0.5rem; font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.06em; color: #6A716E; }
+
+  /* a stamp impression: tilted, a little uneven ink */
+  .cell__stamp {
+    display: block; width: 80%; height: clamp(2.1rem, 1.4rem + 1.9vw, 3.4rem);   /* fixed box: viewBox-only SVGs have no width of their own */
+    rotate: var(--r);
+    mix-blend-mode: multiply;                       /* the whole impression prints into the paper (a mask isolates its insides) */
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 2.15'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 160px;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='4'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.4 2.15'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 160px;
+  }
+  .cell__logo { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .cell--light .cell__logo { filter: invert(1) hue-rotate(180deg); }
+  .cell--dark .cell__stamp, .cell--plate .cell__stamp { height: clamp(2.5rem, 1.7rem + 2.2vw, 3.9rem); }
+  .cell__hand { display: grid; justify-items: center; gap: 0.25rem; text-align: center; font-size: clamp(1.3rem, 1rem + 1vw, 1.9rem); font-style: italic; font-weight: 500; color: #1F3A8A; letter-spacing: -0.02em; rotate: var(--r); }
+  .cell__hand small { font-size: 0.72rem; font-style: normal; font-family: var(--font-mono); letter-spacing: 0.02em; color: #4A5350; max-width: 11rem; line-height: 1.35; }
+
+  .sheet__foot { display: flex; align-items: end; justify-content: space-between; gap: 1rem; margin-top: 1.6rem; }
+  .sheet__sign { display: grid; gap: 0.2rem; width: min(18rem, 55%); }
+  .sheet__scrawl { width: 100%; height: auto; max-height: 3.4rem; }
+  .sheet__line { border-top: 1px solid rgb(16 32 28 / 0.55); padding-top: 0.35rem; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.05em; text-transform: uppercase; color: #5A625F; }
+  .seal { flex: none; width: clamp(6.5rem, 5rem + 5vw, 9.5rem); height: auto; margin: -2.5rem clamp(0rem, 2vw, 2rem) -0.8rem 0; color: #B3261E; rotate: -14deg; mix-blend-mode: multiply; opacity: 0.88;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 200px;
+            mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.7' numOctaves='2' seed='9'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 -2.2 1.9'/%3E%3C/filter%3E%3Crect width='200' height='200' filter='url(%23n)'/%3E%3C/svg%3E") 0 0 / 200px;
+  }
+
+  /* ------------------------------------------------------------ motion: stamps land while the sheet scrolls */
+  @supports (animation-timeline: view()) {
+    /* each box on its own view timeline: a row is stamped, left to right, as it rises past the lower third */
+    :global(html.motion) .cell { view-timeline: --cell block; }
+    :global(html.motion) .cell__stamp, :global(html.motion) .cell__hand {
+      animation: stamp linear both; animation-timeline: --cell;
+      animation-range: cover calc(18% + var(--c) * 4%) cover calc(25% + var(--c) * 4%);
+    }
+    :global(html.motion) .sheet__foot { view-timeline: --foot block; }
+    :global(html.motion) .sheet__scrawl path { stroke-dasharray: 1; animation: scrawl linear both; animation-timeline: --foot; animation-range: cover 20% cover 36%; }
+    :global(html.motion) .seal { animation: seal linear both; animation-timeline: --foot; animation-range: cover 38% cover 45%; }
+  }
+  :global(html.motion) .sheetwrap--io:not(.is-in) :is(.cell__stamp, .cell__hand) { opacity: 0; scale: 1.7; filter: blur(3px); }
+  :global(html.motion) .sheetwrap--io:not(.is-in) .seal { opacity: 0; scale: 1.8; }
+  :global(html.motion) .sheetwrap--io :is(.cell__stamp, .cell__hand) { transition: opacity 0.18s ease-out, scale 0.22s cubic-bezier(.3, 1.6, .5, 1), filter 0.18s; transition-delay: calc(var(--i) * 160ms + 200ms); }
+  :global(html.motion) .sheetwrap--io .seal { transition: opacity 0.18s ease-out, scale 0.25s cubic-bezier(.3, 1.6, .5, 1); transition-delay: 3.1s; }
+
+  /* a stamp comes down fast from above (big, blurred, faint), presses past flat, and springs back */
+  @keyframes stamp {
+    0% { opacity: 0; scale: 1.75; filter: blur(4px); }
+    55% { opacity: 0.9; scale: 1.05; filter: blur(0.6px); }
+    75% { opacity: 1; scale: 0.95; filter: none; }
+    100% { opacity: 1; scale: 1; filter: none; }
+  }
+  @keyframes seal {
+    0% { opacity: 0; scale: 1.9; }
+    60% { opacity: 0.9; scale: 0.94; }
+    100% { opacity: 0.88; scale: 1; }
+  }
+  @keyframes scrawl { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+</style>

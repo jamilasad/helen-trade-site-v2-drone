@@ -1,0 +1,71 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import Pic from '../../components/Pic.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { services } from '../../data/site';
+const svcPhoto: Record<string, { name: string; alt: string }> = {
+  import: { name: 'svc-import', alt: 'Container yard with a gantry crane lowering a container onto a trailer' },
+  export: { name: 'svc-export', alt: 'Containers being loaded for export at the quay' },
+  transport: { name: 'svc-transport', alt: 'Trucks on a road carrying containers from the port' },
+  air: { name: 'svc-air', alt: 'Air cargo pallets on an airport apron' },
+  icd: { name: 'svc-icd', alt: 'Containers stacked at an inland container depot' },
+};
+---
+<Base title="Services" description="Import and export customs clearance, air cargo, ICD and river terminal clearance, and transport to your door.">
+  <PageHero
+    eyebrow="Services"
+    title="Clearance and delivery, handled by one team."
+    lede="Five services, one point of contact. We clear your cargo at the station it arrives at and deliver it with our own trucks."
+    crumbs={[{ href: '/services/', label: 'Services' }]}
+    image="svc-transport"
+    imageAlt="Trucks on a road carrying containers from the port"
+  />
+
+  <section class="section">
+    <div class="wrap">
+      <ul class="svc-cards">
+        {services.map((s, i) => (
+          <li class="reveal">
+            <a class="svc-card" href={`/services/${s.slug}/`}>
+              <div class="svc-card__art"><Pic name={svcPhoto[s.art].name} alt={svcPhoto[s.art].alt} ratio={3 / 2} sizes="(min-width: 1200px) 380px, (min-width: 760px) 50vw, 100vw" /></div>
+              <div class="svc-card__body">
+                <span class="mono svc-card__n">{String(i + 1).padStart(2, '0')}</span>
+                <h2>{s.title}{s.confirm && <span class="confirm">confirm</span>}</h2>
+                <p>{s.short}</p>
+                <span class="link-arrow">Read more</span>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>
+
+<style>
+  .svc-cards { display: grid; gap: 1.5rem; }
+  @media (min-width: 760px) { .svc-cards { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1200px) { .svc-cards { grid-template-columns: repeat(3, 1fr); } }
+  .svc-card {
+    display: grid;
+    height: 100%;
+    text-decoration: none;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--paper);
+    transition: transform var(--dur) var(--ease), box-shadow var(--dur) var(--ease), border-color var(--dur) var(--ease);
+  }
+  .svc-card:hover { transform: translateY(-4px); box-shadow: 0 30px 60px -40px rgb(16 32 28 / 0.5); border-color: var(--line-strong); }
+  .svc-card__art { border-bottom: 1px solid var(--line); overflow: hidden; }
+  .svc-card__art :global(img) { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+  :global(html.motion) .svc-card:hover .svc-card__art :global(img) { transform: scale(1.03); }
+  :global(html.motion) .svc-card__art :global(img) { transition: transform 0.4s var(--ease); }
+  .svc-card__body { display: grid; gap: 0.6rem; align-content: start; padding: 1.5rem; }
+  .svc-card__n { font-size: var(--step--1); color: var(--primary); font-weight: 600; }
+  .svc-card h2 { font-size: var(--step-2); }
+  .svc-card p { color: var(--ink-2); }
+</style>

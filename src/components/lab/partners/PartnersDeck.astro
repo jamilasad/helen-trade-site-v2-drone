@@ -1,0 +1,268 @@
+---
+import { clients, clientsMore } from '../../../data/site';
+import PartnersHead from './PartnersHead.astro';
+/*
+  Lab A: "Stowed on deck". The drone's camera, still overhead: a feeder ship seen from above, its deck loaded with
+  twenty-foot boxes, each painted with a client's mark. Pure CSS and inline SVG, no images but the logos.
+  - Load-in (motion): boxes are lowered into their slots one by one as the ship scrolls into view (they start big
+    and soft-shadowed, close to the camera, and settle into their cell guides).
+  - Hover, or tap on a phone: a spreader comes down on the box and lifts it; the stowage readout names the client.
+  - Desktop: the ship lies across the page, bow to the right, four bays of four. Under 1000 px: bow up, two rows.
+  - ink: light logos are painted straight onto a dark roof; dark logos get a painted cream panel; plate and keep
+    logos bring their own box.
+  Reduced motion or no JS: every box already stowed, no lifting.
+*/
+const lightRoofs = ['#1F3B5C', '#24463A', '#33383F', '#1E4C5C', '#3B3350'];          // dark enough for white artwork
+const anyRoofs = ['#A4472A', '#2F6C8C', '#B9832A', '#5E6B3A', '#7A3B2E', '#46607A'];  // under a cream panel, anything goes
+let li = 0, ai = 0;
+const boxes = clients.map((c, i) => ({
+  ...c,
+  roof: c.ink === 'light' ? lightRoofs[li++ % lightRoofs.length] : anyRoofs[ai++ % anyRoofs.length],
+  no: `HTIU ${String(204100 + i * 37).padStart(6, '0')}`,
+  bay: (i % 4) + 1,               // bays run fore and aft (the columns on desktop), rows across the beam
+  row: Math.floor(i / 4) + 1,
+}));
+---
+<section class="deckv" aria-labelledby="deck-title">
+  <div class="wrap">
+    <PartnersHead id="deck-title" />
+
+    <div class="ship" data-deck>
+      <!-- bow: forecastle, windlass, bitts -->
+      <svg class="ship__bow ship__bow--h" viewBox="0 0 200 400" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 0H70C150 0 196 140 200 200C196 260 150 400 70 400H0Z" fill="#1B232D" />
+        <path d="M0 14H66C136 14 180 140 184 200C180 260 136 386 66 386H0Z" fill="#6B3A2C" />
+        <path d="M0 14H66C136 14 180 140 184 200C180 260 136 386 66 386H0" fill="none" stroke="#C9C2B2" stroke-opacity=".5" stroke-width="2" vector-effect="non-scaling-stroke" />
+      </svg>
+      <svg class="ship__bow ship__bow--v" viewBox="0 0 400 160" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M0 160V100C0 40 140 4 200 0C260 4 400 40 400 100V160Z" fill="#1B232D" />
+        <path d="M14 160V102C14 48 140 18 200 14C260 18 386 48 386 102V160Z" fill="#6B3A2C" />
+        <path d="M14 160V102C14 48 140 18 200 14C260 18 386 48 386 102V160" fill="none" stroke="#C9C2B2" stroke-opacity=".5" stroke-width="2" vector-effect="non-scaling-stroke" />
+      </svg>
+      <span class="ship__fore" aria-hidden="true"><i></i><i></i><i></i></span>
+
+      <!-- the cargo hold: hatch covers with cell guides, one box per cell -->
+      <div class="ship__hold">
+        <ul class="deck" aria-label="Clients">
+          {boxes.map((b, i) => (
+            <li class:list={['bx', `bx--${b.ink}`]} style={`--i:${i};--c4:${i % 4};--c2:${i % 2};--roof:${b.roof}`} data-at={`Bay ${String(b.bay).padStart(2, '0')} · Row ${String(b.row).padStart(2, '0')} · ${b.name}`}>
+              <span class="bx__shadow" aria-hidden="true"></span>
+              <span class="bx__body">
+                <span class="bx__roof">
+                  <span class="bx__decal"><img class="bx__logo" src={`/images/clients/${b.logo}`} alt={b.name} loading="lazy" decoding="async" /></span>
+                  <span class="bx__no" aria-hidden="true">{b.no}</span>
+                </span>
+                <svg class="bx__spreader" viewBox="0 0 250 100" preserveAspectRatio="none" aria-hidden="true">
+                  <g fill="none" stroke-linecap="round" vector-effect="non-scaling-stroke">
+                    <path d="M40 14L118 46M210 14L132 46M40 86L118 54M210 86L132 54" stroke="#0E1628" stroke-opacity=".35" stroke-width="1.2" vector-effect="non-scaling-stroke" />
+                    <rect x="8" y="8" width="234" height="84" rx="3" stroke="#E7A626" stroke-width="5" vector-effect="non-scaling-stroke" />
+                    <path d="M40 8V92M210 8V92" stroke="#E7A626" stroke-width="4" vector-effect="non-scaling-stroke" />
+                  </g>
+                  <g fill="#0E1628"><rect x="4" y="4" width="10" height="10" /><rect x="236" y="4" width="10" height="10" /><rect x="4" y="86" width="10" height="10" /><rect x="236" y="86" width="10" height="10" /></g>
+                </svg>
+              </span>
+            </li>
+          ))}
+          <li class="bx bx--more" style={`--i:${clients.length};--c4:${clients.length % 4};--c2:${clients.length % 2};--roof:#E7A626`}>
+            <span class="bx__shadow" aria-hidden="true"></span>
+            <span class="bx__body">
+              <span class="bx__roof">
+                <span class="bx__more"><b>+{clientsMore.n}</b><small>{clientsMore.label}</small></span>
+              </span>
+            </span>
+          </li>
+        </ul>
+      </div>
+
+      <!-- stern: accommodation block, bridge wings, funnel -->
+      <div class="ship__stern" aria-hidden="true">
+        <span class="ship__house"><span class="ship__wing"></span><span class="ship__funnel"></span></span>
+      </div>
+      <span class="ship__wake" aria-hidden="true"></span>
+    </div>
+
+    <p class="deck__read" aria-hidden="true"><span class="deck__dot"></span><span data-deck-read>Stowage plan · MV Helen Feeder · Chattogram</span></p>
+  </div>
+</section>
+
+<script>
+  const motion = document.documentElement.classList.contains('motion');
+  document.querySelectorAll<HTMLElement>('[data-deck]').forEach((ship) => {
+    const read = ship.parentElement!.querySelector<HTMLElement>('[data-deck-read]')!;
+    const idle = read.textContent!;
+    const boxes = [...ship.querySelectorAll<HTMLElement>('.bx[data-at]')];
+    // the readout follows the box under the pointer (or the tapped one)
+    boxes.forEach((b) => {
+      b.addEventListener('pointerenter', () => { read.textContent = `Lifting · ${b.dataset.at}`; });
+      b.addEventListener('pointerleave', () => { if (!b.classList.contains('is-up')) read.textContent = idle; });
+      if (!motion) return;
+      b.addEventListener('click', () => {
+        const up = !b.classList.contains('is-up');
+        boxes.forEach((o) => o.classList.remove('is-up'));
+        b.classList.toggle('is-up', up);
+        read.textContent = up ? `Lifting · ${b.dataset.at}` : idle;
+      });
+    });
+    // browsers without scroll timelines: lower the boxes in once, when the ship comes into view
+    if (motion && !CSS.supports('animation-timeline: view()')) {
+      ship.classList.add('ship--io');
+      const io = new IntersectionObserver(([e]) => {
+        if (e.isIntersecting) { ship.classList.add('is-in'); io.disconnect(); }
+      }, { threshold: 0.2 });
+      io.observe(ship);
+    }
+  });
+</script>
+
+<style>
+  .deckv {
+    --band: #0E1628;
+    --sea-lines: rgb(120 160 200 / 0.07);
+    background:
+      repeating-linear-gradient(-12deg, transparent 0 46px, var(--sea-lines) 46px 48px),
+      radial-gradient(120% 80% at 30% 60%, #13213A, var(--band) 70%);
+    padding-block: clamp(4rem, 2.5rem + 5vw, 7.5rem);
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .deckv { --band: #0A1120; }
+
+  /* ------------------------------------------------------------ the ship */
+  .ship {
+    --hullc: #1B232D;
+    --deck: #6B3A2C;
+    --rail: rgb(201 194 178 / 0.5);
+    --gap: clamp(6px, 0.3rem + 0.3vw, 10px);
+    position: relative;
+    display: grid;
+    margin-inline: auto;
+    filter: drop-shadow(0 30px 40px rgb(0 0 0 / 0.45));
+  }
+  .ship__bow { display: block; width: 100%; height: 100%; }
+  .ship__hold {
+    position: relative;
+    background: var(--deck);
+    box-shadow: inset 0 0 0 14px var(--hullc), inset 0 0 0 16px var(--rail);
+  }
+  .deck { position: relative; display: grid; gap: var(--gap); padding: calc(14px + var(--gap) + 6px); }
+
+  /* stern block: the accommodation house seen from above, white, with bridge wings and a funnel */
+  .ship__stern { position: relative; background: var(--deck); box-shadow: inset 0 0 0 14px var(--hullc), inset 0 0 0 16px var(--rail); }
+  .ship__house { position: absolute; border-radius: 5px; background: linear-gradient(135deg, #F4F1E9, #D6D0C2); box-shadow: 8px 12px 16px rgb(0 0 0 / 0.5), inset 0 0 0 2px rgb(0 0 0 / 0.1), inset 0 0 0 7px #E9E5DA, inset 0 0 0 8px rgb(0 0 0 / 0.08); }
+  /* the bridge: a darker deck running the full beam, with its wheelhouse windows */
+  .ship__wing { position: absolute; border-radius: 3px; background: linear-gradient(90deg, #DCE2E6, #B9C4CC); box-shadow: 5px 8px 10px rgb(0 0 0 / 0.45), inset 0 0 0 2px rgb(0 0 0 / 0.12); }
+  .ship__wing::after { content: ''; position: absolute; inset: 3px; border-radius: 2px; background: repeating-linear-gradient(var(--win-dir, 180deg), #23303C 0 5px, transparent 5px 9px); opacity: 0.55; -webkit-mask: linear-gradient(var(--win-mask, 90deg), #000 0 30%, transparent 30%); mask: linear-gradient(var(--win-mask, 90deg), #000 0 30%, transparent 30%); }
+  .ship__funnel { position: absolute; aspect-ratio: 1.5; border-radius: 45% / 50%; background: radial-gradient(ellipse at 50% 50%, #111 0 26%, var(--signal) 27% 62%, #1B232D 63%); box-shadow: 4px 6px 8px rgb(0 0 0 / 0.45); }
+  .ship__fore { position: absolute; display: flex; gap: 10px; pointer-events: none; }
+  .ship__fore i { width: 12px; height: 12px; border-radius: 50%; background: #2A2F36; box-shadow: inset 0 0 0 3px #4A5059, 2px 3px 3px rgb(0 0 0 / 0.4); }
+  .ship__wake { position: absolute; pointer-events: none; z-index: -1; }
+
+  /* desktop: lying across the page, stern left, bow right */
+  @media (min-width: 1000px) {
+    .ship { grid-template-columns: clamp(7rem, 4rem + 5vw, 10rem) minmax(0, 1fr) clamp(6rem, 3rem + 6vw, 10rem); max-width: 84rem; }
+    .ship__stern { grid-column: 1; grid-row: 1; border-radius: 48px 0 0 48px; box-shadow: inset 14px 0 0 var(--hullc), inset 0 14px 0 var(--hullc), inset 0 -14px 0 var(--hullc), inset 16px 0 0 var(--rail), inset 0 16px 0 var(--rail), inset 0 -16px 0 var(--rail); }
+    .ship__hold { grid-column: 2; grid-row: 1; box-shadow: inset 0 14px 0 var(--hullc), inset 0 -14px 0 var(--hullc), inset 0 16px 0 var(--rail), inset 0 -16px 0 var(--rail); }
+    .ship__bow--h { grid-column: 3; grid-row: 1; }
+    .ship__bow--v { display: none; }
+    .deck { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-inline: var(--gap); }
+    .ship__house { inset: 20% 14% 20% 26%; }
+    .ship__wing { top: 6%; bottom: 6%; right: 6%; width: 22%; --win-dir: 180deg; --win-mask: 90deg; }
+    .ship__funnel { left: 36%; top: 50%; translate: 0 -50%; width: 30%; rotate: 90deg; }
+    .ship__fore { right: 9%; top: 50%; translate: 0 -50%; flex-direction: column; }
+    .ship__wake { right: 96%; top: 12%; bottom: 12%; width: 40vw; background: linear-gradient(270deg, rgb(230 240 245 / 0.16), transparent 80%); -webkit-mask: radial-gradient(100% 50% at 100% 50%, #000 40%, transparent 72%); mask: radial-gradient(100% 50% at 100% 50%, #000 40%, transparent 72%); }
+  }
+  /* tablet and phone: bow up, two rows of boxes */
+  @media (max-width: 999.98px) {
+    .ship { grid-template-rows: clamp(5.5rem, 4rem + 6vw, 8rem) auto clamp(6rem, 5rem + 5vw, 8.5rem); max-width: 34rem; }
+    .ship__bow--v { grid-row: 1; }
+    .ship__bow--h { display: none; }
+    .ship__hold { grid-row: 2; box-shadow: inset 14px 0 0 var(--hullc), inset -14px 0 0 var(--hullc), inset 16px 0 0 var(--rail), inset -16px 0 0 var(--rail); }
+    .ship__stern { grid-row: 3; border-radius: 0 0 40px 40px; box-shadow: inset 14px 0 0 var(--hullc), inset -14px 0 0 var(--hullc), inset 0 -14px 0 var(--hullc), inset 16px 0 0 var(--rail), inset -16px 0 0 var(--rail), inset 0 -16px 0 var(--rail); }
+    .deck { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-block: var(--gap); }
+    .ship__house { inset: 14% 20% 28% 20%; }
+    .ship__wing { left: 6%; right: 6%; top: 8%; height: 22%; --win-dir: 90deg; --win-mask: 180deg; }
+    .ship__funnel { left: 50%; top: 56%; translate: -50% -50%; width: 22%; }
+    .ship__fore { top: 9%; left: 50%; translate: -50% 0; }
+    .ship__wake { top: 96%; left: 14%; right: 14%; height: 30vh; background: linear-gradient(180deg, rgb(230 240 245 / 0.16), transparent 80%); -webkit-mask: radial-gradient(50% 100% at 50% 0, #000 40%, transparent 72%); mask: radial-gradient(50% 100% at 50% 0, #000 40%, transparent 72%); }
+  }
+
+  /* ------------------------------------------------------------ a twenty-foot box, from above */
+  .bx { --c: var(--c2); position: relative; aspect-ratio: 2.5; list-style: none; cursor: default; }
+  @media (min-width: 1000px) { .bx { --c: var(--c4); } }
+  /* cell guide: the slot the box drops into */
+  .bx::before { content: ''; position: absolute; inset: -3px; border: 1px dashed rgb(240 230 210 / 0.22); border-radius: 2px; }
+  .bx__shadow { position: absolute; inset: 0; border-radius: 3px; background: rgb(0 0 0 / 0.55); filter: blur(3px); translate: 3px 5px; transition: translate 0.45s var(--ease), filter 0.45s var(--ease), opacity 0.45s var(--ease); }
+  .bx__body { position: absolute; inset: 0; transition: scale 0.45s var(--ease), translate 0.45s var(--ease); transition-delay: 0s; }
+  .bx__roof {
+    position: absolute; inset: 0;
+    display: grid; place-items: center;
+    border-radius: 2px;
+    background:
+      linear-gradient(135deg, rgb(255 255 255 / 0.16), transparent 45%, rgb(0 0 0 / 0.18)),
+      repeating-linear-gradient(90deg, rgb(255 255 255 / 0.08) 0 1px, transparent 1px 7px, rgb(0 0 0 / 0.16) 7px 8px),
+      var(--roof);
+    box-shadow: inset 0 0 0 3px rgb(0 0 0 / 0.28), inset 0 0 0 4px rgb(255 255 255 / 0.08);
+  }
+  /* corner castings */
+  .bx__roof::before {
+    content: ''; position: absolute; inset: 2px;
+    background:
+      linear-gradient(#1A1D21, #1A1D21) top left / 7px 7px no-repeat,
+      linear-gradient(#1A1D21, #1A1D21) top right / 7px 7px no-repeat,
+      linear-gradient(#1A1D21, #1A1D21) bottom left / 7px 7px no-repeat,
+      linear-gradient(#1A1D21, #1A1D21) bottom right / 7px 7px no-repeat;
+    opacity: 0.85;
+  }
+  /* fixed boxes, logo contained: SVGs with only a viewBox have no width of their own */
+  .bx__decal { position: relative; z-index: 1; display: block; box-sizing: border-box; width: 72%; height: 50%; }
+  .bx__logo { display: block; width: 100%; height: 100%; object-fit: contain; }
+  /* dark artwork: a painted cream panel (white plates melt into it too) */
+  .bx--dark .bx__decal, .bx--plate .bx__decal {
+    width: 66%; height: 60%;
+    padding: 0.45em 0.8em; border-radius: 2px;
+    background: linear-gradient(180deg, #F3EEE1, #E6DFCD);
+    box-shadow: 0 0 0 1px rgb(0 0 0 / 0.15), inset 0 -2px 0 rgb(0 0 0 / 0.06);
+  }
+  .bx--dark .bx__logo, .bx--plate .bx__logo { mix-blend-mode: multiply; }
+  .bx--light .bx__logo { filter: drop-shadow(0 1px 0 rgb(0 0 0 / 0.35)); }
+  .bx__no {
+    position: absolute; right: 10px; bottom: 6px; z-index: 1;
+    font-family: var(--font-mono); font-size: clamp(0.5rem, 0.42rem + 0.25vw, 0.62rem); letter-spacing: 0.08em;
+    color: rgb(255 255 255 / 0.55);
+  }
+  .bx--dark .bx__no, .bx--plate .bx__no { color: rgb(255 255 255 / 0.7); }
+  @media (max-width: 1199.98px) { .bx__no { display: none; } }   /* too small to read, and it would touch the logo */
+  .bx--more .bx__roof { background: repeating-linear-gradient(90deg, rgb(255 255 255 / 0.12) 0 1px, transparent 1px 7px, rgb(0 0 0 / 0.1) 7px 8px), var(--roof); }
+  .bx__more { position: relative; z-index: 1; display: grid; justify-items: center; gap: 0.15rem; color: var(--ink-fixed); text-align: center; }
+  .bx__more b { font-family: var(--font-mono); font-weight: 600; font-size: clamp(1.3rem, 0.9rem + 1.6vw, 2.4rem); letter-spacing: -0.04em; line-height: 1; }
+  .bx__more small { font-size: clamp(0.62rem, 0.5rem + 0.3vw, 0.78rem); max-width: 12rem; line-height: 1.2; }
+
+  /* the spreader, waiting above the box (bigger = nearer the camera) */
+  .bx__spreader { position: absolute; inset: -6px; width: calc(100% + 12px); height: calc(100% + 12px); z-index: 2; opacity: 0; scale: 1.45; pointer-events: none; transition: scale 0.32s var(--ease) 0.22s, opacity 0.32s var(--ease) 0.22s; }
+
+  .deck__read { display: flex; align-items: center; gap: 0.7rem; justify-content: center; margin-top: 2rem; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.04em; text-transform: uppercase; color: var(--on-dark-2); min-height: 1.5em; text-align: center; }
+  .deck__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 10px var(--signal); flex: none; }
+
+  /* ------------------------------------------------------------ motion */
+  @media (hover: hover) {
+    :global(html.motion) .bx:not(.bx--more):hover .bx__spreader { opacity: 1; scale: 1; transition-delay: 0s; }
+    :global(html.motion) .bx:not(.bx--more):hover .bx__body { scale: 1.08; translate: -4px -7px; transition-delay: 0.3s; z-index: 3; }
+    :global(html.motion) .bx:not(.bx--more):hover .bx__shadow { translate: 16px 22px; filter: blur(10px); opacity: 0.7; transition-delay: 0.3s; }
+    :global(html.motion) .bx:not(.bx--more):hover { z-index: 3; }
+  }
+  :global(html.motion) .bx.is-up .bx__spreader { opacity: 1; scale: 1; transition-delay: 0s; }
+  :global(html.motion) .bx.is-up .bx__body { scale: 1.08; translate: -4px -7px; transition-delay: 0.3s; }
+  :global(html.motion) .bx.is-up .bx__shadow { translate: 16px 22px; filter: blur(10px); opacity: 0.7; transition-delay: 0.3s; }
+  :global(html.motion) .bx.is-up { z-index: 3; }
+  :global(html.motion) .bx:not(.bx--more) { cursor: grab; }
+
+  @supports (animation-timeline: view()) {
+    /* each box on its own view timeline (row by row as the deck scrolls up), staggered across the row */
+    :global(html.motion) .bx { animation: bx-lower linear both; animation-timeline: view(); animation-range: cover calc(8% + var(--c) * 5%) cover calc(30% + var(--c) * 5%); }
+    :global(html.motion) .bx::before { animation: bx-guide linear both; animation-timeline: view(); animation-range: cover calc(8% + var(--c) * 5%) cover calc(30% + var(--c) * 5%); }
+  }
+  :global(html.motion) .ship--io:not(.is-in) .bx { opacity: 0; scale: 1.4; translate: -18px -28px; }
+  :global(html.motion) .ship--io .bx { transition: opacity 0.5s var(--ease), scale 0.7s var(--ease), translate 0.7s var(--ease); transition-delay: calc(var(--i) * 90ms); }
+  /* the box is lowered from near the camera: big, offset, then settles; its guide lines fade as it lands */
+  @keyframes bx-lower { from { opacity: 0; scale: 1.45; translate: -22px -34px; } 35% { opacity: 1; } to { opacity: 1; scale: 1; translate: 0 0; } }
+  @keyframes bx-guide { from { opacity: 1; } 70% { opacity: 1; } to { opacity: 0.35; } }
+</style>

@@ -1,0 +1,215 @@
+---
+/*
+  Shared illustration library: gradients, patterns and the reusable actors
+  (ship, Helen container, truck, wheel, crane trolley, spreader, barrier, sliding gate).
+  Each actor is a <g> in its own local coordinates, drawn with <use href="#art-…">.
+  Included once per page by the Base layout.
+*/
+const boxColors = ['#B5523B', '#2E4A6B', '#2C7A7B', '#C9963B', '#7A3B3F', '#4F7A4A', '#5D8FB0', '#8A9096'];
+const shipBoxes: Array<{ x: number; y: number; c: string }> = [];
+[170, 310, 450, 590, 730, 870, 1010].forEach((x, i) => {
+  shipBoxes.push({ x, y: 90, c: boxColors[(i * 3) % boxColors.length] });
+  if (x !== 730) shipBoxes.push({ x, y: 40, c: boxColors[(i * 5 + 2) % boxColors.length] });
+});
+const bolts = [0, 72, 144, 216, 288].map((a) => {
+  const r = (a * Math.PI) / 180;
+  return { x: +(Math.sin(r) * 9).toFixed(2), y: +(-Math.cos(r) * 9).toFixed(2) };
+});
+const gateBars = Array.from({ length: 13 }, (_, i) => 8 + i * 24);
+---
+<svg class="art-defs" aria-hidden="true" focusable="false" width="0" height="0">
+  <defs>
+    <linearGradient id="g-sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#D7E4E3" />
+      <stop offset="0.5" stop-color="#ECE9DC" />
+      <stop offset="1" stop-color="#F7DDB6" />
+    </linearGradient>
+    <linearGradient id="g-sea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6E9AA0" />
+      <stop offset="0.35" stop-color="#3F7380" />
+      <stop offset="1" stop-color="#1F4C5C" />
+    </linearGradient>
+    <linearGradient id="g-river" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#86ABAA" />
+      <stop offset="1" stop-color="#4E7F86" />
+    </linearGradient>
+    <linearGradient id="g-hull" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#34454C" />
+      <stop offset="1" stop-color="#1C282D" />
+    </linearGradient>
+    <linearGradient id="g-cab" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#18806A" />
+      <stop offset="1" stop-color="#0B5D4B" />
+    </linearGradient>
+    <linearGradient id="g-glass" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#DCEAEA" />
+      <stop offset="1" stop-color="#8FB2B8" />
+    </linearGradient>
+    <linearGradient id="g-ground" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#DDD3BF" />
+      <stop offset="1" stop-color="#C9BCA3" />
+    </linearGradient>
+    <linearGradient id="g-grass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#A9BC8E" />
+      <stop offset="1" stop-color="#7E9A6A" />
+    </linearGradient>
+    <linearGradient id="g-hill-far" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#C5D1C3" />
+      <stop offset="1" stop-color="#D9DFD2" />
+    </linearGradient>
+    <linearGradient id="g-hill-near" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9FB59C" />
+      <stop offset="1" stop-color="#B9C8B2" />
+    </linearGradient>
+    <radialGradient id="g-sun" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#FCE7B5" />
+      <stop offset="0.35" stop-color="#F8CF85" stop-opacity="0.9" />
+      <stop offset="1" stop-color="#F8CF85" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="g-puff" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#F3EFE6" stop-opacity="0.95" />
+      <stop offset="1" stop-color="#F3EFE6" stop-opacity="0" />
+    </radialGradient>
+
+    <pattern id="p-corr" width="8" height="10" patternUnits="userSpaceOnUse">
+      <rect width="2.2" height="10" fill="#000" opacity="0.13" />
+    </pattern>
+    <pattern id="p-hazard" width="28" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="28" height="28" fill="#E9B13A" />
+      <rect width="14" height="28" fill="#1F2B30" />
+    </pattern>
+    <pattern id="p-truss" width="40" height="36" patternUnits="userSpaceOnUse">
+      <path d="M0 36 L20 0 L40 36" fill="none" stroke="#F5F2EA" stroke-width="3" opacity="0.55" />
+    </pattern>
+    <pattern id="p-shutter" width="10" height="10" patternUnits="userSpaceOnUse">
+      <rect width="10" height="2" fill="#000" opacity="0.18" />
+    </pattern>
+
+    <clipPath id="clip-hull">
+      <path d="M0 140 H1200 L1168 222 Q1156 252 1124 252 H52 Q22 252 12 226 Z" />
+    </clipPath>
+
+    <!-- Container ship: 1200 × 252, funnel rises to y = -70 -->
+    <g id="art-ship">
+      <rect x="134" y="-72" width="4" height="72" fill="#5B666B" />
+      <rect x="120" y="-62" width="32" height="4" fill="#5B666B" />
+      <path d="M66 0 L71 -50 H113 L118 0 Z" fill="#0B5D4B" />
+      <rect x="70" y="-38" width="44" height="9" fill="#F0A202" />
+      <rect x="69" y="-58" width="46" height="9" fill="#1C282D" />
+      <rect x="30" y="0" width="120" height="140" fill="#F2EEE6" />
+      <rect x="122" y="0" width="28" height="140" fill="#DCD5C7" />
+      <rect x="16" y="12" width="148" height="8" fill="#DCD5C7" />
+      <rect x="30" y="20" width="120" height="13" fill="#2B3B42" />
+      {[46, 70, 94, 118].map((y) => [40, 60, 80, 100].map((x) => <rect x={x} y={y} width="12" height="10" fill="#7E99A0" />))}
+      {shipBoxes.map((b) => (
+        <g>
+          <rect x={b.x} y={b.y} width="130" height="50" fill={b.c} />
+          <rect x={b.x} y={b.y} width="130" height="50" fill="url(#p-corr)" />
+          <rect x={b.x} y={b.y} width="130" height="4" fill="#fff" opacity="0.2" />
+          <rect x={b.x + 125} y={b.y} width="5" height="50" fill="#000" opacity="0.16" />
+        </g>
+      ))}
+      <path d="M0 140 H1200 L1168 222 Q1156 252 1124 252 H52 Q22 252 12 226 Z" fill="url(#g-hull)" />
+      <rect x="0" y="224" width="1200" height="30" fill="#9B3B2E" clip-path="url(#clip-hull)" />
+      <rect x="0" y="140" width="1200" height="7" fill="#E9E2D2" />
+      <rect x="0" y="186" width="1200" height="2" fill="#F5F2EA" opacity="0.25" clip-path="url(#clip-hull)" />
+      <circle cx="1128" cy="170" r="7" fill="#121B1F" />
+      <path d="M1138 176 l6 18 l-12 0 z" fill="#121B1F" />
+      <rect x="20" y="128" width="10" height="12" fill="#C9C1B1" />
+    </g>
+
+    <!-- Helen container: 130 × 50 -->
+    <g id="art-box">
+      <rect width="130" height="50" fill="#F0A202" />
+      <rect width="130" height="50" fill="url(#p-corr)" />
+      <rect width="130" height="4" fill="#fff" opacity="0.3" />
+      <rect y="46" width="130" height="4" fill="#000" opacity="0.15" />
+      <path d="M113 6 V44 M121 6 V44" stroke="#10201C" stroke-opacity="0.45" stroke-width="2" />
+      <rect x="0.75" y="0.75" width="128.5" height="48.5" fill="none" stroke="#10201C" stroke-width="1.5" />
+      <text x="56" y="29" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="15" font-weight="600" letter-spacing="2" fill="#10201C">HELEN</text>
+      <text x="56" y="41" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="6.5" letter-spacing="1" fill="#10201C" opacity="0.75">HTIU 000186 4</text>
+    </g>
+
+    <!-- Prime mover and skeletal trailer: 370 × 150 (wheels drawn separately) -->
+    <g id="art-truck">
+      <rect x="0" y="100" width="226" height="14" fill="#2F3538" />
+      <rect x="0" y="114" width="226" height="4" fill="#1E2326" />
+      <rect x="4" y="96" width="9" height="4" fill="#F0A202" />
+      <rect x="213" y="96" width="9" height="4" fill="#F0A202" />
+      <path d="M2 116 H108 V108 Q108 104 104 104 H6 Q2 104 2 108 Z" fill="#262C2F" />
+      <rect x="170" y="114" width="6" height="26" fill="#4A5155" />
+      <rect x="164" y="138" width="18" height="4" fill="#4A5155" />
+      <rect x="0" y="104" width="4" height="10" fill="#B5523B" />
+      <rect x="214" y="104" width="36" height="10" fill="#2F3538" />
+      <rect x="236" y="104" width="132" height="14" fill="#2F3538" />
+      <path d="M240 118 a25 25 0 0 1 50 0Z" fill="#161B1D" />
+      <path d="M310 118 a25 25 0 0 1 50 0Z" fill="#161B1D" />
+      <path d="M244 104 V36 Q244 14 266 14 H352 Q370 14 370 32 V104 Z" fill="url(#g-cab)" />
+      <path d="M300 28 H352 Q358 28 358 34 V62 H300 Z" fill="url(#g-glass)" />
+      <path d="M309 30 H322 L306 60 H300 V44 Z" fill="#fff" opacity="0.35" />
+      <rect x="250" y="28" width="40" height="30" rx="3" fill="url(#g-glass)" opacity="0.9" />
+      <path d="M296 24 V104" stroke="#083F33" stroke-width="2" />
+      <rect x="244" y="72" width="126" height="7" fill="#F0A202" />
+      <text x="330" y="96" text-anchor="middle" font-family="IBM Plex Mono, monospace" font-size="11" font-weight="600" letter-spacing="1.5" fill="#F5F2EA">HELEN</text>
+      <rect x="364" y="80" width="8" height="26" fill="#C9CED0" />
+      <rect x="366" y="84" width="6" height="8" fill="#FCE3A8" />
+      <rect x="358" y="104" width="16" height="12" fill="#1E2326" />
+      <rect x="272" y="9" width="8" height="5" fill="#F0A202" />
+      <rect x="302" y="9" width="8" height="5" fill="#F0A202" />
+      <rect x="332" y="9" width="8" height="5" fill="#F0A202" />
+      <rect x="370" y="34" width="5" height="24" fill="#1E2326" />
+      <rect x="248" y="-10" width="8" height="48" fill="#A7AFB2" />
+      <rect x="246" y="-13" width="12" height="5" fill="#5D6468" />
+      <rect x="262" y="98" width="38" height="14" rx="6" fill="#B7BDB9" />
+      <rect x="300" y="110" width="22" height="4" fill="#1E2326" />
+    </g>
+
+    <!-- Wheel, centred on 0,0, radius 22 -->
+    <g id="art-wheel">
+      <circle r="22" fill="#1E2326" />
+      <circle r="13.5" fill="#AEB5B2" />
+      <circle r="6" fill="#5D6468" />
+      {bolts.map((b) => <circle cx={b.x} cy={b.y} r="1.9" fill="#5D6468" />)}
+      <rect x="-1.6" y="-21.5" width="3.2" height="5" fill="#3A4145" />
+    </g>
+
+    <!-- Crane trolley with operator cab: 80 × 30 (+ cab below) -->
+    <g id="art-trolley">
+      <circle cx="12" cy="0" r="5" fill="#1F2B30" />
+      <circle cx="68" cy="0" r="5" fill="#1F2B30" />
+      <rect width="80" height="30" rx="3" fill="#2F3538" />
+      <rect x="4" y="4" width="72" height="6" fill="#F0A202" opacity="0.9" />
+      <rect x="54" y="30" width="26" height="24" fill="#F2EEE6" />
+      <rect x="58" y="35" width="18" height="11" fill="#7E99A0" />
+    </g>
+
+    <!-- Spreader: 150 × 20 -->
+    <g id="art-spreader">
+      <rect y="4" width="150" height="12" fill="#2F3538" />
+      <rect x="0" y="12" width="12" height="8" fill="#E9B13A" />
+      <rect x="138" y="12" width="12" height="8" fill="#E9B13A" />
+      <rect x="60" y="0" width="30" height="6" fill="#2F3538" />
+      <circle cx="75" cy="1" r="3" fill="#F0A202" />
+    </g>
+
+    <!-- Boom barrier arm: 380 × 14 -->
+    <g id="art-barrier">
+      <rect width="380" height="14" rx="7" fill="#F5F2EA" stroke="#1F2B30" stroke-width="2" />
+      {[20, 100, 180, 260, 340].map((x) => <rect x={x} y="1" width="40" height="12" fill="#B5523B" />)}
+    </g>
+
+    <!-- Sliding factory gate: 320 × 130 -->
+    <g id="art-fgate">
+      <rect width="320" height="10" fill="#2F3538" />
+      <rect y="120" width="320" height="10" fill="#2F3538" />
+      {gateBars.map((x) => <rect x={x} y="10" width="5" height="110" fill="#3D4549" />)}
+      <path d="M0 125 L320 5" stroke="#3D4549" stroke-width="5" />
+      <circle cx="20" cy="132" r="6" fill="#1E2326" />
+      <circle cx="300" cy="132" r="6" fill="#1E2326" />
+    </g>
+  </defs>
+</svg>
+
+<style>
+  .art-defs { position: absolute; width: 0; height: 0; overflow: hidden; pointer-events: none; }
+</style>

@@ -1,0 +1,134 @@
+---
+import PartnersHead from './PartnersHead.astro';
+import Roof from './Roof.astro';
+import { boxes, more } from './parts';
+/*
+  Lab partners round 2 · 5 "The climb". The journey's drone starts a metre above one client's box and climbs.
+  Scroll (the stage is pinned) and the camera pulls up: the one box, then the sixteen in their block of the stacking
+  yard, then the whole terminal from the journey's own overhead map (map-1), the quay, the road and the sea, while a
+  counter runs from 1 client to 450+ importers. The client boxes sit exactly on the yard's painted boxes (stacks 2-5,
+  rows 3-6 of map-1-1536), so at the top of the climb they are simply part of the port.
+  A blurred copy of the map fades in while the camera is close (depth of field), so the upscaled photo never shows.
+  Reduced motion or no JS: a plain block of the sixteen boxes, not pinned.
+*/
+/* map-1-1536 is 1538 x 1024; yard stacks (left x, width 132) and rows (top y, height 23) measured on it */
+const MW = 1538, MH = 1024;
+const stackX = [660, 799, 940, 1078];
+const rowTop = (r: number) => 68 + 24.2 * r;
+const place = boxes.map((_, i) => ({ x: stackX[i % 4], y: rowTop(2 + Math.floor(i / 4)), w: 132, h: 23 }));
+---
+<section class="clv" aria-labelledby="cl-title" data-cl data-place={JSON.stringify(place)} data-mw={MW} data-mh={MH}>
+  <div class="wrap"><PartnersHead id="cl-title" /></div>
+
+  <div class="cl__track">
+    <div class="cl__stage">
+      <ul class="cl__grid" aria-label="Clients">
+        {boxes.map((b) => <li class="cl__cell"><Roof box={b} /></li>)}
+      </ul>
+
+      <div class="cl__view" aria-hidden="true">
+        <div class="cl__world" data-cl-world style={`width:${MW}px;height:${MH}px`}>
+          <img class="cl__map" src="/images/drone/map-1-1536.webp" width={MW} height={MH} alt="" decoding="async" />
+          <img class="cl__map cl__map--soft" src="/images/drone/map-1-1024.webp" width={MW} height={MH} alt="" decoding="async" />
+          {boxes.map((b, i) => (
+            <span class="cl__box" style={`left:${place[i].x}px;top:${place[i].y}px;width:${place[i].w}px;height:${place[i].h}px`}><Roof box={b} decor /></span>
+          ))}
+        </div>
+        <div class="cl__hud">
+          <span class="cl__n" data-cl-n>1</span>
+          <span class="cl__l" data-cl-l>client, one box</span>
+        </div>
+        <p class="cl__alt" data-cl-alt>Altitude 4 m</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  const motion = document.documentElement.classList.contains('motion');
+  if (motion) document.querySelectorAll<HTMLElement>('[data-cl]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.cl__track')!;
+    const stage = root.querySelector<HTMLElement>('.cl__stage')!;
+    const world = root.querySelector<HTMLElement>('[data-cl-world]')!;
+    const soft = root.querySelector<HTMLElement>('.cl__map--soft')!;
+    const nEl = root.querySelector<HTMLElement>('[data-cl-n]')!, lEl = root.querySelector<HTMLElement>('[data-cl-l]')!, altEl = root.querySelector<HTMLElement>('[data-cl-alt]')!;
+    const place: { x: number; y: number; w: number; h: number }[] = JSON.parse(root.dataset.place!);
+    const MW = Number(root.dataset.mw), MH = Number(root.dataset.mh);
+    root.classList.add('is-live');
+
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--header-h)';
+    document.body.append(probe);
+    const smooth = (t: number) => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+    const b0 = place[0];
+    const blk = { x: place[0].x, y: place[0].y, w: place[3].x + place[3].w - place[0].x, h: place[15].y + place[15].h - place[0].y };
+
+    let raf = 0;
+    const frame = () => {
+      raf = 0;
+      const sw = stage.clientWidth, sh = stage.clientHeight;
+      const span = Math.max(1, track.offsetHeight - sh);
+      const q = Math.min(1, Math.max(0, (probe.offsetHeight - track.getBoundingClientRect().top) / span));
+      // three framings: one box, the block of sixteen, the whole terminal
+      const f0 = { s: Math.min((sw * (sw < 700 ? 0.88 : 0.6)) / b0.w, (sh * 0.5) / b0.h), cx: b0.x + b0.w / 2, cy: b0.y + b0.h / 2 };
+      const f1 = { s: Math.min((sw * 0.9) / blk.w, (sh * 0.62) / blk.h), cx: blk.x + blk.w / 2, cy: blk.y + blk.h / 2 };
+      const f2 = { s: sw < 700 ? (sw * 1.6) / MW : Math.max(sw / MW, sh / MH) * 1.02, cx: sw < 700 ? 820 : MW * 0.55, cy: sw < 700 ? 200 : MH * 0.42 };
+      let s, cx, cy;
+      if (q < 0.5) {
+        const t = smooth((q - 0.1) / 0.4);
+        s = Math.exp(lerp(Math.log(f0.s), Math.log(f1.s), t)); cx = lerp(f0.cx, f1.cx, t); cy = lerp(f0.cy, f1.cy, t);
+      } else {
+        const t = smooth((q - 0.62) / 0.33);
+        s = Math.exp(lerp(Math.log(f1.s), Math.log(f2.s), t)); cx = lerp(f1.cx, f2.cx, t); cy = lerp(f1.cy, f2.cy, t);
+      }
+      // never show the edge of the map tile: keep the view inside it
+      const hw = sw / 2 / s, hh = sh / 2 / s;
+      if (hw * 2 <= MW) cx = Math.min(MW - hw, Math.max(hw, cx)); else cx = MW / 2;
+      if (hh * 2 <= MH) cy = Math.min(MH - hh, Math.max(hh, cy)); else cy = MH / 2;
+      world.style.transform = `translate(${(sw / 2 - cx * s).toFixed(1)}px,${(sh / 2 - cy * s).toFixed(1)}px) scale(${s.toFixed(4)})`;
+      // depth of field: close up, the photo is upscaled, so a soft copy covers it
+      soft.style.opacity = smooth((s / f1.s - 1.2) / 1.6).toFixed(3);
+      // the counter: boxes in view, then the year's importers
+      const vx0 = cx - sw / 2 / s, vx1 = cx + sw / 2 / s, vy0 = cy - sh / 2 / s, vy1 = cy + sh / 2 / s;
+      const inView = place.slice(0, 15).filter((p) => p.x + p.w * 0.6 > vx0 && p.x + p.w * 0.4 < vx1 && p.y + p.h * 0.6 > vy0 && p.y + p.h * 0.4 < vy1).length;
+      const tY = smooth((q - 0.66) / 0.3);
+      if (tY > 0) { nEl.textContent = `${Math.round(lerp(15, 450, tY))}${tY >= 1 ? '+' : ''}`; lEl.textContent = 'importers cleared at Chattogram in the last year'; }
+      else if (q < 0.12) { nEl.textContent = '1'; lEl.textContent = 'client, one box'; }
+      else { nEl.textContent = String(Math.max(1, inView)); lEl.textContent = inView <= 1 ? 'client, one box' : 'clients in this block of the yard'; }
+      altEl.textContent = `Altitude ${Math.round(4 * (f0.s / s))} m`;
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(frame); };
+    addEventListener('scroll', kick, { passive: true });
+    new ResizeObserver(kick).observe(stage);
+    frame();
+  });
+</script>
+
+<style>
+  .clv { --band: #0E1628; background: var(--band); padding-top: clamp(4rem, 2.5rem + 5vw, 7.5rem); overflow: clip; }
+  :global([data-theme='dark']) .clv { --band: #0A1120; }
+
+  /* static: the sixteen boxes in a block */
+  .cl__stage { padding: 0 var(--gutter) clamp(4rem, 3rem + 3vw, 6rem); max-width: var(--max); margin-inline: auto; }
+  .cl__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  @media (min-width: 800px) { .cl__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .cl__cell { position: relative; aspect-ratio: 5.74; list-style: none; filter: drop-shadow(2px 4px 3px rgb(0 0 0 / 0.5)); }
+  .cl__view { display: none; }
+
+  /* live: pinned under the header for three screens of climb */
+  .clv.is-live .cl__track { height: calc(100svh - var(--header-h) + 300svh); }
+  .clv.is-live .cl__stage { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); max-width: none; padding: 0; overflow: hidden; background: #0F4C55; }
+  .clv.is-live .cl__grid { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .clv.is-live .cl__view { display: block; position: absolute; inset: 0; }
+  .cl__world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+  .cl__map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .cl__map--soft { filter: blur(3px) saturate(0.9); opacity: 0; }
+  .cl__box { position: absolute; filter: drop-shadow(0.6px 1px 0.8px rgb(0 0 0 / 0.55)); }
+  /* vignette, like the drone camera */
+  .cl__view::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(120% 90% at 50% 50%, transparent 55%, rgb(5 10 20 / 0.55)); }
+  .cl__hud { position: absolute; left: var(--gutter); top: clamp(1rem, 0.6rem + 1.5vw, 2rem); z-index: 1; display: grid; gap: 0.25rem; padding: 0.9rem 1.2rem 1rem; border-radius: 12px; background: rgb(10 18 34 / 0.72); backdrop-filter: blur(8px); color: var(--on-dark); max-width: min(22rem, 80vw); }
+  .cl__n { font-family: var(--font-mono); font-size: clamp(2.6rem, 1.6rem + 4vw, 5rem); line-height: 0.9; letter-spacing: -0.05em; color: var(--signal); font-variant-numeric: tabular-nums; }
+  .cl__l { font-size: var(--step--1); color: var(--on-dark-2); }
+  .cl__alt { position: absolute; right: var(--gutter); bottom: 1rem; z-index: 1; font-family: var(--font-mono); font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(243 238 226 / 0.8); text-shadow: 0 1px 3px rgb(0 0 0 / 0.8); }
+</style>

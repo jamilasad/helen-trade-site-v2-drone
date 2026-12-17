@@ -1,0 +1,41 @@
+---
+/*
+  Lab: idea 1 ("Stowed") in place, to judge the hand-off. Not linked from the site.
+  The products section loads the journey's own ship and it sails off to the right; the real Journey follows and opens
+  on that ship sailing in from the left, with the real Services after it (the journey hands off to its road).
+  Nothing in Journey, drone.ts or Services is changed: this page only puts the lab section in front of them.
+*/
+import Base from '../../layouts/Base.astro';
+import ShipStow from '../../components/lab/products/ShipStow.astro';
+import Journey from '../../components/Journey.astro';
+import Services from '../../components/Services.astro';
+---
+<Base title="Lab · Stowed into the journey" description="Design lab: the products section loading the journey's ship.">
+  <div class="lab-intro wrap">
+    <p class="eyebrow">Design lab · idea 1 in place</p>
+    <h1>Stowed, then straight into the journey</h1>
+    <p>Scroll: the sixteen boxes go aboard, the ship casts off, and the journey below opens on it arriving at Chattogram. The other four ideas are on <a href="/lab/products-2/">the round 2 page</a>.</p>
+  </div>
+  <section class="lab-band" aria-label="What we clear">
+    <ShipStow />
+  </section>
+  <Journey />
+  <Services />
+</Base>
+
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) clamp(2rem, 1.5rem + 2vw, 3.5rem); display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-4); line-height: 1; letter-spacing: -0.035em; font-weight: 500; }
+  .lab-intro p { color: var(--ink-2); max-width: 44rem; }
+  .lab-band {
+    --band: #0E1628;
+    --hair: rgb(243 238 226 / 0.13);
+    background: var(--band); color: var(--on-dark);
+    padding-block: clamp(3rem, 2rem + 4vw, 6rem) 0;
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .lab-band { --band: #0A1120; }
+  .lab-band :global(.eyebrow) { color: var(--signal); }
+  .lab-band :global(.confirm) { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  .lab-band :global(:focus-visible) { outline-color: var(--signal); }
+</style>

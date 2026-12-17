@@ -1,0 +1,187 @@
+---
+/*
+  Lab stations-1, "Four stops": the camera goes after the truck.
+  It opens on the services road's last frame (RoadCopy, joined live by engine.ts): the truck has just driven out to
+  the right. The drone goes after it: the road speeds up under the camera and streaks (a motion-blurred copy of the
+  strip), and at full speed the frame whips into the first station, which decelerates into place from the right and
+  sharpens. Each of the four licensed stations is a stop: a slow push-in on its photograph with a location super in
+  the lower third (station, place, licence number, year). Whip, next stop. After the fourth the stops become the
+  section itself: the last photograph closes down into the bottom band and the other three whip back into their
+  bands above it: four letterbox bands, one per station, each carrying its licence row, under the heading.
+  Without motion this is the plain layout: heading, four photo bands, the caveat.
+  Photographs: the existing station pictures (stn-*), plus horizontally motion-blurred copies (scripts/lab_stations.py blur).
+*/
+import { stations } from '../../../data/site';
+import RoadCopy from './RoadCopy.astro';
+
+const KIND: Record<string, string> = { chattogram: 'Seaport', 'dhaka-airport': 'Air cargo', 'icd-kamalapur': 'Rail container depot', pangaon: 'River container terminal' };
+// where each photograph's subject sits (fractions of the frame), used for crops
+const FOCUS: Record<string, [number, number]> = { chattogram: [0.42, 0.62], 'dhaka-airport': [0.55, 0.62], 'icd-kamalapur': [0.5, 0.6], pangaon: [0.62, 0.52] };
+const pad = (i: number) => String(i + 1).padStart(2, '0');
+const cfg = stations.map((s) => FOCUS[s.slug] ?? [0.5, 0.5]);
+---
+<section class="fs" id="stations" aria-labelledby="fs-title" data-focus={JSON.stringify(cfg)}>
+  <div class="fs__body" data-st-body>
+    <div class="fs__sticky" data-st-sticky>
+      <div class="fs__scene" aria-hidden="true">
+        <RoadCopy blur />
+        {stations.map((s, i) => (
+          <div class="fs__shot" data-fs-shot={i}>
+            <picture>
+              <source type="image/avif" data-srcset={`/images/stn-${s.slug}-1280.avif`} />
+              <img class="fs__img" data-src={`/images/stn-${s.slug}-1280.webp`} width="1280" height="853" alt="" decoding="async" />
+            </picture>
+            <img class="fs__img fs__img--blur" data-src={`/images/lab/stations/stn-${s.slug}-blur.webp`} width="1280" height="853" alt="" decoding="async" />
+          </div>
+        ))}
+        <i class="fs__grade" data-fs-grade></i>
+        {stations.map((s, i) => (
+          <div class="fs__super" data-fs-super={i}>
+            <span class="fs__super-k mono">{pad(i)} / 0{stations.length} · {KIND[s.slug]}</span>
+            <strong>{s.name}</strong>
+            <span class="fs__super-place">{s.place}</span>
+            <span class="fs__super-lic mono">Licence <b>{s.licence}</b> · since {s.since}</span>
+          </div>
+        ))}
+        <p class="fs__chip mono" data-fs-chip>Where we work<span class="fs__chipx"> · four licensed stations</span></p>
+        <p class="fs__count mono" data-fs-count><b>01</b> / 0{stations.length}</p>
+      </div>
+
+      <div class="fs__final" data-fs-final>
+        <header class="fs__head" data-fs-head>
+          <p class="eyebrow">Where we work</p>
+          <h2 id="fs-title">Licensed at four customs stations.</h2>
+          <p class="fs__lede">Every licence number is printed here so you can check it. Licences in Bangladesh are issued per customs station.</p>
+        </header>
+        <ol class="fs__rows">
+          {stations.map((s, i) => (
+            <li class="fs__row" data-fs-row={i}>
+              <span class="fs__rowpic"><picture>
+                <source type="image/avif" srcset={`/images/stn-${s.slug}-960.avif 960w, /images/stn-${s.slug}-1280.avif 1280w`} sizes="100vw" />
+                <img src={`/images/stn-${s.slug}-960.webp`} srcset={`/images/stn-${s.slug}-960.webp 960w, /images/stn-${s.slug}-1280.webp 1280w`} sizes="100vw" width="1280" height="853" alt="" loading="lazy" decoding="async"
+                  style={`object-position:${cfg[i][0] * 100}% ${cfg[i][1] * 100}%`} />
+              </picture></span>
+              <a class="fs__rowlink" href={`/where-we-work/${s.slug}/`}>
+                <span class="fs__no mono">{pad(i)}</span>
+                <span class="fs__who"><span class="fs__name">{s.name}</span><span class="fs__place">{s.place} · {KIND[s.slug]}</span></span>
+                <span class="fs__lic"><span class="fs__k mono">Licence no.</span><b class="mono">{s.licence}</b></span>
+                <span class="fs__since"><span class="fs__k mono">Since</span><b class="mono">{s.since}</b></span>
+              </a>
+            </li>
+          ))}
+        </ol>
+        <p class="fs__note" data-fs-note>
+          <span class="confirm">confirm all</span>
+          Numbers are read from the Chattogram and Dhaka customs agents’ association lists and must be checked against Helen’s licence papers before launch. AIN to be added.
+          <a class="link-arrow" href="/where-we-work/">Stations, routes and offices</a>
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { initFourStops } from './fourstops';
+  initFourStops();
+</script>
+
+<style>
+  /* ---------- plain layout (no motion): heading, four photo bands, caveat ---------- */
+  .fs { background: var(--night); color: var(--on-dark); padding-block: var(--section); }
+  .fs__scene, .fs__count, .fs__chip { display: none; }
+  .fs__final { max-width: var(--max); margin-inline: auto; padding-inline: var(--gutter); display: grid; gap: clamp(1.5rem, 1rem + 2vw, 2.5rem); }
+  .fs__head { display: grid; gap: 0.8rem 2rem; }
+  .fs__head .eyebrow { color: var(--signal); }
+  .fs__head h2 { font-size: var(--step-3); line-height: 1.02; letter-spacing: var(--tracking-display); font-weight: 500; max-width: 18ch; }
+  .fs__lede { color: var(--on-dark-2); font-size: var(--step-1); line-height: 1.4; max-width: 36rem; }
+  @media (min-width: 900px) { .fs__head { grid-template-columns: 1fr 1fr; align-items: end; } .fs__head .eyebrow { grid-column: 1 / -1; } }
+  .fs__rows { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  .fs__row { position: relative; min-height: clamp(7.5rem, 6rem + 5vw, 10rem); border-radius: 6px; overflow: hidden; background: #111c19; }
+  .fs__rowpic, .fs__rowpic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+  .fs__row::after { content: ''; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(90deg, rgb(6 12 10 / 0.86), rgb(6 12 10 / 0.6) 46%, rgb(6 12 10 / 0.25) 75%, rgb(6 12 10 / 0.55)); }
+  .fs__rowlink {
+    position: relative; z-index: 1; height: 100%; min-height: inherit; display: grid; align-items: center; gap: 0.4rem 1.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto auto; padding: 1rem clamp(1rem, 0.5rem + 2vw, 2.5rem);
+    color: var(--on-dark); text-decoration: none;
+  }
+  .fs__rowlink:hover .fs__name { text-decoration: underline; text-underline-offset: 0.15em; }
+  .fs__rowlink:focus-visible { outline: 2px solid var(--signal); outline-offset: -4px; }
+  .fs__no { color: var(--signal); font-size: 0.85rem; letter-spacing: 0.08em; align-self: center; }
+  .fs__who { display: grid; gap: 0.25rem; }
+  .fs__name { font-size: var(--step-2); line-height: 1.05; letter-spacing: -0.02em; text-shadow: 0 2px 16px rgb(0 0 0 / 0.5); }
+  .fs__place { color: var(--on-dark-2); font-size: var(--step--1); }
+  .fs__lic, .fs__since { display: grid; gap: 0.2rem; justify-items: end; text-align: right; }
+  .fs__lic b { font-size: clamp(1.5rem, 1.1rem + 1.3vw, 2.4rem); font-weight: 600; letter-spacing: 0.02em; color: #fff; }
+  .fs__since b { font-size: var(--step-1); font-weight: 400; color: var(--on-dark); }
+  .fs__k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--on-dark-2); }
+  .fs__note { color: var(--on-dark-2); font-size: var(--step--1); line-height: 1.5; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.6rem; }
+  .fs__note .confirm { margin: 0; color: var(--on-dark-2); border-color: var(--on-dark-2); }
+  .fs__note .link-arrow { color: var(--signal); min-height: 0; }
+  @media (max-width: 699px) {
+    .fs__rowlink { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'no who who' 'no lic since'; align-content: center; gap: 0.5rem 0.9rem; }
+    .fs__no { grid-area: no; align-self: start; padding-top: 0.25rem; }
+    .fs__who { grid-area: who; }
+    .fs__lic { grid-area: lic; justify-items: start; text-align: left; }
+    .fs__since { grid-area: since; }
+    .fs__name { font-size: 1.3rem; }
+  }
+
+  /* ---------- motion: one pinned stage ---------- */
+  :global(html.motion) .fs.is-pinned { padding-block: 0; position: relative; z-index: 1; }
+  :global(html.motion) .fs.is-pinned.is-joined { background: transparent; }
+  :global(html.motion) .fs.is-pinned .fs__body { height: calc(var(--st-vh, 7) * 100svh); position: relative; }
+  :global(html.motion) .fs.is-pinned .fs__sticky { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; background: #0b1311; box-shadow: 0 calc(-1 * var(--header-h)) 0 0 #0b1311; }
+  :global(html.motion) .fs.is-pinned .fs__scene { display: block; position: absolute; inset: 0; overflow: hidden; }
+  .fs__shot { position: absolute; inset: 0; overflow: hidden; opacity: 0; will-change: transform, opacity; }
+  .fs__img { position: absolute; left: 0; top: 0; width: 1280px; height: 853px; max-width: none; display: block; transform-origin: 0 0; will-change: transform; }
+  .fs__img--blur { opacity: 0; }
+  /* night: the golden-hour photographs come down a little so the cut from the night road isn't a flash */
+  :global([data-theme='dark']) .fs__img { filter: brightness(0.8) saturate(0.9); }
+  .fs__grade { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(0deg, rgb(4 9 8 / 0.82), rgb(4 9 8 / 0.2) 42%, transparent 60%), linear-gradient(90deg, rgb(4 9 8 / 0.45), transparent 55%); }
+  .fs__super {
+    position: absolute; left: var(--gutter); bottom: clamp(1.5rem, 1rem + 3vw, 3.5rem); max-width: min(34rem, calc(100% - 2 * var(--gutter)));
+    display: grid; gap: 0.35rem; opacity: 0; will-change: transform, opacity; color: var(--on-dark);
+  }
+  .fs__super-k { color: var(--signal); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; }
+  .fs__super strong { font-weight: 500; font-size: clamp(2rem, 1.2rem + 3vw, 4.2rem); line-height: 1; letter-spacing: var(--tracking-display); text-shadow: 0 2px 30px rgb(0 0 0 / 0.55); }
+  .fs__super-place { color: var(--on-dark-2); font-size: var(--step-1); }
+  .fs__super-lic { margin-top: 0.4rem; font-size: clamp(0.95rem, 0.8rem + 0.4vw, 1.15rem); letter-spacing: 0.04em; color: var(--on-dark-2); }
+  .fs__super-lic b { color: #fff; font-weight: 600; font-size: 1.35em; letter-spacing: 0.03em; }
+  :global(html.motion) .fs.is-pinned .fs__chip {
+    display: block; position: absolute; left: var(--gutter); top: clamp(1rem, 0.7rem + 1vw, 1.6rem); margin: 0; opacity: 0;
+    font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-dark-2); text-shadow: 0 1px 10px rgb(0 0 0 / 0.6);
+  }
+  :global(html.motion) .fs.is-pinned .fs__count {
+    display: block; position: absolute; right: var(--gutter); top: clamp(1rem, 0.7rem + 1vw, 1.6rem); margin: 0; opacity: 0;
+    font-size: 0.85rem; letter-spacing: 0.1em; color: var(--on-dark-2); text-shadow: 0 1px 10px rgb(0 0 0 / 0.6);
+  }
+  .fs__count b { color: var(--signal); font-weight: 600; }
+
+  /* the final layout sits on the stage; the bands' pictures are the stage's own shots (clipped to each band) */
+  :global(html.motion) .fs.is-pinned .fs__final {
+    position: absolute; inset: 0; max-width: none; margin: 0; padding: clamp(1rem, 0.6rem + 1.5vw, 2rem) 0 clamp(0.8rem, 0.5rem + 1vw, 1.4rem);
+    grid-template-rows: auto minmax(0, 1fr) auto; gap: clamp(0.8rem, 0.4rem + 1vw, 1.4rem); pointer-events: none;
+  }
+  :global(html.motion) .fs.is-pinned .fs__head, :global(html.motion) .fs.is-pinned .fs__note { padding-inline: var(--gutter); opacity: 0; will-change: transform, opacity; }
+  :global(html.motion) .fs.is-pinned .fs__head h2 { font-size: clamp(1.9rem, 1.2rem + 2.4vw, 3.4rem); }
+  :global(html.motion) .fs.is-pinned .fs__lede { font-size: clamp(1rem, 0.9rem + 0.4vw, 1.25rem); }
+  :global(html.motion) .fs.is-pinned .fs__rows { grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; min-height: 0; }
+  :global(html.motion) .fs.is-pinned .fs__row { min-height: 0; border-radius: 0; background: none; overflow: visible; }
+  :global(html.motion) .fs.is-pinned .fs__rowpic { display: none; }
+  :global(html.motion) .fs.is-pinned .fs__row::after { opacity: var(--scrim, 0); }
+  :global(html.motion) .fs.is-pinned .fs__rowlink { opacity: 0; will-change: transform, opacity; padding-block: 0.4rem; }
+  :global(html.motion) .fs.is-pinned.is-end .fs__rowlink, :global(html.motion) .fs.is-pinned.is-end .fs__note { pointer-events: auto; }
+  @media (max-width: 699px) {
+    .fs__chipx { display: none; }
+    :global(html.motion) .fs.is-pinned .fs__head { gap: 0.45rem; }
+    :global(html.motion) .fs.is-pinned .fs__head h2 { font-size: 1.65rem; }
+    :global(html.motion) .fs.is-pinned .fs__lede { font-size: 0.92rem; line-height: 1.35; }
+    :global(html.motion) .fs.is-pinned .fs__note { font-size: 0.78rem; line-height: 1.35; }
+    :global(html.motion) .fs.is-pinned .fs__name { font-size: 1.15rem; }
+    :global(html.motion) .fs.is-pinned .fs__lic b { font-size: 1.25rem; }
+    :global(html.motion) .fs.is-pinned .fs__since b { font-size: 1rem; }
+    :global(html.motion) .fs.is-pinned .fs__place { font-size: 0.78rem; }
+    :global(html.motion) .fs.is-pinned .fs__rowlink { gap: 0.25rem 0.8rem; padding-inline: var(--gutter); }
+    .fs__super strong { font-size: 2rem; }
+  }
+</style>

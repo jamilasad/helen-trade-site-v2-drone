@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import LabFrame from '../../components/lab/stations/LabFrame.astro';
+import RouteLights from '../../components/lab/stations/RouteLights.astro';
+/* Lab: services → stations, version 3 further (3c). Notes: IDEAS-stations-transition.md. Not linked from the site. */
+---
+<Base title="Lab · Services to stations · 3c Postcards" description="Design lab: the services road's truck becomes a light, runs to the Dhaka office, and the four licensed stations show on the whole country at night.">
+  <LabFrame k="3c" title="Postcards"
+    intro="The same opening: the truck becomes a light and runs to the Dhaka office. Then the drone visits the four stations in turn; at each one its photograph opens out of the light like a postcard and folds back to a thumbnail on the map. It ends on the whole country with the four thumbnails, which open the station card."
+    how="Scroll slowly from the services road (the button skips most of it). Station marks work once the scene settles. The night view and the station photographs are generated and illustrative.">
+    <RouteLights variant="postcards" />
+  </LabFrame>
+</Base>

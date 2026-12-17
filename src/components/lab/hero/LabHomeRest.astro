@@ -1,0 +1,48 @@
+---
+/*
+  Hero lab: everything the home page shows under its hero, in the same order as src/pages/index.astro, so each hero
+  variant can be judged by scrolling on into the real page. Only the hero (and the crane statement that belongs to the
+  current hero, HeroStatement) is left out. The products band style is copied from index.astro.
+  Keep in step with index.astro by hand; this file only imports the shared sections, it changes none of them.
+*/
+import ProofStrip from '../../ProofStrip.astro';
+import Clients from '../../Clients.astro';
+import StowUnfold from '../products/StowUnfold.astro';
+import Journey from '../../Journey.astro';
+import Services from '../../Services.astro';
+import ClientWords from '../../ClientWords.astro';
+import Stations from '../../Stations.astro';
+import AboutTeaser from '../../AboutTeaser.astro';
+import Guide from '../../Guide.astro';
+import Contact from '../../Contact.astro';
+import RouteLine from '../../RouteLine.astro';
+---
+<RouteLine id="a" h={150} d="M260 0C260 70 500 30 610 85S760 140 720 150" pin={[720, 150]} />
+<ProofStrip />
+<Clients />
+<section class="products" id="what-we-clear" aria-labelledby="su-title">
+  <StowUnfold />
+</section>
+<Journey handin />
+<Services />
+<ClientWords />
+<Stations />
+<AboutTeaser />
+<Guide />
+<RouteLine id="c" h={140} d="M480 0C500 70 720 30 820 85S980 130 1010 140" pin={[1010, 140]} end="flat" />
+<Contact />
+
+<style>
+  .products {
+    --band: #0A1222;
+    --hair: rgb(243 238 226 / 0.13);
+    margin-top: calc(var(--hull) * -1);
+    padding-block: calc(var(--hull) + clamp(3rem, 2rem + 4vw, 6rem)) 0;
+    background: var(--band); color: var(--on-dark);
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .products { --band: #070D1A; }
+  .products :global(.eyebrow) { color: var(--signal); }
+  .products :global(.confirm) { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  .products :global(:focus-visible) { outline-color: var(--signal); }
+</style>

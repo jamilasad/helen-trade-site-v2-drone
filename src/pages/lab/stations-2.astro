@@ -1,0 +1,13 @@
+---
+import Base from '../../layouts/Base.astro';
+import LabFrame from '../../components/lab/stations/LabFrame.astro';
+import FirstLight from '../../components/lab/stations/FirstLight.astro';
+/* Lab: services → stations, concept 2. Notes: IDEAS-stations-transition.md. Not linked from the site. */
+---
+<Base title="Lab · Services to stations · 2 First light" description="Design lab: from the services road the drone's camera tilts up to the horizon at dawn, where the four licensed stations light up.">
+  <LabFrame k="2" title="First light"
+    intro="The truck has gone. The drone's camera tilts up from the road: the fields lie back into perspective, the road slides out of the frame, and the horizon comes down from the top: the delta at first light. Four lights come on along the horizon, one per licensed station, and a pillar of light rises from each to its licence row, so the table stands in the sky above the places it names."
+    how="Scroll slowly from the services road (the button skips most of it). The dawn landscape is generated and illustrative.">
+    <FirstLight />
+  </LabFrame>
+</Base>

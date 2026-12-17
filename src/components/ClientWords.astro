@@ -1,0 +1,35 @@
+---
+/*
+  A client's own words (moved out of Clients.astro): one large paragraph set like the hero statement, words lighting
+  as it scrolls. Clearly a placeholder until a client agrees to be named. On the home page it follows the continuous
+  products → journey → services animation, on the same night ground as the services section it follows.
+*/
+const quote = 'A client’s own words about a clearance we handled will go here, once they agree to be named.'.split(' ');
+---
+<section class="cw" aria-label="What a client says">
+  <div class="wrap">
+    <figure class="vq">
+      <span class="vq__mark" aria-hidden="true">“</span>
+      <blockquote>
+        <p class="vq__p">{quote.map((w, j) => <><span class="qw" style={`--j:${j}`}>{w}</span>{' '}</>)}</p>
+      </blockquote>
+      <figcaption><span class="vq__rule" aria-hidden="true"></span><span class="vq__who">Client name, role, company</span><span class="confirm">placeholder, no quote yet</span></figcaption>
+    </figure>
+  </div>
+</section>
+
+<style>
+  .cw { background: var(--night); color: var(--on-dark); padding-block: clamp(3rem, 2rem + 4vw, 6rem) clamp(5rem, 3rem + 6vw, 9rem); }
+  .cw .confirm { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  .vq { margin: 0; display: grid; gap: 1.5rem; max-width: 64rem; view-timeline: --vq block; }
+  .vq__mark { font-family: Georgia, 'Times New Roman', serif; font-size: clamp(5rem, 3rem + 6vw, 9rem); line-height: 0.5; height: 0.42em; color: var(--signal); }
+  .vq blockquote { margin: 0; }
+  .vq__p { font-size: clamp(1.9rem, 1rem + 3vw, 3.6rem); line-height: 1.1; letter-spacing: -0.03em; font-weight: 500; text-wrap: pretty; }
+  .vq figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; color: var(--on-dark-2); }
+  .vq__rule { width: 3rem; height: 1px; background: var(--signal); }
+  .vq__who { font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(243 238 226 / 0.5); }
+  @supports (animation-timeline: view()) {
+    :global(html.motion) .qw { animation: qw-lit linear both; animation-timeline: --vq; animation-range: cover calc(12% + var(--j) * 0.9%) cover calc(28% + var(--j) * 0.9%); }
+  }
+  @keyframes qw-lit { from { opacity: 0.16; } to { opacity: 1; } }
+</style>

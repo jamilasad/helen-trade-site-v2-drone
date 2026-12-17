@@ -1,0 +1,25 @@
+---
+/* Lab: the shared head of every partners variant, so the boards are compared like for like.
+   Same words as the live board (Clients.astro); `id` keeps each heading's id unique on the lab page. */
+interface Props { id: string; tone?: 'dark' | 'light' }
+const { id, tone = 'dark' } = Astro.props;
+---
+<div class:list={['ph', `ph--${tone}`]}>
+  <p class="eyebrow">Clients and partners</p>
+  <h2 id={id}>Trusted by the names on Bangladesh’s shelves, sites and factory floors.</h2>
+  <p class="ph__lede">One of the country’s largest C&amp;F agents: more than 2,000 bills of entry for 450+ importers at Chattogram in the last year alone, from tile makers and feed mills to IT distributors. <span class="confirm">figures and logo permission</span></p>
+</div>
+
+<style>
+  .ph { display: grid; gap: 1.25rem; margin-bottom: clamp(2.5rem, 1.5rem + 3vw, 4.5rem); }
+  .ph h2 { font-size: var(--step-4); line-height: 1.02; letter-spacing: -0.035em; font-weight: 500; max-width: 14em; text-wrap: balance; }
+  .ph__lede { max-width: 34rem; font-size: var(--step-0); }
+  .ph--dark { color: var(--on-dark); }
+  .ph--dark .eyebrow { color: var(--signal); }
+  .ph--dark .ph__lede { color: var(--on-dark-2); }
+  .ph--dark .confirm { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
+  @media (min-width: 1000px) {
+    .ph { grid-template-columns: minmax(0, 8fr) minmax(0, 4fr); align-items: end; column-gap: 3rem; }
+    .ph .eyebrow { grid-column: 1 / -1; }
+  }
+</style>

@@ -1,0 +1,60 @@
+---
+import { stations } from '../data/site';
+import RouteMap from './RouteMap.astro';
+---
+<section class="section stations band-dark hull" id="stations" aria-labelledby="stations-title">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="eyebrow">Where we work</p>
+      <h2 id="stations-title">Licensed at four customs stations.</h2>
+      <p>Every licence number is printed here so you can check it. Licences in Bangladesh are issued per customs station.</p>
+    </div>
+
+    <div class="stations__grid">
+      <div class="stations__map"><RouteMap /></div>
+
+      <div class="table-wrap">
+        <table class="stations__table">
+          <caption class="visually-hidden">Customs agent licences by station</caption>
+          <thead>
+            <tr><th scope="col">Station</th><th scope="col">Licence no.</th><th scope="col">Since</th></tr>
+          </thead>
+          <tbody>
+            {stations.map((s) => (
+              <tr>
+                <th scope="row"><a href={`/where-we-work/${s.slug}/`}>{s.name}</a><span class="stations__place">{s.place}</span></th>
+                <td class="mono">{s.licence}</td>
+                <td class="mono">{s.since}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p class="stations__note">
+          <span class="confirm">confirm all</span>
+          Numbers are read from the Chattogram and Dhaka customs agents’ association lists and must be
+          checked against Helen’s licence papers before launch. AIN to be added.
+        </p>
+        <a class="link-arrow" href="/where-we-work/">Stations, routes and offices</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .stations { padding-block: calc(var(--section) + var(--hull-t)) calc(var(--section) + var(--hull-b)); }
+  .stations__grid { display: grid; gap: 2.5rem; }
+  @media (min-width: 900px) { .stations__grid { grid-template-columns: 6fr 6fr; gap: 4rem; align-items: start; } }
+  /* The embroidered map is taller than the table: keep the licences in view while the routes are sewn. */
+  @media (min-width: 900px) and (min-height: 700px) { .stations .table-wrap { position: sticky; top: calc(var(--header-h) + 2rem); } }
+  .stations__table tbody th a { text-decoration: none; }
+  .stations__table tbody th a:hover { color: var(--signal); text-decoration: underline; }
+  .stations__place { display: block; font-size: var(--step--1); color: var(--on-dark-2); margin-top: 0.2rem; }
+  .table-wrap { overflow-x: auto; }
+  .stations__table { width: 100%; border-collapse: collapse; font-size: var(--step-0); }
+  .stations__table th, .stations__table td { text-align: left; padding: 1.1rem 1rem 1.1rem 0; border-bottom: 1px solid rgb(245 242 234 / 0.2); font-weight: 400; vertical-align: baseline; }
+  .stations__table thead th { font-family: var(--font-mono); font-size: var(--step--1); color: var(--on-dark-2); text-transform: uppercase; letter-spacing: 0.02em; }
+  .stations__table tbody th { font-size: var(--step-1); }
+  .stations__note { margin-top: 1.25rem; color: var(--on-dark-2); font-size: var(--step--1); }
+  .stations__note .confirm { margin: 0 0.5em 0 0; color: var(--on-dark-2); border-color: var(--on-dark-2); }
+  .stations .table-wrap .link-arrow { margin-top: 0.5rem; }
+</style>

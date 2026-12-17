@@ -1,0 +1,84 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import RouteMap from '../../components/art/RouteMap.astro';
+import Pic from '../../components/Pic.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { stations, company } from '../../data/site';
+const stnPhoto: Record<string, { name: string; alt: string }> = {
+  'chattogram': { name: 'stn-chattogram', alt: 'Chattogram port quay with stacked containers and a ship at berth' },
+  'dhaka-airport': { name: 'stn-dhaka-airport', alt: 'Air cargo apron at Dhaka airport' },
+  'icd-kamalapur': { name: 'stn-icd-kamalapur', alt: 'Inland container depot at Kamalapur with stacked containers' },
+  'pangaon': { name: 'stn-pangaon', alt: 'Container terminal at Pangaon with trucks in the yard' },
+};
+---
+<Base title="Where we work" description="Helen Trade is licensed at Chattogram Custom House, Dhaka Custom House, ICD Kamalapur and Pangaon ICT, with offices in Chattogram and Dhaka.">
+  <PageHero
+    eyebrow="Where we work"
+    title="Four customs stations. Two offices. Our own trucks between them."
+    lede="Customs agent licences in Bangladesh are issued per station. Here are ours, with the licence numbers so you can check them."
+    crumbs={[{ href: '/where-we-work/', label: 'Where we work' }]}
+  />
+
+  <section class="section">
+    <div class="wrap wbw">
+      <div class="wbw__map"><RouteMap /></div>
+      <ul class="wbw__list">
+        {stations.map((s) => (
+          <li class="reveal">
+            <a class="st-card" href={`/where-we-work/${s.slug}/`}>
+              <div class="st-card__art"><Pic name={stnPhoto[s.slug].name} alt={stnPhoto[s.slug].alt} ratio={3 / 2} sizes="(min-width: 640px) 40vw, 100vw" /></div>
+              <div class="st-card__body">
+                <p class="eyebrow">{s.place}</p>
+                <h2>{s.name}</h2>
+                <p class="st-card__sum">{s.summary}</p>
+                <p class="st-card__meta"><span class="mono">Licence {s.licence}</span><span class="mono">Since {s.since}</span><span class="confirm">confirm</span></p>
+              </div>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section offices">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">Offices</p>
+        <h2>Visit us in Chattogram or Dhaka.</h2>
+      </div>
+      <ul class="offices__grid">
+        {company.offices.map((o) => (
+          <li>
+            <div class="photo-slot"><span>Photo · {o.city} office</span></div>
+            <h3>{o.city}</h3>
+            <p class="muted">{o.role}</p>
+            <p>{o.address}<span class="confirm">confirm</span></p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>
+
+<style>
+  .wbw { display: grid; gap: 3rem; }
+  @media (min-width: 1000px) { .wbw { grid-template-columns: 5fr 7fr; gap: 4rem; } .wbw__map { position: sticky; top: calc(var(--header-h) + 2rem); align-self: start; } }
+  .wbw__map { padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2); }
+  .wbw__list { display: grid; gap: 1.25rem; }
+  .st-card { display: grid; text-decoration: none; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; transition: box-shadow var(--dur) var(--ease), transform var(--dur) var(--ease); }
+  @media (min-width: 640px) { .st-card { grid-template-columns: 2fr 3fr; } }
+  .st-card:hover { transform: translateY(-3px); box-shadow: 0 30px 60px -40px rgb(16 32 28 / 0.5); }
+  .st-card__art :global(img) { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; }
+  .st-card__body { display: grid; gap: 0.5rem; align-content: center; padding: 1.5rem; }
+  .st-card h2 { font-size: var(--step-2); }
+  .st-card__sum { color: var(--ink-2); }
+  .st-card__meta { display: flex; flex-wrap: wrap; gap: 0.75rem; font-size: var(--step--1); color: var(--ink-2); align-items: center; }
+  .offices { background: var(--paper-2); }
+  .offices__grid { display: grid; gap: 2rem; }
+  @media (min-width: 800px) { .offices__grid { grid-template-columns: 1fr 1fr; } }
+  .offices__grid li { display: grid; gap: 0.5rem; }
+  .offices__grid h3 { font-size: var(--step-2); margin-top: 0.75rem; }
+</style>

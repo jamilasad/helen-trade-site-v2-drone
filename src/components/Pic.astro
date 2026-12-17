@@ -1,0 +1,93 @@
+---
+// <Pic name="svc-import" alt="..." sizes="..." /> builds <picture> from images.gen.json.
+// Pages only mention names; whether the file is real or a stand-in is invisible here.
+import gen from '../data/images.gen.json';
+
+interface Props {
+  name: string;
+  alt: string;
+  sizes?: string;
+  /** Optional layout ratio (width / height). Crops with object-fit: cover. */
+  ratio?: number;
+  priority?: boolean;
+  class?: string;
+  /** Name of an alternative image for phones (e.g. hero-harbour-m). */
+  phone?: string;
+  phoneMedia?: string;
+  phoneSizes?: string;
+}
+
+const {
+  name,
+  alt,
+  sizes = '100vw',
+  ratio,
+  priority = false,
+  class: className,
+  phone,
+  phoneMedia = '(max-width: 699px)',
+  phoneSizes,
+} = Astro.props;
+
+const table = gen as Record<string, { widths: number[]; ratio: number; avg: string; alpha: boolean; standin: boolean }>;
+const meta = table[name];
+if (!meta) throw new Error(`Pic: unknown image "${name}" (not in src/data/images.gen.json)`);
+
+const srcset = (n: string, ext: string, widths: number[]) =>
+  [...widths].sort((a, b) => b - a).map((w) => `/images/${n}-${w}.${ext} ${w}w`).join(', ');
+
+const largest = Math.max(...meta.widths);
+const width = largest;
+const height = Math.round(largest / meta.ratio);
+const mid = [...meta.widths].sort((a, b) => b - a)[Math.floor((meta.widths.length - 1) / 2)];
+
+const pm = phone ? table[phone] : undefined;
+if (phone && !pm) throw new Error(`Pic: unknown phone image "${phone}"`);
+
+// Theme-aware: when "<name>-night" exists in images.gen.json, a second <picture> is rendered and CSS
+// (data-theme on <html>) shows only the active one. The hidden one is display:none + loading=lazy,
+// so the browser never downloads it. Priority images (the hero) use lazy + fetchpriority=high on both
+// and rely on a theme-chosen <link rel=preload> (see HeroPreload.astro) so only one file is fetched.
+const nm = table[`${name}-night`];
+const npm = phone ? table[`${phone}-night`] : undefined;
+const variants = [
+  { cls: nm ? 'pic--day' : undefined, n: name, m: meta, p: phone, pm },
+  ...(nm ? [{ cls: 'pic--night', n: `${name}-night`, m: nm, p: npm ? `${phone}-night` : phone, pm: npm ?? pm }] : []),
+];
+const lazy = !priority || variants.length > 1;
+
+const styles: string[] = [];
+if (!meta.alpha) styles.push(`background-color:${meta.avg}`);
+if (ratio) styles.push(`aspect-ratio:${ratio}`, 'object-fit:cover');
+const style = styles.join(';') || undefined;
+---
+
+{variants.map((v) => {
+  const vl = Math.max(...v.m.widths);
+  const vmid = [...v.m.widths].sort((a, b) => b - a)[Math.floor((v.m.widths.length - 1) / 2)];
+  const vstyles = styles.map((x) => (x.startsWith('background-color') ? `background-color:${v.m.avg}` : x));
+  return (
+    <picture class={v.cls}>
+      {v.pm && (
+        <>
+          <source media={phoneMedia} type="image/avif" srcset={srcset(v.p!, 'avif', v.pm.widths)} sizes={phoneSizes ?? sizes} />
+          <source media={phoneMedia} type="image/webp" srcset={srcset(v.p!, 'webp', v.pm.widths)} sizes={phoneSizes ?? sizes} />
+        </>
+      )}
+      <source type="image/avif" srcset={srcset(v.n, 'avif', v.m.widths)} sizes={sizes} />
+      <source type="image/webp" srcset={srcset(v.n, 'webp', v.m.widths)} sizes={sizes} />
+      <img
+        src={`/images/${v.n}-${vmid}.webp`}
+        width={vl}
+        height={Math.round(vl / v.m.ratio)}
+        alt={alt}
+        class={className}
+        style={vstyles.join(';') || undefined}
+        sizes={sizes}
+        loading={lazy ? 'lazy' : 'eager'}
+        fetchpriority={priority ? 'high' : undefined}
+        decoding="async"
+      />
+    </picture>
+  );
+})}

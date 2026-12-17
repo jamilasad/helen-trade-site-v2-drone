@@ -1,0 +1,137 @@
+---
+import PartnersHead from './PartnersHead.astro';
+import Roof from './Roof.astro';
+import { boxes } from './parts';
+/*
+  Lab partners round 2 · 2 "Searchlight". Night over the stacking yard, seen from the journey's drone. The clients'
+  boxes stand in the dark; the drone's light follows the pointer with a little lag and weight (a damped spring) and
+  shows each box in full colour, the name read out underneath. Left alone, or on a touch screen, the drone patrols:
+  it hops from box to box and holds on each.
+  Built from two copies of the same yard: the night copy (dimmed, blued, logos still faintly legible) and a lit copy
+  masked to the light's pool, plus a warm halo. The boxes are the journey's container sprite with each client's mark.
+  Reduced motion or no JS: the yard in plain daylight, nothing moves.
+*/
+const pad = (n: number) => String(n).padStart(2, '0');
+---
+<section class="lgv" aria-labelledby="lg-title" data-lg>
+  <div class="wrap">
+    <PartnersHead id="lg-title" />
+
+    <div class="yardn">
+      <div class="yardn__lit">
+        <ul class="yardn__grid" aria-label="Clients">
+          {boxes.map((b, i) => (
+            <li class="yb" data-name={b.name}><Roof box={b} /><span class="yb__no" aria-hidden="true">H{pad(i + 1)}</span></li>
+          ))}
+        </ul>
+      </div>
+      <div class="yardn__dark" aria-hidden="true">
+        <ul class="yardn__grid">
+          {boxes.map((b, i) => (
+            <li class="yb"><Roof box={b} decor /><span class="yb__no">H{pad(i + 1)}</span></li>
+          ))}
+        </ul>
+      </div>
+      <i class="yardn__halo" aria-hidden="true"></i>
+      <p class="yardn__read" aria-hidden="true"><span class="yardn__dot"></span><span data-lg-read>Drone 2 · searchlight</span></p>
+    </div>
+  </div>
+</section>
+
+<script>
+  const motion = document.documentElement.classList.contains('motion');
+  if (motion) document.querySelectorAll<HTMLElement>('[data-lg]').forEach((root) => {
+    const yard = root.querySelector<HTMLElement>('.yardn')!;
+    const items = [...root.querySelectorAll<HTMLElement>('.yardn__lit .yb')];
+    const read = root.querySelector<HTMLElement>('[data-lg-read]')!;
+    yard.classList.add('is-night');
+
+    // light position and velocity (px in the yard), the target it is pulled toward
+    let x = 0, y = 0, vx = 0, vy = 0, tx = 0, ty = 0, last = 0, raf = 0, visible = false;
+    let pointerAt = -1e9, patrol = 0, patrolAt = 0, current = -1;
+    const centre = (i: number) => {
+      const yr = yard.getBoundingClientRect(), r = items[i].getBoundingClientRect();
+      return [r.left - yr.left + r.width / 2, r.top - yr.top + r.height / 2];
+    };
+    [x, y] = centre(0); [tx, ty] = [x, y];
+
+    const frame = (now: number) => {
+      raf = 0;
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      // patrol: no pointer for 2.5 s, hop to the next box every 1.6 s
+      if (now - pointerAt > 2500) {
+        if (now - patrolAt > 1600) { patrol = (patrol + 1 + Math.floor(Math.random() * 3)) % items.length; patrolAt = now; }
+        [tx, ty] = centre(patrol);
+      }
+      // damped spring (a light with some weight): stiffness k, damping c
+      const k = 60, c = 13;
+      vx += ((tx - x) * k - vx * c) * dt; vy += ((ty - y) * k - vy * c) * dt;
+      x += vx * dt; y += vy * dt;
+      yard.style.setProperty('--lx', `${x.toFixed(1)}px`);
+      yard.style.setProperty('--ly', `${y.toFixed(1)}px`);
+      // the box under the light
+      let best = -1, bd = 1e9;
+      const yr = yard.getBoundingClientRect();
+      items.forEach((it, i) => {
+        const r = it.getBoundingClientRect();
+        const dx = Math.max(r.left - yr.left - x, 0, x - (r.right - yr.left)), dy = Math.max(r.top - yr.top - y, 0, y - (r.bottom - yr.top));
+        const d = Math.hypot(dx, dy);
+        if (d < bd) { bd = d; best = i; }
+      });
+      if (bd > 40) best = -1;
+      if (best !== current) {
+        current = best;
+        items.forEach((it, i) => it.classList.toggle('is-lit', i === best));
+        read.textContent = best < 0 ? 'Drone 2 · searchlight' : `Drone 2 · block H · ${items[best].dataset.name}`;
+      }
+      if (visible) raf = requestAnimationFrame(frame);
+    };
+    const run = () => { if (!raf && visible) { last = 0; raf = requestAnimationFrame(frame); } };
+    yard.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = yard.getBoundingClientRect();
+      tx = e.clientX - r.left; ty = e.clientY - r.top; pointerAt = performance.now();
+    });
+    yard.addEventListener('pointerdown', (e) => {
+      const r = yard.getBoundingClientRect();
+      tx = e.clientX - r.left; ty = e.clientY - r.top; pointerAt = performance.now() + 1500;
+    });
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }, { rootMargin: '80px' }).observe(yard);
+  });
+</script>
+
+<style>
+  .lgv { --band: #0B1220; background: var(--band); padding-block: clamp(4rem, 2.5rem + 5vw, 7.5rem); overflow: clip; }
+  :global([data-theme='dark']) .lgv { --band: #070C18; }
+
+  .yardn {
+    --r: clamp(8rem, 5rem + 12vw, 17rem);
+    position: relative; border-radius: 6px; overflow: hidden; touch-action: pan-y;
+    box-shadow: 0 30px 60px -30px rgb(0 0 0 / 0.85);
+  }
+  .yardn__lit, .yardn__dark {
+    padding: clamp(1.6rem, 1rem + 2.4vw, 3.4rem) clamp(1rem, 0.6rem + 2vw, 3rem) clamp(3.6rem, 3rem + 2vw, 5rem);
+    background:
+      linear-gradient(rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.04)),
+      radial-gradient(130% 100% at 40% 30%, #6A6D70, #54585C 70%);
+  }
+  .yardn__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(1rem, 0.6rem + 1.4vw, 1.9rem) clamp(0.6rem, 0.3rem + 1.2vw, 1.6rem); }
+  @media (min-width: 800px) { .yardn__grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  .yb { position: relative; aspect-ratio: 5; list-style: none; filter: drop-shadow(3px 5px 4px rgb(0 0 0 / 0.5)); }
+  .yb__no { position: absolute; left: 0; top: calc(100% + 4px); font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.1em; color: rgb(255 240 200 / 0.6); }
+
+  /* night: the dark copy covers everything, the lit copy only shows inside the light's pool */
+  .yardn__dark { display: none; }
+  .yardn.is-night .yardn__dark { display: block; position: absolute; inset: 0; z-index: 1; pointer-events: none; filter: brightness(0.34) saturate(0.6) hue-rotate(-8deg); }
+  .yardn.is-night .yardn__dark::after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgb(20 40 90 / 0.45), rgb(10 20 50 / 0.55)); mix-blend-mode: multiply; }
+  .yardn.is-night .yardn__dark { -webkit-mask: radial-gradient(circle var(--r) at var(--lx, 50%) var(--ly, 50%), transparent 38%, #000 100%); mask: radial-gradient(circle var(--r) at var(--lx, 50%) var(--ly, 50%), transparent 38%, #000 100%); }
+  /* warm floodlight halo, a hot core and a faint outer ring */
+  .yardn__halo { display: none; }
+  .yardn.is-night .yardn__halo { display: block; position: absolute; inset: 0; z-index: 2; pointer-events: none; mix-blend-mode: soft-light;
+    background: radial-gradient(circle var(--r) at var(--lx, 50%) var(--ly, 50%), rgb(255 236 190 / 0.75), rgb(255 220 160 / 0.25) 45%, transparent 75%); }
+  .yb.is-lit { filter: drop-shadow(3px 5px 4px rgb(0 0 0 / 0.5)) brightness(1.08); }
+
+  .yardn__read { position: absolute; left: 0; right: 0; bottom: 1.1rem; z-index: 3; display: flex; justify-content: center; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.05em; text-transform: uppercase; color: rgb(243 238 226 / 0.85); text-shadow: 0 1px 4px rgb(0 0 0 / 0.8); }
+  .yardn__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 10px var(--signal); }
+</style>

@@ -1,0 +1,553 @@
+---
+/*
+  Labs stations-3a, -3b, -3c: "Night lights", taken further. One component, three endings (variant).
+  All three open the same way: on the services road's last frame (RoadCopy, joined live) the street lights come on and
+  the drone climbs. The truck, just out of frame, comes back into view up the road, shrinks to a single light, and the
+  drone follows it along the N1 into Dhaka, leaving a trail, to Helen's Dhaka office in South Kamalapur. Then the
+  drone pulls out to the whole country at night, and:
+    follow     (3a) the four licensed stations light up across the whole map;
+    corridors  (3b) the four ways cargo reaches them come alive in turn (sea lane to Chattogram, an air route into
+                    the airport, the railway to ICD Kamalapur, the river to Pangaon), each lighting its station;
+    postcards  (3c) the drone visits the four stations in turn and each one's photograph opens from its light like
+                    a postcard, then folds back to a thumbnail on the map.
+    tour       (3d) opens differently: the scene takes over while the services truck is still in frame, the drone
+                    locks on and climbs as it drives on, and the truck turns into the light. From the office the light
+                    goes on to each station in turn (N1 to Chattogram, a flight to the airport, the railway to ICD
+                    Kamalapur, the road to Pangaon); each one's card opens on the right under "We serve you from ...",
+                    then folds into its row; the rows become the licence table.
+    tree       (3e) the same opening; over the light on the road "We serve you from" comes up big, like a film title.
+                    At the office a tree of light grows out to the four stations (its leaves are the stations), the
+                    title settles into the heading, and the four are circled and pinned. Then the drone zooms into each
+                    station in turn, over close-up night views (tile-dhaka, tile-ctg), while its card opens on the
+                    right and folds into its row; back out, the rows become the licence table.
+  In every ending the station marks are buttons: each opens a card with the station's photograph and licence. The
+  licence table and its caveat settle in beside the map (phones: below it).
+  Without motion: the night map with the four station buttons, the table, and the same cards.
+  Art: night-1024.webp, tile-dhaka-1024.webp, tile-ctg-1024.webp (scripts/lab_stations.py, Codex); station photographs /images/stn-* (already on the site,
+  generated, illustrative). Village and city lights for the climb are drawn on canvases (routelights.ts).
+*/
+import { stations } from '../../../data/site';
+import RoadCopy from './RoadCopy.astro';
+import map from '../../../data/bd-map.gen.json';
+
+interface Props { variant: 'follow' | 'corridors' | 'postcards' | 'tour' | 'tree' }
+const { variant } = Astro.props;
+
+const P = map.projection;
+const S = 1024 / map.viewBox[2], PAD = (1536 / S - map.viewBox[3]) / 2;
+const px = (lat: number, lon: number) => [(lon - P.lon0) * P.kx * S, ((P.lat0 - lat) * P.ky + PAD) * S];
+type LL = [number, number];
+// station sites (approximate, for the marks only)
+const SITE: Record<string, LL> = { chattogram: [22.31, 91.8], 'dhaka-airport': [23.85, 90.4], 'icd-kamalapur': [23.733, 90.43], pangaon: [23.6565, 90.4556] };
+const KIND: Record<string, string> = { chattogram: 'Seaport', 'dhaka-airport': 'Air cargo', 'icd-kamalapur': 'Rail container depot', pangaon: 'River container terminal' };
+const MODE: Record<string, string> = { chattogram: 'Sea', 'dhaka-airport': 'Air', 'icd-kamalapur': 'Rail', pangaon: 'River' };
+const GATE: LL = [23.64, 90.58];          // your gate on the N1 (demo placement), where the services road was
+const OFFICE: LL = [23.727, 90.428];      // 98/1 South Kamalapur, Dhaka-1217 (approximate)
+// your gate to the Dhaka office: N1 west through Kanchpur and Signboard to Jatrabari, then north to South Kamalapur
+const ROUTE: LL[] = [[23.64, 90.58], [23.668, 90.535], [23.7, 90.48], [23.708, 90.452], [23.712, 90.437], [23.72, 90.431], [23.727, 90.428]];
+// 3b: the four ways in, one per station, in station order (sea, air, rail, river); air is drawn as an arc from its ends
+const CORR: LL[][] = [
+  [[20.95, 91.3], [21.4, 91.47], [21.85, 91.63], [22.12, 91.74], [22.24, 91.79], [22.31, 91.8]],
+  [[26.35, 87.35], [25.55, 89.2], [23.85, 90.4]],
+  [[22.36, 91.82], [22.62, 91.66], [23.01, 91.4], [23.24, 91.12], [23.46, 91.17], [23.87, 91.21], [24.05, 90.98], [23.92, 90.72], [23.89, 90.4], [23.733, 90.43]],
+  [[22.25, 91.78], [22.42, 91.52], [22.62, 91.2], [22.85, 90.9], [23.15, 90.68], [23.42, 90.56], [23.55, 90.5], [23.6, 90.42], [23.665, 90.355]],
+];
+// 3d: the light's tour from the office, one leg per station in station order; the flight (leg 2) is an arc from its ends
+const LEGS: LL[][] = [
+  // office to Chattogram: back down the N1 past your gate, Daudkandi, Cumilla, Feni and Sitakunda
+  [[23.727, 90.428], [23.72, 90.431], [23.712, 90.437], [23.708, 90.452], [23.7, 90.48], [23.668, 90.535], [23.64, 90.58], [23.56, 90.72], [23.52, 90.93], [23.45, 91.18], [23.22, 91.27], [23.01, 91.4], [22.8, 91.55], [22.62, 91.66], [22.45, 91.74], [22.31, 91.8]],
+  // Chattogram to Dhaka airport, by air
+  [[22.31, 91.8], [23.42, 91.5], [23.85, 90.4]],
+  // the airport to ICD Kamalapur: the railway south through Banani, Tejgaon and Malibagh
+  [[23.85, 90.4], [23.849, 90.408], [23.82, 90.406], [23.79, 90.401], [23.765, 90.394], [23.75, 90.398], [23.744, 90.415], [23.733, 90.43]],
+  // ICD Kamalapur to Pangaon: by road through Jatrabari, over the Buriganga at Postogola and down its south bank
+  [[23.733, 90.43], [23.712, 90.437], [23.698, 90.43], [23.689, 90.427], [23.678, 90.434], [23.666, 90.445], [23.6565, 90.4556]],
+];
+// 3e: the tree of light from the office, one branch per station in station order (smoothed and given a little sway in
+// routelights.ts): along the N1 to Chattogram, north to the airport, next door to ICD Kamalapur, south to Pangaon
+const BRANCHES: LL[][] = [
+  LEGS[0],
+  [[23.727, 90.428], [23.745, 90.418], [23.77, 90.409], [23.8, 90.403], [23.828, 90.404], [23.85, 90.4]],
+  [[23.727, 90.428], [23.7295, 90.4272], [23.7315, 90.4288], [23.733, 90.43]],
+  [[23.727, 90.428], [23.715, 90.434], [23.7, 90.438], [23.684, 90.442], [23.668, 90.449], [23.6565, 90.4556]],
+];
+// 3e: close-up night views (scripts/lab_stations.py TILE: centre and width in longitude; 1024 x 1536 on the projection)
+const TILE_DEF: [string, LL, number][] = [['dhaka', [23.77, 90.41], 0.26], ['ctg', [22.33, 91.8], 0.23]];
+const TILES = TILE_DEF.map(([name, [clat, clon], dlon]) => {
+  const dlat = (dlon * P.kx * 1.5) / P.ky;
+  return { name, n: [clat + dlat / 2, clon - dlon / 2] as LL, s: [clat - dlat / 2, clon + dlon / 2] as LL };
+});
+// 3d: "We serve you from ..." as the light gets to the office, then to each station
+const tour = variant === 'tour', tree = variant === 'tree', seq = tour || tree;
+const WORDS = tree ? ['four customs stations.', 'Chattogram.', 'Dhaka airport.', 'ICD Kamalapur.', 'Pangaon.'] : ['Dhaka.', 'Chattogram.', 'Dhaka airport.', 'ICD Kamalapur.', 'Pangaon.'];
+const cfg = { variant, S, PAD, P, gate: GATE, office: OFFICE, sites: stations.map((s) => SITE[s.slug]), route: ROUTE, corr: variant === 'corridors' ? CORR : null, legs: tour ? LEGS : null,
+  tree: tree ? { branches: BRANCHES, tiles: TILES } : null };
+const pts = stations.map((s) => px(...SITE[s.slug]));
+const pad = (i: number) => String(i + 1).padStart(2, '0');
+const ph = (slug: string, w: number, ext: string) => `/images/stn-${slug}-${w}.${ext}`;
+// lamps along the road edges (road units, 10 = 1 m; lane centre at y 0), every 38 m so the row repeats with the strip
+const LAMPS = Array.from({ length: 24 }, (_, k) => [-4180 + k * 380, k % 2 ? 80 : -52]);
+// the static picture's station buttons: offset (px) from the site and anchor (fractions of the button), as on phones
+const FIGTAG: [number, number, number, number][] = [[-10, 22, 0.5, 0], [-36, -24, 1, 0.5], [-46, 0, 1, 0.5], [-36, 24, 1, 0.5]];
+const DATA = stations.map((s) => ({ slug: s.slug, name: s.name, short: s.short, place: s.place, kind: KIND[s.slug], mode: MODE[s.slug], licence: s.licence, since: s.since, summary: s.summary }));
+---
+<section class={`rl rl--${variant}${seq ? ' rl--seq' : ''}`} id="stations" aria-labelledby="rl-title" data-cfg={JSON.stringify(cfg)} data-stations={JSON.stringify(DATA)}>
+  <div class="rl__body" data-st-body>
+    <div class="rl__sticky" data-st-sticky>
+      <div class="rl__scene">
+        <div class="rl__sat" data-rl-sat aria-hidden="true">
+          <img class="rl__satimg" data-src="/images/lab/stations/night-1024.webp" width="1024" height="1536" alt="" decoding="async" />
+          <svg class="rl__border" data-rl-border viewBox={`0 ${(-PAD).toFixed(2)} ${map.viewBox[2]} ${(1536 / S).toFixed(2)}`} width="1024" height="1536">
+            <path class="rl__outside" d={`M-400 -400H1000V1400H-400Z${map.country}`} fill-rule="evenodd" />
+            <path class="rl__line" d={map.country} />
+          </svg>
+        </div>
+        <canvas class="rl__lights" data-rl-far aria-hidden="true"></canvas>
+        <canvas class="rl__lights" data-rl-near2 aria-hidden="true"></canvas>
+        <canvas class="rl__lights" data-rl-near1 aria-hidden="true"></canvas>
+        {tree && TILES.map((t) => (
+          <div class="rl__tile" data-rl-tile aria-hidden="true"><img data-src={`/images/lab/stations/tile-${t.name}-1024.webp`} width="1024" height="1536" alt="" decoding="async" /></div>
+        ))}
+        {tree && <canvas class="rl__spot" data-rl-spot aria-hidden="true"></canvas>}
+        <div class="rl__road" data-rl-road aria-hidden="true">
+          <RoadCopy>
+            <div class="rl__lamps" data-rl-lamps>{LAMPS.map(([x, y]) => <i class="rl__lamp" style={`left:${x}px;top:${y}px`}></i>)}</div>
+          </RoadCopy>
+          <i class="rl__dusk" data-rl-dusk></i>
+        </div>
+        <canvas class="rl__fx" data-rl-fx aria-hidden="true"></canvas>
+        <i class="rl__vignette" data-rl-vig aria-hidden="true"></i>
+        <span class="rl__gate" data-rl-gate aria-hidden="true"><i></i><b>Your gate</b></span>
+        <span class="rl__office" data-rl-office aria-hidden="true"><i class="rl__ring"></i><i class="rl__sq"></i><b>Dhaka office<span class="rl__officex"> · South Kamalapur</span></b></span>
+        <span class="rl__light" data-rl-light aria-hidden="true"><i></i></span>
+        <svg class="rl__leads" data-rl-leads aria-hidden="true">{stations.map(() => <line />)}</svg>
+        {stations.map((s, i) => (
+          <span class={`rl__pin rl__pin--${s.slug}`} data-rl-pin={i} aria-hidden="true"><i class="rl__ring"></i><i class="rl__dot"></i></span>
+        ))}
+        {tree && <svg class="rl__stems" aria-hidden="true">{stations.map(() => <line data-rl-stem />)}</svg>}
+        {tree && stations.map((s, i) => (
+          <span class="rl__cc" data-rl-cc={i} aria-hidden="true"><svg viewBox="-22 -22 44 44"><circle r="17" pathLength="100" /></svg></span>
+        ))}
+        {tree && stations.map((s, i) => (
+          <span class="rl__mk" data-rl-mk={i} aria-hidden="true">
+            <span class="rl__mkin">
+              <svg viewBox="0 0 30 40"><path d="M15 39.2C13.6 36.4 1.2 25 1.2 14.6a13.8 13.8 0 0 1 27.6 0C28.8 25 16.4 36.4 15 39.2Z" /><circle cx="15" cy="14.6" r="9.2" /></svg>
+              <b class="mono">{pad(i)}</b>
+            </span>
+          </span>
+        ))}
+        {variant === 'postcards' && stations.map((s, i) => (
+          <figure class="rl__pc" data-rl-pc={i} aria-hidden="true">
+            <picture>
+              <source type="image/avif" data-srcset={ph(s.slug, 640, 'avif')} />
+              <img data-src={ph(s.slug, 640, 'webp')} width="640" height="427" alt="" decoding="async" />
+            </picture>
+            <figcaption><b class="mono">{pad(i)}</b> {s.name}<span class="mono">Licence {s.licence}</span></figcaption>
+          </figure>
+        ))}
+        {stations.map((s, i) => (
+          <button class="rl__tag" type="button" data-rl-tag={i} data-rl-open={i} aria-haspopup="dialog" aria-controls="rl-card"
+            aria-label={`${s.name}, licence ${s.licence}: show photo`}>
+            {variant === 'postcards' && <img class="rl__thumb" data-src={ph(s.slug, 480, 'webp')} width="480" height="320" alt="" decoding="async" />}
+            <b class="mono">{pad(i)}</b> <span class="rl__tagname">{s.short}</span>
+            {variant === 'corridors' && <span class="rl__tagmode">{MODE[s.slug]}</span>}
+            <span class="rl__taglic mono">{s.licence}</span>
+          </button>
+        ))}
+        <div class="rl__hud mono" data-rl-hud aria-hidden="true"><span class="rl__live"><i></i></span><span data-rl-place>On the road · your gate</span><span>Alt <b data-rl-alt>89 m</b></span></div>
+      </div>
+
+      <div class="rl__final" data-rl-final>
+        <figure class="rl__fig">
+          <img src="/images/lab/stations/night-1024.webp" width="1024" height="1536" alt="Bangladesh at night seen from orbit, with the four stations marked: Chattogram on the south-east coast and three around Dhaka. Illustrative image." loading="lazy" decoding="async" />
+          <svg class="rl__figborder" viewBox={`0 ${(-PAD).toFixed(2)} ${map.viewBox[2]} ${(1536 / S).toFixed(2)}`} preserveAspectRatio="none" aria-hidden="true">
+            <path class="rl__outside" d={`M-400 -400H1000V1400H-400Z${map.country}`} fill-rule="evenodd" />
+            <path class="rl__line" d={map.country} />
+          </svg>
+          <svg class="rl__figleads" viewBox="0 0 1024 1536" preserveAspectRatio="none" aria-hidden="true">
+            {stations.map((s, i) => <circle cx={pts[i][0].toFixed(1)} cy={pts[i][1].toFixed(1)} r="7" />)}
+          </svg>
+          {stations.map((s, i) => (
+            <button class="rl__figtag" type="button" data-rl-open={i} aria-haspopup="dialog" aria-controls="rl-card" aria-label={`${s.name}, licence ${s.licence}: show photo`}
+              style={`left:${(pts[i][0] / 10.24).toFixed(2)}%;top:${(pts[i][1] / 15.36).toFixed(2)}%;--ox:${FIGTAG[i][0]}px;--oy:${FIGTAG[i][1]}px;--ax:${-FIGTAG[i][2] * 100}%;--ay:${-FIGTAG[i][3] * 100}%`}>
+              <b class="mono">{pad(i)}</b> <span class="mono">{s.licence}</span>
+            </button>
+          ))}
+          <figcaption class="mono">Illustrative night view · tap a station</figcaption>
+        </figure>
+        {seq && <svg class="rl__link" aria-hidden="true"><line data-rl-link /></svg>}
+        {tree && (
+          <div class="rl__reveal" aria-hidden="true">
+            <i class="rl__rvhalo" data-rl-rvhalo></i>
+            <p class="rl__rveb mono" data-rl-rveb>Where we work</p>
+            <p class="rl__rvl"><span class="rl__rvin" data-rl-rvin>{['We', 'serve', 'you', 'from'].map((w, k) => <>{k > 0 && ' '}<span data-rl-rvw>{w}</span></>)}</span></p>
+            <i class="rl__rvrule" data-rl-rvrule></i>
+          </div>
+        )}
+        <div class="rl__text">
+          <header class="rl__head" data-rl-head>
+            <p class="eyebrow">Where we work</p>
+            {seq ? (
+              <h2 id="rl-title" class="rl__h2">
+                <span class="rl__hfin" data-rl-hfin>Licensed at four customs stations.</span>
+                <span class="rl__htour" data-rl-htour aria-hidden="true"><span class="rl__ha"><span data-rl-hat>We serve you from</span></span><span class="rl__hw">{WORDS.map((w, k) => <span data-rl-w={k}>{w}</span>)}</span></span>
+              </h2>
+            ) : <h2 id="rl-title">Licensed at four customs stations.</h2>}
+            <p class="rl__lede" data-rl-lede>Every licence number is printed here so you can check it. Licences in Bangladesh are issued per customs station. Tap a station on the map to see it.</p>
+          </header>
+          <table class="rl__table" data-rl-table>
+            <caption class="visually-hidden">Customs agent licences by station</caption>
+            <thead data-rl-thead><tr><th scope="col">Station</th>{variant === 'corridors' && <th scope="col" class="rl__modecol">By</th>}<th scope="col">Licence no.</th><th scope="col">Since</th></tr></thead>
+            <tbody>
+              {stations.map((s, i) => (
+                <tr data-rl-row={i}>
+                  <th scope="row"><span class="rl__no mono">{pad(i)}</span><a href={`/where-we-work/${s.slug}/`}><span class="rl__full">{s.name}</span><span class="rl__short">{s.short}</span></a><span class="rl__place">{s.place} · {KIND[s.slug]}</span></th>
+                  {variant === 'corridors' && <td class="rl__modecol">{MODE[s.slug]}</td>}
+                  <td class="mono rl__lic">{s.licence}</td>
+                  <td class="mono">{s.since}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {seq && (
+            <div class="rl__stack" aria-hidden="true">
+              {stations.map((s, i) => (
+                <article class="rl__sc" data-rl-sc={i}>
+                  <div class="rl__scpic">
+                    <picture>
+                      <source type="image/avif" data-srcset={`${ph(s.slug, 640, 'avif')} 640w, ${ph(s.slug, 960, 'avif')} 960w`} sizes="(min-width: 900px) 36rem, 8rem" />
+                      <img data-src={ph(s.slug, 960, 'webp')} width="960" height="640" alt="" decoding="async" />
+                    </picture>
+                    <span class="rl__cardcap mono">Illustrative image</span>
+                  </div>
+                  <div class="rl__scbody">
+                    <p class="rl__cardkind mono"><b>{pad(i)}</b> · {KIND[s.slug]}</p>
+                    <h3>{s.name}</h3>
+                    <p class="rl__cardplace">{s.place}</p>
+                    <p class="rl__cardlic"><span class="mono">Licence no.</span> <b class="mono">{s.licence}</b> <span class="mono rl__cardsince">since {s.since}</span></p>
+                    <p class="rl__cardsum">{s.summary}</p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+          <p class="rl__note" data-rl-note>
+            <span class="confirm">confirm all</span>
+            Numbers are read from the Chattogram and Dhaka customs agents’ association lists and must be checked against Helen’s licence papers before launch. AIN to be added. Night view and photographs are illustrative.
+            <a class="link-arrow" href="/where-we-work/">Stations, routes and offices</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- the station card: opened from any station button, on the map or in the static picture -->
+  <div class="rl__cardwrap" data-rl-cardwrap hidden>
+    <i class="rl__backdrop" data-rl-close></i>
+    <article class="rl__card" id="rl-card" role="dialog" aria-modal="false" aria-labelledby="rl-card-name">
+      <div class="rl__cardpic">
+        <picture>
+          <source type="image/avif" data-rl-card-avif sizes="(min-width: 900px) 28rem, 100vw" />
+          <img data-rl-card-img width="960" height="640" alt="" sizes="(min-width: 900px) 28rem, 100vw" decoding="async" />
+        </picture>
+        <span class="rl__cardcap mono">Illustrative image</span>
+      </div>
+      <div class="rl__cardbody">
+        <p class="rl__cardkind mono"><b data-rl-card-no>01</b> · <span data-rl-card-kind>Seaport</span></p>
+        <h3 id="rl-card-name" data-rl-card-name>Chattogram Custom House</h3>
+        <p class="rl__cardplace" data-rl-card-place>Chittagong Port</p>
+        <p class="rl__cardlic"><span class="mono">Licence no.</span> <b class="mono" data-rl-card-lic>1770/86</b> <span class="mono rl__cardsince">since <span data-rl-card-since>1986</span></span></p>
+        <p class="rl__cardsum" data-rl-card-sum></p>
+        <div class="rl__cardnav">
+          <a class="link-arrow" data-rl-card-link href="/where-we-work/">Station page</a>
+          <span class="rl__cardstep">
+            <button type="button" data-rl-step="-1" aria-label="Previous station">‹</button>
+            <span class="mono" data-rl-card-of>1 / 4</span>
+            <button type="button" data-rl-step="1" aria-label="Next station">›</button>
+          </span>
+        </div>
+      </div>
+      <button class="rl__cardx" type="button" data-rl-close aria-label="Close">×</button>
+    </article>
+  </div>
+</section>
+
+<script>
+  import { initRouteLights } from './routelights';
+  initRouteLights();
+</script>
+
+<style>
+  /* ---------- plain layout ---------- */
+  .rl { background: #04070b; color: var(--on-dark); padding-block: var(--section); }
+  .rl__scene { display: none; }
+  .rl__final { max-width: var(--max); margin-inline: auto; padding-inline: var(--gutter); display: grid; gap: 2.5rem; }
+  @media (min-width: 900px) { .rl__final { grid-template-columns: 5fr 7fr; gap: 4rem; align-items: center; } }
+  .rl__fig { position: relative; margin: 0; max-width: 30rem; width: 100%; justify-self: center; border-radius: 12px; overflow: hidden; }
+  .rl__fig > img { display: block; width: 100%; height: auto; }
+  .rl__figborder { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .rl__figleads { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .rl__figleads circle { fill: #fff3d6; stroke: rgb(240 162 2 / 0.7); stroke-width: 4; }
+  .rl__figtag, .rl__tag {
+    position: absolute; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.35rem 0.6rem; border-radius: 6px; cursor: pointer;
+    background: rgb(4 8 12 / 0.78); border: 1px solid rgb(255 214 140 / 0.34); font: inherit; font-size: 0.85rem; color: var(--on-dark); min-height: 2rem;
+  }
+  .rl__figtag { transform: translate(var(--ox), var(--oy)) translate(var(--ax), var(--ay)); font-size: 0.78rem; }
+  .rl__figtag:hover, .rl__tag:hover, .rl__figtag[aria-expanded='true'], .rl__tag[aria-expanded='true'] { border-color: var(--signal); background: rgb(24 18 6 / 0.9); }
+  .rl__figtag:focus-visible, .rl__tag:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .rl__figtag b, .rl__tag b { color: var(--signal); font-size: 0.72rem; font-weight: 600; }
+  .rl__taglic { color: #fff; font-weight: 600; }
+  .rl__tagmode { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--on-dark-2); }
+  .rl__thumb { width: 1.7rem; height: 1.7rem; border-radius: 50%; object-fit: cover; margin-left: -0.3rem; box-shadow: 0 0 0 1px rgb(255 214 140 / 0.6); }
+  .rl__fig figcaption { position: absolute; left: 0.8rem; bottom: 0.6rem; font-size: 0.7rem; color: rgb(201 209 205 / 0.7); letter-spacing: 0.06em; text-transform: uppercase; }
+  .rl__text { display: grid; gap: 1.5rem; }
+  .rl__head { display: grid; gap: 0.8rem; }
+  .rl__head .eyebrow { color: var(--signal); }
+  .rl__head h2 { font-size: var(--step-3); line-height: 1.02; letter-spacing: var(--tracking-display); font-weight: 500; max-width: 16ch; }
+  .rl__lede { color: var(--on-dark-2); font-size: var(--step-1); line-height: 1.4; max-width: 34rem; }
+  .rl__table { width: 100%; border-collapse: collapse; }
+  .rl__table th, .rl__table td { text-align: left; padding: 0.9rem 1rem 0.9rem 0; border-bottom: 1px solid rgb(245 242 234 / 0.18); font-weight: 400; vertical-align: baseline; }
+  .rl__table thead th { font-family: var(--font-mono); font-size: var(--step--1); color: var(--on-dark-2); text-transform: uppercase; letter-spacing: 0.04em; padding-block: 0.4rem; white-space: nowrap; }
+  .rl__table tbody th { font-size: var(--step-1); }
+  .rl__table tbody th a { color: var(--on-dark); text-decoration: none; }
+  .rl__table tbody th a:hover { color: var(--signal); text-decoration: underline; }
+  .rl__short { display: none; }
+  .rl__no { color: var(--signal); font-size: 0.8rem; margin-right: 0.7rem; letter-spacing: 0.06em; }
+  .rl__place { display: block; font-size: var(--step--1); color: var(--on-dark-2); margin-top: 0.2rem; padding-left: 2.15rem; }
+  .rl__lic { font-size: var(--step-1); color: #fff; font-weight: 600; white-space: nowrap; }
+  .rl__table td:last-child, .rl__modecol { color: var(--on-dark-2); }
+  td.rl__modecol { font-size: var(--step--1); text-transform: uppercase; letter-spacing: 0.06em; }
+  .rl__note { color: var(--on-dark-2); font-size: var(--step--1); line-height: 1.5; }
+  .rl__note .confirm { margin: 0 0.4em 0 0; color: var(--on-dark-2); border-color: var(--on-dark-2); }
+  .rl__note .link-arrow { color: var(--signal); display: flex; min-height: 0; margin-top: 0.5rem; }
+  @media (max-width: 699px) {
+    .rl__table tbody th { font-size: 1.05rem; }
+    .rl__place { padding-left: 0; }
+    .rl__no { display: inline-block; width: 1.6rem; margin-right: 0.3rem; }
+  }
+
+  /* 3d: the heading is "We serve you from ..." during the tour, then the final one */
+  .rl__h2 { display: grid; max-width: none !important; }
+  .rl__h2 > span { grid-area: 1 / 1; }
+  .rl__hfin { max-width: 16ch; }
+  .rl__htour { display: none; }
+  .rl--seq .rl__table tbody th, .rl--seq .rl__table tbody td { border-bottom-color: rgb(245 242 234 / calc(0.18 * var(--fin, 1))); }
+  .rl--seq .rl__place { opacity: var(--fin, 1); }
+  /* separate borders: collapsed ones are painted by the table and ignore the rows' opacity */
+  .rl--seq .rl__table { border-collapse: separate; border-spacing: 0; }
+  .rl__stack, .rl__link { display: none; }
+
+  /* ---------- the station card (fixed: works pinned or plain) ---------- */
+  .rl__cardwrap { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
+  .rl__cardwrap[hidden] { display: none; }
+  .rl__backdrop { position: absolute; inset: 0; background: rgb(2 4 8 / 0.45); opacity: 0; transition: opacity 0.25s; pointer-events: auto; }
+  .rl__card {
+    position: absolute; right: var(--gutter); top: calc(var(--header-h) + 1.2rem); width: min(28rem, calc(100vw - 2 * var(--gutter)));
+    max-height: calc(100svh - var(--header-h) - 2.4rem); overflow: auto; pointer-events: auto;
+    background: #0b1014; color: var(--on-dark); border: 1px solid rgb(255 214 140 / 0.25); border-radius: 14px; box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+    opacity: 0; transform: translateY(10px) scale(0.98); transition: opacity 0.25s, transform 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .rl__cardwrap.is-open .rl__card { opacity: 1; transform: none; }
+  .rl__cardwrap.is-open .rl__backdrop { opacity: 1; }
+  @media (min-width: 900px) { .rl__backdrop { background: transparent; } }
+  .rl__cardpic { position: relative; aspect-ratio: 3 / 2; background: #1a1f22; }
+  .rl__cardpic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .rl__cardcap { position: absolute; left: 0.7rem; bottom: 0.55rem; font-size: 0.65rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgb(255 255 255 / 0.8); text-shadow: 0 1px 6px rgb(0 0 0 / 0.7); }
+  .rl__cardbody { padding: 1rem 1.2rem 1.1rem; display: grid; gap: 0.35rem; }
+  .rl__cardkind { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-dark-2); }
+  .rl__cardkind b { color: var(--signal); font-weight: 600; }
+  .rl__card h3 { font-size: var(--step-1); font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; }
+  .rl__cardplace { color: var(--on-dark-2); font-size: var(--step--1); }
+  .rl__cardlic { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem; margin-top: 0.3rem; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--on-dark-2); }
+  .rl__cardlic b { font-size: 1.6rem; color: #fff; letter-spacing: 0.02em; text-transform: none; }
+  .rl__cardsum { color: var(--on-dark-2); font-size: var(--step--1); line-height: 1.45; margin-top: 0.2rem; }
+  .rl__cardnav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-top: 0.5rem; }
+  .rl__cardnav .link-arrow { color: var(--signal); min-height: 0; }
+  .rl__cardstep { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.78rem; color: var(--on-dark-2); }
+  .rl__cardstep button, .rl__cardx {
+    width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.22); background: rgb(255 255 255 / 0.04); color: var(--on-dark); font-size: 1.2rem; line-height: 1; cursor: pointer;
+  }
+  .rl__cardstep button:hover, .rl__cardx:hover { border-color: var(--signal); }
+  .rl__cardstep button:focus-visible, .rl__cardx:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .rl__cardx { position: absolute; right: 0.6rem; top: 0.6rem; background: rgb(4 8 12 / 0.7); }
+  @media (max-width: 899px) {
+    .rl__card { left: 0; right: 0; top: auto; bottom: 0; width: auto; border-radius: 16px 16px 0 0; max-height: 82svh; transform: translateY(30px); }
+    .rl__cardpic { aspect-ratio: 16 / 9; }
+  }
+  @media (prefers-reduced-motion: reduce) { .rl__card, .rl__backdrop { transition: none; } }
+
+  /* ---------- motion ---------- */
+  :global(html.motion) .rl.is-pinned { padding-block: 0; position: relative; z-index: 1; }
+  :global(html.motion) .rl.is-pinned.is-joined { background: transparent; }
+  :global(html.motion) .rl.is-pinned .rl__body { height: calc(var(--st-vh, 7) * 100svh); position: relative; }
+  :global(html.motion) .rl.is-pinned .rl__sticky { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; background: #03060a; box-shadow: 0 calc(-1 * var(--header-h)) 0 0 #03060a; }
+  :global(html.motion) .rl.is-pinned .rl__scene { display: block; position: absolute; inset: 0; overflow: hidden; }
+  .rl__sat { position: absolute; left: 0; top: 0; width: 1024px; height: 1536px; transform-origin: 0 0; opacity: 0; visibility: hidden; }
+  .rl__satimg {
+    position: absolute; inset: 0; width: 100%; height: 100%; display: block; max-width: none;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 6%, #000 88%, transparent), linear-gradient(180deg, transparent, #000 4%, #000 96%, transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 6%, #000 88%, transparent), linear-gradient(180deg, transparent, #000 4%, #000 96%, transparent);
+    mask-composite: intersect;
+  }
+  /* the whole country reads as one shape: its border, and the neighbours dimmed a little */
+  .rl__border { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; opacity: var(--border, 0); }
+  .rl__outside { fill: rgb(2 4 8 / 0.5); }
+  .rl__line { fill: none; stroke: rgb(255 226 170 / 0.55); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+  .rl__lights { position: absolute; left: 0; top: 0; transform-origin: 0 0; opacity: 0; visibility: hidden; mix-blend-mode: screen; }
+  .rl__fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
+  .rl__road { position: absolute; inset: 0; }
+  .rl :global(.rc) { background: transparent; }
+  .rl :global(.rc__strip) {
+    -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 54%, transparent 72%), linear-gradient(180deg, transparent, #000 21%, #000 66%, transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 14%, #000 54%, transparent 72%), linear-gradient(180deg, transparent, #000 21%, #000 66%, transparent);
+    mask-composite: intersect;
+  }
+  .rl__lamps { position: absolute; left: 0; top: 0; }
+  .rl__lamp {
+    position: absolute; width: 90px; height: 90px; margin: -45px 0 0 -45px; border-radius: 50%; opacity: var(--lamp, 0); mix-blend-mode: screen;
+    background: radial-gradient(circle, rgb(255 236 190 / 0.95) 0 5%, rgb(255 196 110 / 0.5) 14%, rgb(255 180 90 / 0.14) 40%, transparent 70%);
+  }
+  .rl__dusk { position: absolute; inset: 0; background: #071022; opacity: 0; mix-blend-mode: multiply; pointer-events: none; }
+  .rl__vignette { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: radial-gradient(ellipse at 45% 50%, transparent 35%, rgb(2 4 8 / 0.8)); }
+  .rl__gate, .rl__office, .rl__light, .rl__pin { position: absolute; left: 0; top: 0; opacity: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; }
+  .rl__gate { display: flex; align-items: center; gap: 0.5rem; }
+  .rl__gate i { width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 0 3px rgb(240 162 2 / 0.3), 0 0 12px rgb(255 200 90 / 0.9); }
+  .rl__gate b, .rl__office b {
+    font: 600 0.68rem/1 var(--font-mono); letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-dark); background: rgb(4 8 12 / 0.72); padding: 0.3rem 0.45rem; border-radius: 4px; white-space: nowrap;
+  }
+  .rl__gate b { transform: translateY(-50%); }
+  .rl__office b { position: absolute; left: 12px; top: 0; transform: translateY(-50%); }
+  .rl__sq { position: absolute; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; background: #f4f7ff; transform: rotate(45deg); box-shadow: 0 0 0 2px rgb(160 190 255 / 0.5), 0 0 14px rgb(200 220 255 / 0.9); }
+  .rl__ring { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; border: 1.5px solid rgb(255 214 140 / 0.9); opacity: 0; transform: scale(var(--ring, 1)); opacity: var(--ringo, 0); }
+  .rl__office .rl__ring { border-color: rgb(210 225 255 / 0.9); }
+  .rl__light i { position: absolute; width: 64px; height: 64px; margin: -32px 0 0 -32px; border-radius: 50%; mix-blend-mode: screen; background: radial-gradient(circle, #fffaf0 0 6%, rgb(255 226 160 / 0.85) 12%, rgb(255 190 90 / 0.32) 30%, rgb(255 170 70 / 0.08) 55%, transparent 70%); }
+  .rl__leads { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .rl__leads line { stroke: rgb(255 214 140 / 0.5); stroke-width: 1; opacity: 0; }
+  .rl__dot { position: absolute; width: 11px; height: 11px; margin: -5.5px 0 0 -5.5px; border-radius: 50%; background: #fff3d6; box-shadow: 0 0 0 3px rgb(240 162 2 / 0.55), 0 0 22px 6px rgb(255 190 80 / 0.65); transform: scale(var(--flare, 1)); }
+  .rl__pin.is-sel .rl__dot { box-shadow: 0 0 0 4px var(--signal), 0 0 28px 10px rgb(255 200 90 / 0.8); }
+  :global(html.motion) .rl.is-pinned .rl__tag { left: 0; top: 0; opacity: 0; visibility: hidden; will-change: transform, opacity; pointer-events: none; }
+  :global(html.motion) .rl.is-pinned.is-end .rl__tag { pointer-events: auto; }
+  .rl__pc {
+    position: absolute; left: 0; top: 0; margin: 0; width: 17.5rem; opacity: 0; visibility: hidden; will-change: transform, opacity; pointer-events: none;
+    background: #f4efe4; color: #1b1a17; padding: 0.5rem 0.5rem 0.65rem; border-radius: 4px; box-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
+  }
+  .rl__pc img { display: block; width: 100%; height: auto; aspect-ratio: 3 / 2; object-fit: cover; background: #222; }
+  .rl__pc figcaption { display: grid; gap: 0.15rem; padding: 0.5rem 0.2rem 0; font-size: 0.95rem; line-height: 1.2; }
+  .rl__pc figcaption b { color: #a0650a; font-size: 0.7rem; }
+  .rl__pc figcaption span { font-size: 0.78rem; color: #4a463e; letter-spacing: 0.02em; }
+  .rl__hud {
+    position: absolute; left: var(--gutter); top: clamp(0.9rem, 0.6rem + 1vw, 1.4rem); display: flex; align-items: center; gap: 0.9rem; opacity: 0; white-space: nowrap;
+    font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--on-dark-2); background: rgb(4 8 12 / 0.55); padding: 0.45rem 0.75rem; border-radius: 999px;
+  }
+  .rl__hud b { color: var(--on-dark); font-weight: 600; }
+  .rl__live i { display: block; width: 7px; height: 7px; border-radius: 50%; background: #e5484d; box-shadow: 0 0 8px #e5484d; }
+
+  :global(html.motion) .rl.is-pinned .rl__final { position: absolute; inset: 0; max-width: none; margin: 0; padding: 0; display: block; pointer-events: none; }
+  :global(html.motion) .rl.is-pinned .rl__fig { display: none; }
+  :global(html.motion) .rl.is-pinned .rl__text {
+    position: absolute; right: 0; top: 0; bottom: 0; width: min(44rem, 48%); padding: clamp(1.2rem, 0.6rem + 2vw, 2.6rem) var(--gutter) 1.2rem clamp(2rem, 1rem + 3vw, 4rem);
+    align-content: center; gap: clamp(0.9rem, 0.6rem + 1vw, 1.4rem);
+    background: linear-gradient(90deg, transparent, rgb(3 6 10 / 0.72) 22%, rgb(3 6 10 / 0.86));
+    opacity: var(--scrim, 0);
+  }
+  :global(html.motion) .rl.is-pinned .rl__head h2 { font-size: clamp(1.9rem, 1.2rem + 2.2vw, 3.3rem); }
+  :global(html.motion) .rl.is-pinned .rl__lede { font-size: clamp(1rem, 0.9rem + 0.35vw, 1.15rem); }
+  :global(html.motion) .rl.is-pinned .rl__head, :global(html.motion) .rl.is-pinned .rl__note, :global(html.motion) .rl.is-pinned tr { will-change: transform, opacity; }
+  :global(html.motion) .rl.is-pinned.is-end .rl__text { pointer-events: auto; }
+
+  /* 3d: the tour heading, the cards that stack on the right, and the line from the lit station to its card */
+  :global(html.motion) .rl.is-pinned .rl__htour { display: grid; opacity: 0; visibility: hidden; will-change: opacity; }
+  :global(html.motion) .rl.is-pinned.rl--seq .rl__hfin, :global(html.motion) .rl.is-pinned.rl--seq .rl__lede,
+  :global(html.motion) .rl.is-pinned.rl--seq thead { opacity: 0; will-change: opacity; }
+  .rl__ha { display: block; }
+  .rl__ha > span { display: inline-block; }
+  .rl__office b { opacity: var(--lbl, 1); }
+  .rl__hw { display: grid; color: var(--signal); overflow: hidden; padding-block: 0.04em 0.12em; margin-block: -0.04em -0.12em; }
+  .rl__hw > span { grid-area: 1 / 1; white-space: nowrap; opacity: 0; will-change: transform, opacity; }
+  :global(html.motion) .rl.is-pinned .rl__stack { display: block; position: absolute; inset: 0; pointer-events: none; }
+  .rl__sc {
+    position: absolute; left: 0; top: 0; width: var(--scw, 30rem); opacity: 0; visibility: hidden; transform-origin: 0 0; will-change: transform, opacity;
+    background: #0b1014; color: var(--on-dark); border: 1px solid rgb(255 214 140 / 0.25); border-radius: 14px; overflow: hidden; box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+  }
+  .rl__scpic { position: relative; height: var(--ph, 13rem); background: #1a1f22; }
+  .rl__scpic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .rl__scbody { padding: 0.9rem 1.15rem 1rem; display: grid; gap: 0.3rem; }
+  .rl__sc h3 { font-size: var(--step-1); font-weight: 500; line-height: 1.15; letter-spacing: -0.01em; }
+  :global(html.motion) .rl.is-pinned .rl__link { display: block; position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .rl__link line { stroke: rgb(255 214 140 / 0.5); stroke-width: 0.8; opacity: 0; }
+  .rl__light i { transform: scale(var(--ls, 1)); }
+
+  /* 3e: close-up night views, the dimming that makes the stations stand out, the circles and pins, the film title */
+  .rl__tile { position: absolute; left: 0; top: 0; width: 1024px; height: 1536px; transform-origin: 0 0; opacity: 0; visibility: hidden; }
+  .rl__tile img {
+    display: block; width: 100%; height: 100%; max-width: none;
+    -webkit-mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent), linear-gradient(180deg, transparent, #000 6%, #000 94%, transparent);
+    mask-composite: intersect;
+  }
+  .rl__spot { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; }
+  .rl__stems { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+  .rl__stems line { stroke: rgb(255 214 140 / 0.7); stroke-width: 1; opacity: 0; }
+  .rl__cc, .rl__mk { position: absolute; left: 0; top: 0; opacity: 0; visibility: hidden; pointer-events: none; will-change: transform, opacity; }
+  .rl__cc svg { position: absolute; width: 44px; height: 44px; max-width: none; margin: -22px 0 0 -22px; overflow: visible; transform: scale(var(--cs, 1)); }
+  .rl__cc circle { fill: rgb(255 200 100 / 0.06); stroke: #ffd48a; stroke-width: 1.6; stroke-dasharray: 100; stroke-dashoffset: var(--cd, 100); filter: drop-shadow(0 0 4px rgb(255 190 90 / 0.8)); }
+  .rl__mkin { position: absolute; left: -15px; top: -40px; width: 30px; height: 40px; transform-origin: 15px 40px; transform: scale(var(--ms, 1)); }
+  .rl__mkin svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.6)) drop-shadow(0 0 10px rgb(255 190 80 / 0.45)); }
+  .rl__mkin path { fill: #f2a31a; stroke: #ffe3a6; stroke-width: 1; }
+  .rl__mkin circle { fill: #10161b; }
+  .rl__mkin b { position: absolute; left: 0; top: 8.6px; width: 30px; text-align: center; font-size: 10px; font-weight: 600; line-height: 12px; color: #ffd48a; letter-spacing: 0.02em; }
+  .rl__reveal { display: none; }
+  :global(html.motion) .rl.is-pinned .rl__reveal { display: block; position: absolute; inset: 0; pointer-events: none; }
+  .rl__rvhalo {
+    position: absolute; left: 50%; top: calc(var(--rvt, 16%) + min(6.1rem, 8.6vw) * 0.45); width: min(64rem, 110vw); height: min(22rem, 46vw); transform: translate(-50%, -50%); opacity: 0;
+    background: radial-gradient(closest-side, rgb(2 4 8 / 0.62), rgb(2 4 8 / 0.38) 55%, transparent);
+  }
+  .rl__rveb, .rl__rvl, .rl__rvrule { position: absolute; left: 0; right: 0; margin: 0; text-align: center; }
+  .rl__rveb { top: calc(var(--rvt, 16%) - 2.2rem); font-size: 0.74rem; letter-spacing: 0.42em; text-transform: uppercase; color: var(--signal); opacity: 0; }
+  .rl__rvl { top: var(--rvt, 16%); font-size: min(6.1rem, 8.6vw); line-height: 1.02; letter-spacing: var(--tracking-display); font-weight: 500; color: #fff; white-space: nowrap; }
+  .rl__rvin { display: inline-block; transform-origin: 0 0; will-change: transform, opacity; }
+  .rl__rvin > span { display: inline-block; opacity: 0; text-shadow: 0 0 34px rgb(255 205 130 / 0.22); will-change: transform, opacity, filter; }
+  .rl__rvrule { top: calc(var(--rvt, 16%) + min(6.1rem, 8.6vw) * 1.18); height: 1px; width: min(30rem, 60vw); margin-inline: auto; background: linear-gradient(90deg, transparent, var(--signal), transparent); transform: scaleX(0); opacity: 0; }
+  @media (max-width: 899px) {
+    /* phones: a short card (photo beside the words) above the table; it drops into its row */
+    .rl__sc { display: grid; grid-template-columns: 7.4rem 1fr; border-radius: 12px; }
+    .rl__scpic { height: auto; min-height: 7.6rem; }
+    .rl__scbody { padding: 0.65rem 0.8rem 0.7rem; gap: 0.15rem; align-content: center; }
+    .rl__sc h3 { font-size: 1rem; }
+    .rl__sc .rl__cardplace, .rl__sc .rl__cardsum, .rl__sc .rl__cardcap { display: none; }
+    .rl__sc .rl__cardlic { margin-top: 0.1rem; font-size: 0.66rem; gap: 0.35rem; }
+    .rl__sc .rl__cardlic b { font-size: 1.15rem; }
+    .rl__sc .rl__cardkind { font-size: 0.64rem; }
+  }
+  @media (max-width: 899px) {
+    /* phones: heading at the top, the whole country between (routelights.ts fits it to the gap), the table below */
+    :global(html.motion) .rl.is-pinned .rl__text {
+      inset: 0; width: auto; padding: 0.9rem var(--gutter) 0.8rem; gap: 0.5rem; display: flex; flex-direction: column;
+      background: linear-gradient(180deg, rgb(3 6 10 / 0.9), rgb(3 6 10 / 0.5) var(--hb, 90px), transparent calc(var(--hb, 90px) + 26px), transparent calc(var(--tb, 480px) - 34px), rgb(3 6 10 / 0.92) calc(var(--tb, 480px) - 4px), rgb(3 6 10 / 0.96));
+      pointer-events: none;
+    }
+    :global(html.motion) .rl.is-pinned .rl__full, :global(html.motion) .rl.is-pinned .rl__place { display: none; }
+    :global(html.motion) .rl.is-pinned .rl__short { display: inline; }
+    :global(html.motion) .rl.is-pinned.is-end .rl__text { pointer-events: none; }
+    :global(html.motion) .rl.is-pinned.is-end .rl__text a { pointer-events: auto; }
+    :global(html.motion) .rl.is-pinned .rl__table { margin-top: auto; }
+    :global(html.motion) .rl.is-pinned .rl__head h2 { font-size: 1.5rem; }
+    :global(html.motion) .rl.is-pinned .rl__head { gap: 0.3rem; }
+    :global(html.motion) .rl.is-pinned .rl__lede { display: none; }
+    :global(html.motion) .rl.is-pinned .rl__table th, :global(html.motion) .rl.is-pinned .rl__table td { padding-block: 0.42rem; }
+    :global(html.motion) .rl.is-pinned .rl__table thead th { padding-block: 0.2rem; font-size: 0.68rem; }
+    :global(html.motion) .rl.is-pinned .rl__table tbody th { font-size: 0.95rem; }
+    :global(html.motion) .rl.is-pinned .rl__place { font-size: 0.72rem; }
+    :global(html.motion) .rl.is-pinned .rl__lic { font-size: 1rem; }
+    :global(html.motion) .rl.is-pinned .rl__note { font-size: 0.72rem; line-height: 1.35; }
+    :global(html.motion) .rl.is-pinned .rl__note .link-arrow { margin-top: 0.15rem; }
+    :global(html.motion) .rl.is-pinned .rl__modecol { display: none; }
+    .rl__tagname, .rl__tagmode, .rl__officex { display: none; }
+    .rl--seq .rl__gate b { display: none; }
+    .rl__reveal { --rvt: 24%; }
+    .rl__pc { width: 14.5rem; }
+  }
+</style>

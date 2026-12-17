@@ -1,0 +1,1388 @@
+---
+/*
+  Lab round 4 · Stowed + Unfold, one section.
+  The products section is the opening of the journey: the journey's own ship on a live sea (its own water renderer,
+  src/scripts/lab/sea.ts: travelling swell, moving sun glitter, foam that forms and dissolves, bow wave and a churned
+  wake, cloud shadows). Sixteen open boxes show their cargo; as you scroll each gets its roof and is lowered into its
+  cell on deck (bays 02-05, rows 01-04; the amber ceramic box takes the journey's own cell).
+  Pick any box, in the list or on deck, and it lifts off as a real 3D container in one move: the flat box shuts its
+  roof, the 3D box takes over as an exact copy (same footprint, seen straight down through a lens that travels with
+  it), rises, tilts and turns, and opens as it arrives. The goods are painted in true perspective for exactly the open
+  view (Codex, scripts/lab_cargo3d.py, fitted so their near base sits on the floor's near edge) and stand on the floor
+  from the start: the lid, the near wall and the near end are drawn nearer the lens than the goods (a scale about the
+  lens, which changes no pixel of their projection), so while they are shut they hide the goods and opening reveals
+  them. The inside is real container interior (scripts/lab_interior.py): corrugated walls with lashing rails, the doors,
+  a plywood floor, and the walls show their steel thickness. Open, the box floats gently, box and goods as one.
+  Put back: click anywhere off the box and card, Esc, swipe down, scroll on, or "Put it back". Browse: arrows, swipe,
+  Previous / Next, or the strip of sixteen chips; picking another box in the list or on deck swaps straight to it.
+  - Readable layer: each slot is a button (aria-expanded) for its box. Each box has ONE real text block (name,
+    purpose, products, papers, link): the glass card. The type on the steel repeats part of it and is aria-hidden;
+    on wide screens the card hides those repeated parts visually only. Phones: the 3D box sits above a full sheet.
+  - Reduced motion / no html.motion: nothing is pinned, every box is already stowed, the sea is one still frame and
+    a picked box simply appears open. No JS: sixteen plain cards under a loaded ship.
+  Round 5 (on the home page, before <Journey handin />):
+  - Copy: the boxes are examples ("a few of the cargoes we clear"), no count anywhere.
+  - Invitation and demo: a pulsing "Look inside" tag on the ceramic box (in the list, then on deck), a "Look inside" tag
+    on every slot on hover and focus; early in the pinned stretch the scroll itself opens and shuts ceramic, then food.
+    Any click or key in the section ends the demo for the visit; the visitor's own box is never touched by it.
+  - Moving ship: the Codex wake (lab/wake-*) under her in the sea shader, streaming astern; the water flows past her;
+    a wet line and a shadow round the hull.
+  - Hand-in: the stowed ship glides and scales to exactly where the journey's ship is in its first frame (shipAtStart
+    in drone.ts), the list fades and the journey's heading shows as a caption; then the journey (pulled up, its t held
+    at 0 for WIN px of lead-in) fades in over this stage. JS and motion only.
+  Round 6: the berth. After the glide two tugs come out to her (the journey's own, drone.life.ts), then the port (the
+    journey's map, land only, and its cranes, under its first-frame camera) slides in from above while she angles in
+    and eases sideways onto the quay, the water moving with the land. Its last frame is the journey's first, so the
+    fade only adds the journey's cards. Stowed boxes leave their slots dead to the pointer; from the glide on the whole
+    list is inert.
+  Art: drone/ship, drone/container, container-side/end, lab/sea, lab/cargo, lab/cargo3d, lab/interior, lab/wake.
+*/
+import { existsSync, readFileSync } from 'node:fs';
+import { categories } from '../../../data/site';
+import Cargo from './Cargo.astro';
+import { boxNo, n2, light } from './shared';
+
+/* deck cells measured on ship-1416.webp (1416 x 250): bay centres and row centres, box 110 x 22 */
+const SW = 1416, SH = 250;
+const bayX = [283, 435, 587, 739, 891, 1043];
+const rowY = (r: number) => 39.5 + 24.2 * r;
+const cells = categories.map((_, i) => {
+  const b = 1 + (i % 4), r = Math.floor(i / 4);
+  return { bay: b + 1, row: r + 1, style: `left:${(((bayX[b] - 55) / SW) * 100).toFixed(3)}%;top:${(((rowY(r) - 11) / SH) * 100).toFixed(3)}%` };
+});
+const hasCut = (id: string) => existsSync(`public/images/lab/cargo/${id}.webp`);
+const hasOld = (id: string) => existsSync(`public/images/lab/loads/${id}.webp`);
+const seaSrc = existsSync('public/images/lab/sea-1536.webp') ? '/images/lab/sea-1536.webp' : '';
+/* the loads in true perspective for the open pose (scripts/lab_cargo3d.py), already fitted to the floor: size, where the
+   floor centre sits in the picture, and a small shear about point o (all in units of the box length) */
+type P3 = { w: number; h: number; ax: number; ay: number; k?: number; o?: [number, number]; px: [number, number] };
+const p3all: Record<string, P3> = existsSync('src/data/lab-cargo3d.gen.json') ? JSON.parse(readFileSync('src/data/lab-cargo3d.gen.json', 'utf8')) : {};
+const p3 = (id: string) => (p3all[id] && existsSync(`public/images/lab/cargo3d/${id}.webp`) ? p3all[id] : null);
+const card = (q: P3) => [`width:calc(var(--L) * ${q.w})`, `height:calc(var(--L) * ${q.h})`, `left:calc(var(--L) * ${-q.ax})`, `top:calc(var(--L) * ${-q.ay})`,
+  q.k && q.o ? `transform-origin:calc(var(--L) * ${q.o[0]}) calc(var(--L) * ${q.o[1]});transform:skewY(${((Math.atan(q.k) * 180) / Math.PI).toFixed(3)}deg)` : ''].join(';');
+/* how high each load stands, as a share of the wall (only for the stacked plan cut-out, the fallback without a photo) */
+const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, metals: 0.5, bags: 0.6, glass: 0.74, paper: 0.7, textiles: 0.66 };
+---
+<div class="su" data-su>
+  <div class="wrap su__head">
+    <p class="eyebrow">What we clear</p>
+    <h2 class="su__title" id="su-title">If it can legally come in, we have probably cleared it. Lift any box and look inside.</h2>
+    <p class="su__lede">A few of the cargoes we clear every week, on their way to Chattogram. Pick any box: what is inside, and the papers it needs. Not on the list? <a href="/contact/">Ask the desk</a>.</p>
+  </div>
+
+  <div class="su__track">
+    <div class="su__stage">
+      <div class="su__sea" aria-hidden="true" style={seaSrc ? `--plate:url(${seaSrc.replace('1536', '1024')})` : undefined}>
+        <canvas class="su__gl" data-src={seaSrc}></canvas>
+      </div>
+
+      <ul class="su__list" aria-label="Cargo we clear">
+        {categories.map((c, i) => (
+          <li>
+            <button class="su__tk" type="button" aria-expanded="false" aria-controls={`su-bx-${c.id}`} style={`--tint:${c.tint}`} data-i={i} data-id={c.id}>
+              <span class="su__slot">
+                <span class="su__where">Stowed · bay {n2(cells[i].bay)} · row {n2(cells[i].row)}</span>
+                <span class="su__box" aria-hidden="true"><Cargo id={c.id} /><i class="su__roof"></i></span>
+              </span>
+              <span class="su__cap"><span class="su__nm">{c.name}</span><span class="su__hs">HS {c.hs}</span></span>
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div class="su__water" aria-hidden="true">
+        <div class="su__ship" data-su-ship>
+          <i class="su__wake"></i>
+          <img class="su__hull" src="/images/drone/ship-1416.webp" width="1416" height="250" alt="" decoding="async" />
+          {cells.map((cl, i) => <i class="su__cell" data-i={i} style={cl.style}></i>)}
+        </div>
+      </div>
+
+      <p class="su__cue" aria-hidden="true"><span class="su__led"></span><span data-su-cue>Load list · pick a box to look inside</span></p>
+      <!-- round 5: the invitation on the hero box, and the journey's heading as a caption in the hand-in (both repeat
+           what is said elsewhere: the slots are labelled buttons, the journey keeps its own intro) -->
+      <span class="su__peek" data-su-peek aria-hidden="true"><b>Look inside</b></span>
+      <p class="su__jcap" data-su-jcap aria-hidden="true"><span class="eyebrow" data-su-jcap-k></span><span class="su__jh" data-su-jcap-t></span></p>
+
+      <!-- the lift: one 3D box per cargo type, only the picked one shown -->
+      <div class="su__air" data-su-air>
+        <i class="su__scrim" aria-hidden="true"></i>
+        <div class="su__bar">
+          <button class="su__btn" type="button" data-su-prev aria-label="Previous box"><span aria-hidden="true">←</span></button>
+          <span class="su__count" data-su-count aria-hidden="true">{categories[0].name}</span>
+          <button class="su__btn" type="button" data-su-next aria-label="Next box"><span aria-hidden="true">→</span></button>
+          <div class="su__chips" role="group" aria-label="Jump to a box">
+            {categories.map((c, i) => <button class="su__chip" type="button" data-su-go={i} style={`--tint:${c.tint}`} aria-label={c.name} title={c.name}><i></i></button>)}
+          </div>
+          <button class="su__btn su__btn--x" type="button" data-su-x>Put it back <span aria-hidden="true">×</span></button>
+        </div>
+        <p class="su__hint" data-su-hint aria-hidden="true"></p>
+        <p class="visually-hidden" aria-live="polite" data-su-live></p>
+        {categories.map((c, i) => (
+          <section class:list={['bx', { 'is-light': light.has(c.id), 'has-photo': !!p3(c.id) }]} id={`su-bx-${c.id}`} aria-labelledby={`su-bx-${c.id}-t`} style={`--tint:${c.tint}`} data-i={i}>
+            <div class="bx__cam" aria-hidden="true"><div class="bx__at">
+              <!-- what stays put: the floor with the goods, the far wall and the far end -->
+              <div class="bx__rig">
+                <i class="bx__shadow"></i>
+                <div class="bx__net">
+                  <div class="f bx__n">
+                    <i class="f__out f__out--side f__out--n"></i>
+                    <div class="f__in f__in--wall"></div>
+                    <i class="f__rim f__rim--t"></i>
+                  </div>
+                  <div class="f bx__floor">
+                    <div class="f__in f__in--floor">
+                      <i class="bx__csh"></i>
+                      {p3(c.id) ? (
+                        <div class="bx__photo"><span class="bx__ph" style={card(p3(c.id)!)}>
+                          <img src={`/images/lab/cargo3d/${c.id}.webp`} width={p3(c.id)!.px[0]} height={p3(c.id)!.px[1]} alt="" loading="lazy" decoding="async" />
+                        </span></div>
+                      ) : (
+                        <div class="bx__cargo" data-id={hasCut(c.id) ? c.id : ''} data-old={!hasCut(c.id) && hasOld(c.id) ? c.id : ''} style={`--tall:${tall[c.id] ?? 0.62}`}></div>
+                      )}
+                    </div>
+                  </div>
+                  <div class="f bx__e bx__e--r">
+                    <i class="f__out f__out--end f__out--er"></i>
+                    <div class="f__in f__in--end"><span>HS</span><b>{c.hs.replace(/\D.*/, '')}</b></div>
+                    <i class="f__rim f__rim--r"></i><i class="f__rim f__rim--b"></i>
+                  </div>
+                </div>
+              </div>
+              <!-- what moves: lid, near wall, near end, drawn nearer the lens (same picture) so shut they hide the goods -->
+              <div class="bx__rig bx__rig--front">
+                <div class="bx__net">
+                  <div class="f bx__n bx__n--ghost">
+                    <div class="f bx__roof">
+                      <i class="f__out f__out--top"></i>
+                      <div class="f__in f__in--lid">
+                        <p class="bx__k3"><span>{boxNo(c, i)}</span><span>HS {c.hs}</span><span>Bay {n2(cells[i].bay)} · Row {n2(cells[i].row)}</span></p>
+                        <p class="bx__t3">{c.name}</p>
+                        <i class="bx__lamp"></i>
+                      </div>
+                      <i class="f__rim f__rim--t"></i><i class="f__rim f__rim--l"></i><i class="f__rim f__rim--r"></i>
+                    </div>
+                  </div>
+                  <div class="f bx__s">
+                    <i class="f__out f__out--side f__out--s"></i>
+                    <div class="f__in f__in--flap">
+                      <p class="bx__lab3">Inside</p>
+                      <ol class="bx__list3">{c.products.map((p, j) => <li><span>{n2(j + 1)}</span><span>{p}</span></li>)}</ol>
+                    </div>
+                    <i class="f__rim f__rim--b"></i><i class="f__rim f__rim--l"></i><i class="f__rim f__rim--r"></i>
+                  </div>
+                  <div class="f bx__e bx__e--l">
+                    <i class="f__out f__out--end f__out--el"></i>
+                    <div class="f__in f__in--end"><b>{n2(i + 1)}</b><span>Bay {n2(cells[i].bay)}</span></div>
+                    <i class="f__rim f__rim--l"></i><i class="f__rim f__rim--b"></i><i class="f__rim f__rim--t"></i>
+                  </div>
+                </div>
+              </div>
+            </div></div>
+            <div class="bx__info">
+              <p class="bx__k"><span>{boxNo(c, i)}</span><span>HS {c.hs}</span><span>Bay {n2(cells[i].bay)} · Row {n2(cells[i].row)}</span></p>
+              <h3 class="bx__t" id={`su-bx-${c.id}-t`} tabindex="-1">{c.name}</h3>
+              <p class="bx__d">{c.blurb}</p>
+              <div class="bx__in">
+                <p class="bx__lab">Inside</p>
+                <ol class="bx__list">{c.products.map((p, j) => <li><span class="bx__n2" aria-hidden="true">{n2(j + 1)}</span><span>{p}</span></li>)}</ol>
+              </div>
+              <p class="bx__lab">Papers on top of the usual set <span class="confirm">draft</span></p>
+              <ul class="bx__docs">{c.docs.map((d) => <li>{d}</li>)}</ul>
+              <a class="bx__go" href={`/contact/?cargo=${c.id}`}>Ask about {c.name.toLowerCase()} <span aria-hidden="true">→</span></a>
+            </div>
+          </section>
+        ))}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  import { createLabSea, type LabSea } from '../../../scripts/lab/sea';
+  import { shipAtStart } from '../../../scripts/drone';
+  import { createLife, type LifeCtx } from '../../../scripts/dronelife';
+  import { ACTORS } from '../../../data/drone.life';
+  import * as DC from '../../../data/drone.config';
+  import SPR from '../../../data/drone.sprites.json';
+  import wakeBox from '../../../data/lab-wake.gen.json';
+
+  const root = document.querySelector<HTMLElement>('[data-su]');
+  if (root) {
+    const $ = <T extends HTMLElement = HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const all = <T extends HTMLElement = HTMLElement>(s: string) => [...root.querySelectorAll<T>(s)];
+    const track = $('.su__track'), stage = $('.su__stage'), ship = $('[data-su-ship]'), air = $('[data-su-air]');
+    const tks = all<HTMLButtonElement>('.su__tk'), boxes = all('.su__box'), cells = all('.su__cell'), roofs = all('.su__roof'), bxs = all('.bx');
+    const cue = $('[data-su-cue]'), count = $('[data-su-count]'), peek = $('[data-su-peek]'), jcap = $('[data-su-jcap]');
+    const N = tks.length;
+    const motion = document.documentElement.classList.contains('motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const phone = matchMedia('(max-width: 759px)');
+    root.classList.add('is-js');
+    if (motion) root.classList.add('is-pin');
+    const idx = (id: string) => Math.max(0, tks.findIndex((b) => b.dataset.id === id));
+    const HERO = idx('ceramic');                                       // amber, tint none: the journey's own hero box
+
+    /* ---------------------------------------------------------------- the pinned stretch (round 5)
+       In screens (100svh each): a rest with the invitation; two boxes opened and shut again by the scroll itself
+       (ceramic, then food: the client's own trades), the stowing, then the hand-in, where the stowed ship glides and
+       scales to exactly where the journey's ship is in its first frame. Then WIN px where both frames are pinned and
+       the journey fades in over this one (drone.ts holds its t = 0 for those px). Without a journey to hand to, the
+       last phase is round 4's sail-off. */
+    const LEN = 4.15, WIN = 480;                                       // round 3d: 240 -> 480, a slower dissolve
+    /* round 7 pacing for fast scrollers: the story never runs faster than PACE screens a second (a fling plays at story
+       pace instead of skipping), a box the scroll opens stays open DWELL ms after it has fully opened, and the story
+       always catches up before the stage lets go (so the journey takes over on a matched frame) */
+    const PACE = 1.1, DWELL = 800;
+    /* and a brake for very fast wheels and trackpads: once the story lags LAG0 screens behind the scroll, the wheel moves
+       the page less (down to a tenth at LAG1) until it catches up. Touch, keys and the scrollbar are left alone. */
+    const LAG0 = 0.3, LAG1 = 1;
+    /* round 3d, the hand-in: the journey dissolves in over at least FADE s however fast the page goes (the wheel is held
+       at the release until it has), and the brake bites much sooner there (HLAG0..HLAG1) */
+    const FADE = 0.9, HLAG0 = 0.03, HLAG1 = 0.25;
+    const DEMO: [number, number, number][] = [[0.2, 0.72, HERO], [0.86, 1.38, idx('food')]];
+    const STOW = [1.5, 2.66], GLIDE = [2.78, 3.4], CAP = [2.7, 2.98];
+    /* the berth (hand-in only): two tugs come alongside, then the port slides in from the top and the ship eases
+       sideways onto the quay, so the journey's first frame is already on screen when it fades in */
+    const TUGS = [[2.86, 3.52], [3.08, 3.66]], BERTH = [3.2, 4.1];
+    /* the hull inside ship-1416.webp (its alpha): stern, bow, centre line and half beam, as shares of the sprite */
+    const HULL = { x0: 6 / 1416, x1: 1409 / 1416, cy: 124 / 250, half: 118 / 250 };
+
+    /* ---------------------------------------------------------------- geometry: slot -> cell on deck */
+    type Box = { x: number; y: number; w: number; h: number };
+    let geo: { sx: number; sy: number; rx: number; ry: number; s: number }[] = [];
+    let sailDist = 0, speed = 0.55, drift = 0, unit = 1, stageTop = 0;
+    let shipBox: Box = { x: 0, y: 0, w: 1, h: 1 };                    // the moored hull, css px in the stage
+    let mv = { dx: 0, dy: 0, k: 1, r: 0 };                             // the ship's move: glide (or sail), scale, heading (deg)
+    let berth = 0;                                                     // 0 .. 1 through BERTH (hand-in only)
+    let u = motion ? 0 : STOW[1] + 0.05, uT = u, last = -1;
+    const clamp = (v: number) => Math.max(0, Math.min(1, v));
+    const smooth = (v: number) => { v = clamp(v); return v * v * (3 - 2 * v); };
+    const io3 = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
+    /* ---------------------------------------------------------------- the hand-in to <Journey handin />
+       The journey is pulled up so its pinned frame arrives WIN px before this stage lets go (as services does after the
+       journey), its body gets WIN px of lead-in (data-lead) and its frame stays hidden until it pins. JS and motion
+       only; with no journey, a failed one, or no motion, the sections simply follow each other. */
+    const journey = document.querySelector<HTMLElement>('#journey[data-handin]');
+    const jbody = journey?.querySelector<HTMLElement>('.journey__body') ?? null, jsticky = journey?.querySelector<HTMLElement>('.journey__sticky') ?? null;
+    let handin = false, hand: Box | null = null;
+    const place = () => {
+      if (!journey || !jbody || !jsticky) return;
+      handin = motion && !journey.classList.contains('is-failed') && getComputedStyle(jsticky).position === 'sticky';
+      root.classList.toggle('is-handin', handin);
+      journey.classList.toggle('is-handin', handin);
+      root.style.setProperty('--su-win', handin ? `${WIN}px` : '0px');
+      jbody.dataset.lead = handin ? String(WIN) : '';
+      jbody.style.setProperty('--jlead', handin ? `${WIN}px` : '0px');
+      journey.style.marginTop = '';
+      if (!handin) return;
+      const mt = track.getBoundingClientRect().bottom - stage.offsetHeight - WIN - jbody.getBoundingClientRect().top;
+      journey.style.marginTop = `${mt.toFixed(1)}px`;
+    };
+    if (journey) {
+      const h2 = journey.querySelector('h2'), eb = journey.querySelector('.journey__intro .eyebrow');
+      jcap.querySelector('[data-su-jcap-k]')!.textContent = eb?.textContent ?? '';
+      jcap.querySelector('[data-su-jcap-t]')!.textContent = h2?.textContent ?? '';
+      // drone.ts gives up on some devices (is-failed): then there is nothing to hand to
+      let failed = journey.classList.contains('is-failed');
+      new MutationObserver(() => { const f = journey.classList.contains('is-failed'); if (f !== failed) { failed = f; measure(); } }).observe(journey, { attributes: true, attributeFilter: ['class'] });
+
+      /* the same cargo on the journey's ship: drone.ts draws the bare ship-1416 sprite, so without this the fifteen
+         stowed boxes turned back into the sprite's painted containers the moment she docked and the journey took
+         over. Same cells (both sprites are 1416 x 250 art), same roofs and tints, children of her picture so they ride
+         with her through the whole journey. The hero box is left out: that slot is the journey's own container, which
+         its crane lifts off. drone.ts builds the ship asynchronously, so wait for it. */
+      const dress = () => {
+        const js = journey.querySelector<HTMLElement>('.jship:not([data-su-dressed])');
+        if (!js) return;
+        js.dataset.suDressed = '';
+        cells.forEach((c, i) => {
+          if (i === HERO) return;
+          const r = document.createElement('i');
+          r.className = 'su-jroof';
+          r.setAttribute('aria-hidden', 'true');
+          r.style.cssText = `${c.style.cssText};--tint:${tks[i].style.getPropertyValue('--tint')}`;
+          js.append(r);
+        });
+      };
+      dress();
+      new MutationObserver(dress).observe(journey, { childList: true, subtree: true });
+    }
+
+    /* ---------------------------------------------------------------- the berth: the journey's port and tugs, here
+       The port is the journey's own map (land only: lab/port-mask.png, scripts/lab_port_mask.py) and its two cranes, in
+       world px under the journey's first-frame camera; the tugs are its own two (drone.life.ts), ending where the
+       journey has them at t = 0. As the port slides in, the water moves with it: she is the one moving, sideways onto
+       the quay, angling in a little and straightening alongside. Built once the stage is near (the same files the
+       journey fetches). Hand-in only. */
+    const cinemaJ = document.documentElement.classList.contains('cinema');
+    const SP = DC.PARTS.ship, SHIPW = SP.world.w, SHIPTOP = DC.SHIP_SLOT_Y - SP.slot.cy;
+    const shipLeft0 = (cinemaJ ? DC.TRACKS.shipX : DC.TRACKS.shipXPhone)[0][1] - SP.slot.cx;
+    const TUGLEN = 280, TUGY = 985 - SHIPTOP;                         // tug centre: 985 world px down (drone.life.ts)
+    // both come out from the port, ahead of her: tug-b first, down her seaward side to the stern, then tug-a to the bow
+    const TUG = [{ id: 'tug-b', dx: 260, from: [1930, 70] }, { id: 'tug-a', dx: 1290, from: [900, 170] }];
+    const PORT_LOW = 1090;                                             // lowest world y of the port (crane foot and shadow)
+    let pcam = { tx: 0, ty: 0, z: 1, dx: 0, dy: 0 };                   // journey t = 0 camera in stage px; the slide-in
+    type Tug = { e: HTMLElement; w: HTMLElement; p: HTMLElement; s: HTMLElement; ew: number; eh: number; padW: number; seed: number };
+    let port: { land: HTMLElement; top: HTMLElement; life: HTMLElement; lamps: HTMLElement; over: HTMLElement; focus: HTMLElement; dress: Element[]; tugs: Tug[];
+      work: HTMLElement | null; vign: HTMLElement | null } | null = null;
+    /* round 3f: the rest of the journey's first frame is here before it fades in, so nothing appears with the fade.
+       Its life (boats, buoys, gulls, yard machines: dronelife.ts, on the same clock, the tugs left to the berth) is drawn
+       by its own code; its fixed objects (the hero truck, the spreader, street lights, roofs, the gate) are copied from
+       its scene, which holds t = 0 while this stage is on (dressPort). The layers carry the class `journey` for the
+       journey's global styles (drone.ts finds its section by id, so it never picks these up). */
+    let life: ReturnType<typeof createLife> | null = null, portOn = false, dressed = false, wallNow = 0;
+    const lifeCtx: LifeCtx = { shipLeft: () => -1e6, truckAt: () => 1e6, cam: { x: 0, y: 0, alt: 1, relief: DC.RELIEF.k, vx0: 0, vx1: 0 } };
+    let relC = { x: 0, y: 0 }, RELIEF4 = 0;                            // the journey's frame centre (stage px); a tug's lean
+    let sceneWH = { w: 0, h: 0 };                                      // the journey's scene box (its night vignette)
+    // the journey's night grade (drone.config NIGHT_FILTER), g of the way there
+    const NF = Object.fromEntries([...DC.NIGHT_FILTER.matchAll(/([a-z-]+)\(([-\d.]+)/g)].map((x) => [x[1], +x[2]]));
+    const nightAt = (g: number) => `brightness(${(1 + ((NF.brightness ?? 1) - 1) * g).toFixed(3)}) saturate(${(1 + ((NF.saturate ?? 1) - 1) * g).toFixed(3)}) contrast(${(1 + ((NF.contrast ?? 1) - 1) * g).toFixed(3)}) hue-rotate(${((NF['hue-rotate'] ?? 0) * g).toFixed(2)}deg)`;
+    let shipF = '';
+    const suList = $('.su__list');
+    const lifeSeed = (id: string) => ACTORS.filter((a) => (SPR.items as Record<string, unknown>)[a.sprite]).findIndex((a) => a.sprite === id) * 1.7;
+    const mk = (cls: string, css: string, tag = 'i') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = css; return e; };
+    const buildPort = () => {
+      if (port || !hand) return;
+      const D = '/images/drone/', res = cinemaJ ? 1536 : 1024, use = cinemaJ ? 'cinema' : 'phone';
+      const land = mk('su__port', '', 'div'), top = mk('su__port su__port--top', '', 'div'), tugL = mk('su__tugs', '', 'div');
+      for (const e of [land, top, tugL]) e.setAttribute('aria-hidden', 'true');
+      const ground = mk('su__land', '', 'div');
+      for (const s of DC.GEN.slices) if (s.x < 4608) {
+        const im = document.createElement('img');
+        im.src = `${D}map-${s.i}-${res}.webp`; im.alt = ''; im.decoding = 'async'; im.draggable = false;
+        im.style.cssText = `left:${s.x}px;width:${s.w}px;height:${s.h}px`;
+        im.decode?.().catch(() => {});                               // decoded now, not when the port first shows
+        ground.append(im);
+      }
+      land.append(ground);
+      // the water against the quay: the wall's shadow and a lapping line, two variants cross-faded (scripts/lab_port_lap.py)
+      for (const k of ['a', 'b']) land.append(mk(`su__lap su__lap--${k}`, `background-image:url(/images/lab/port-lap-${k}.webp)`));
+      const cr = DC.PARTS.crane, pad = cr.shadowPadW;
+      DC.CRANES.forEach((c, i) => {
+        const x = c.x - cr.anchor.x, y = cr.anchor.yWorld - cr.anchor.y;
+        top.append(mk('su__crsh', `left:${x - pad + DC.SHADOW.crane[0]}px;top:${y - pad + DC.SHADOW.crane[1]}px;width:${cr.world.w + 2 * pad}px;height:${cr.world.h + 2 * pad}px;background-image:url(${D}crane-sh.webp)`));
+      });
+      DC.CRANES.forEach((c, i) => {
+        const x = c.x - cr.anchor.x, y = cr.anchor.yWorld - cr.anchor.y;
+        top.append(mk('su__crane', `left:${x}px;top:${y}px;width:${cr.world.w}px;height:${cr.world.h}px;background-image:url(${D}crane-${cr.use[use]}.webp)`));
+        const ty = i === 0 ? DC.TRACKS.spreaderY[0][1] : c.trolleyY;
+        top.append(mk('su__trolley', `left:${c.x - DC.TROLLEY.w / 2}px;top:${ty - DC.TROLLEY.h / 2}px;width:${DC.TROLLEY.w}px;height:${DC.TROLLEY.h}px`));
+      });
+      const items = SPR.items as Record<string, { sheet: string; x: number; y: number; w: number; h: number; sx: number; sy: number }>;
+      const sheets = SPR.sheets as Record<string, { w: number; h: number; shW: number; shH: number; pad: number; shDown: number }>;
+      const tugs = TUG.map((g) => {
+        const it = items[g.id], sh = sheets[it.sheet], k = TUGLEN / it.w, ew = TUGLEN, eh = it.h * k;
+        const w = mk('su__tugwake', `width:${ew * 2.6}px;height:${ew * 1.2}px;background-image:url(${D}boatwake.webp)`);
+        const e = mk('su__tug', `width:${ew}px;height:${eh}px;background-image:url(${D}spr-${it.sheet}${cinemaJ ? '' : '-m'}.webp);` +
+          `background-size:${sh.w * k}px ${sh.h * k}px;background-position:${-it.x * k}px ${-it.y * k}px`);
+        // its shadow on the water: the journey's own soft cell (dronelife.ts), so the two frames match at the fade
+        const ks = sh.shDown * k, padW = sh.pad * ks;
+        const s = mk('su__tugsh', `width:${ew + 2 * padW}px;height:${eh + 2 * padW}px;background-image:url(${D}spr-${it.sheet}-sh.webp);` +
+          `background-size:${sh.shW * ks}px ${sh.shH * ks}px;background-position:${-it.sx * ks}px ${-it.sy * ks}px`);
+        // its propeller wash while it pushes (scripts/lab_port_lap.py), stern at the right edge
+        const pw = mk('su__prop', `width:${ew * 1.7}px;height:${ew * 0.85}px`);
+        pw.append(mk('su__prop-a', ''), mk('su__prop-b', ''));
+        tugL.append(w, s, pw, e);
+        return { e, w, p: pw, s, ew, eh, padW, seed: lifeSeed(g.id) };
+      });
+      // the journey's life: boats, buoys and yard machines under the ship (with the tugs), gulls and cloud shadows over all
+      const lifeL = mk('su__port su__port--life journey', '', 'div'), lamps = mk('su__port su__port--lamps journey', '', 'div');
+      const focus = mk('su__focus journey', '', 'div');                // night: the journey's vignette on your box
+      const lg = mk('jlife', '', 'div'), lu = mk('jlife', '', 'div'), lo = mk('jlife', '', 'div');
+      lifeL.append(lg, lu);
+      life = createLife(lg, lu, lo, !cinemaJ, D, lamps, mk('jlife', '', 'div'));
+      land.classList.add('journey'); top.classList.add('journey');
+      for (const e of [lifeL, lamps, focus]) e.setAttribute('aria-hidden', 'true');
+      // the background-image parts too (cranes, their shadows, the lapping water, the tugs)
+      for (const s of [`${D}crane-${cr.use[use]}.webp`, `${D}crane-sh.webp`, '/images/lab/port-lap-a.webp', '/images/lab/port-lap-b.webp', `${D}boatwake.webp`]) { const im = new Image(); im.src = s; im.decode?.().catch(() => {}); }
+      root.querySelector('.su__sea')!.after(land);
+      root.querySelector('.su__water')!.before(lifeL, tugL);
+      top.append(lo);
+      root.querySelector('.su__water')!.after(top, lamps, focus);
+      port = { land, top, life: lifeL, lamps, over: lo, focus, dress: [], tugs, work: null, vign: null };
+      dressed = false;
+      last = -1;
+    };
+    /* the journey's fixed objects, copied from its scene (in the journey's own order: what it draws before its crane
+       shadows, before its cranes, and after its gulls). Its ship, box, cranes, tugs and life are drawn here already. */
+    const SKIP = '.jlife, .jship, .jsh-ship, .jwake, .jcont, .jsh-container, .jcside, .jcrane, .jsh-crane, .jtrolley, .jslice';
+    const dressPort = () => {
+      if (!port || !journey?.classList.contains('is-ready')) return;
+      const jg = journey.querySelector('.jcam'), jo = journey.querySelector('.jcam2'), jl = journey.querySelector('.jlampcam');
+      if (!jg || !jo || !jl) return;
+      for (const e of port.dress) e.remove();
+      const dress: Element[] = [], copy = (e: Element) => { const c = e.cloneNode(true) as Element; dress.push(c); return c; };
+      for (const e of jg.children) if (e instanceof SVGElement) port.land.append(copy(e));          // street-light shadows
+      const sh0 = jo.querySelector('.jsh-crane'), cr0 = jo.querySelector('.jcrane');
+      const ash = port.top.querySelector('.su__crsh'), acr = port.top.querySelector('.su__crane');
+      const before = (a: Element | null, e: Element) => !!a && !!(a.compareDocumentPosition(e) & Node.DOCUMENT_POSITION_PRECEDING);
+      for (const e of jo.children) {
+        if (e.matches(SKIP)) continue;
+        if (before(sh0, e)) port.top.insertBefore(copy(e), ash);              // the hero truck and its cab
+        else if (before(cr0, e)) port.top.insertBefore(copy(e), acr);         // the spreader, roofs, the gate barrier
+        else port.top.append(copy(e));                                        // street lights, wall packs
+      }
+      for (const e of jl.children) if (!e.classList.contains('jvbeam')) port.lamps.append(copy(e));   // night glows
+      // the work light on your box and the vignette round it ride with her (placed in berthing())
+      port.work = port.lamps.querySelector<HTMLElement>('.jwork');
+      const jf = journey.querySelector('.jfocus');
+      port.vign = jf ? (copy(jf) as HTMLElement) : null;
+      if (port.vign) port.focus.append(port.vign);
+      port.dress = dress;
+      dressed = true;
+    };
+    /* where the port and the tugs are for the scroll position: the port slides in from above (and a little from ahead,
+       she is still making way), slowing to a stop as she touches; the water moves with it (drawSea) */
+    const outC = (x: number) => 1 - Math.pow(1 - x, 3), outQ = (x: number) => 1 - (1 - x) * (1 - x);
+    // her way comes off in the first part (FWD of the berth); the rest is the sideways push. PUSH: the tugs' share.
+    const FWD = 0.5;
+    const pmove = () => ({ x: pcam.dx * (1 - outQ(clamp(berth / FWD))), y: -pcam.dy * (1 - outC(berth)) });
+    const pushOf = (b: number) => smooth((b - 0.32) / 0.22) * (1 - smooth((b - 0.84) / 0.16));
+    const berthing = (onShip: (x: number, y: number) => [number, number]) => {
+      if (!port) return;
+      const on = !!hand && (berth > 0 || Math.min(u, LEN) > BERTH[0] - 0.45);   // early, still above the frame
+      if (on && (!portOn || !dressed)) dressPort();                    // a fresh copy each time the port comes on
+      portOn = on;
+      const m = pmove();
+      const cam = `translate3d(${(pcam.tx + m.x).toFixed(1)}px,${(pcam.ty + m.y).toFixed(1)}px,0) scale(${pcam.z.toFixed(5)})`;
+      for (const l of [port.land, port.top, port.life, port.lamps]) { l.style.visibility = on ? 'visible' : 'hidden'; if (on) l.style.transform = cam; }
+      // night: the journey's work light sits on your box, so it rides on her deck until she is alongside (where the
+      // journey has it), and its vignette round the box comes up over the berth (drone.ts: work, focus)
+      const night = document.documentElement.dataset.theme === 'dark';
+      port.focus.style.visibility = on && night ? 'visible' : 'hidden';
+      // round 3f: and at night she takes the journey's night grade as the port comes in (the journey grades the whole
+      // frame, her included: without it she dimmed at the hand-off)
+      const g = on && night ? smooth((berth - 0.1) / 0.7) : 0, gf = g > 0.002 ? nightAt(g) : '';
+      if (gf !== shipF) { ship.style.filter = gf; suList.style.filter = gf; shipF = gf; }   // her hull and the boxes on her deck
+      if (on && geo[HERO] && (port.work || port.vign)) {
+        const o = geo[HERO], [hx, hy] = onShip(mv.k * o.rx, mv.k * o.ry);
+        if (port.work) {
+          const wx = (hx - pcam.tx - m.x) / pcam.z, wy = (hy - pcam.ty - m.y) / pcam.z;
+          port.work.style.transform = `translate3d(${(wx - port.work.offsetWidth / 2).toFixed(2)}px,${(wy - port.work.offsetHeight / 2).toFixed(2)}px,0)`;
+        }
+        if (port.vign && night) {
+          port.vign.style.transform = `translate3d(${(hx - sceneWH.w).toFixed(1)}px,${(hy - sceneWH.h).toFixed(1)}px,0) scale(4)`;
+          port.vign.style.opacity = smooth((berth - 0.2) / 0.7).toFixed(3);
+        }
+      }
+      // tugs: out from the port, ahead of her, then alongside on her seaward side; for the push each swings its bow
+      // onto her hull (turning about the bow, so the bow stays at her side) and its propellers churn the water astern;
+      // then it straightens up alongside, where the journey has it
+      const v = Math.min(u, LEN), zs = (shipBox.w * mv.k) / SHIPW;
+      port.tugs.forEach((tg, j) => {
+        const p = hand && motion ? clamp((v - TUGS[j][0]) / (TUGS[j][1] - TUGS[j][0])) : 0;
+        tg.e.style.visibility = tg.w.style.visibility = tg.s.style.visibility = p > 0 ? 'visible' : 'hidden';
+        if (p <= 0) return;
+        const e = io3(p), g = TUG[j];
+        const push = pushOf(berth), tr = -38 * push;              // its heading relative to hers while pushing (deg)
+        // the bow point (its centre line, 0.46 of its length ahead of the middle) pressed up to her side as it pushes
+        const bx = g.dx + g.from[0] * (1 - e) + tg.ew * 0.46, by = TUGY + g.from[1] * (1 - e) - 44 * push;
+        const tq = (tr * Math.PI) / 180;
+        const lx = (bx - Math.cos(tq) * tg.ew * 0.46) * zs, ly = (by - Math.sin(tq) * tg.ew * 0.46) * zs;
+        let [x, y] = onShip(lx, ly);
+        // the journey's rocking (dronelife.ts, same seed and clock), stilled while it pushes; then its depth: the hull,
+        // 4 m up, leans out from the frame centre as the journey draws it, over its shadow on the water
+        const bob = 1 - push, wl = wallNow;
+        x += Math.sin(wl * 0.5 + tg.seed) * 1.5 * zs * bob; y += Math.cos(wl * 0.6 + tg.seed) * 1.5 * zs * bob;
+        const r = mv.r + tr + (j ? 9 : -9) * (1 - e) * Math.sin(Math.PI * e) + Math.sin(wl * 0.9 + tg.seed) * 0.5 * bob;
+        const rr = (r * Math.PI) / 180, fr = RELIEF4;
+        tg.s.style.transform = `translate3d(${(x + 4 * zs).toFixed(1)}px,${(y + 5 * zs).toFixed(1)}px,0) rotate(${r.toFixed(2)}deg) scale(${zs.toFixed(5)}) translate(${(-tg.ew / 2 - tg.padW).toFixed(1)}px,${(-tg.eh / 2 - tg.padW).toFixed(1)}px)`;
+        tg.s.style.opacity = (0.42 * Math.min(1, e * 3)).toFixed(3);
+        const hx = x + (x - relC.x) * fr, hy = y + (y - relC.y) * fr;
+        tg.e.style.transform = `translate3d(${hx.toFixed(1)}px,${hy.toFixed(1)}px,0) rotate(${r.toFixed(2)}deg) scale(${(zs * (1 + fr)).toFixed(5)}) translate(${(-tg.ew / 2).toFixed(1)}px,${(-tg.eh / 2).toFixed(1)}px)`;
+        const sx = x - Math.cos(rr) * tg.ew * 0.48 * zs, sy = y - Math.sin(rr) * tg.ew * 0.48 * zs;
+        tg.w.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0) rotate(${r.toFixed(2)}deg) scale(${zs.toFixed(5)}) translate(${(-tg.ew * 2.6).toFixed(1)}px,${(-tg.ew * 0.6).toFixed(1)}px)`;
+        // the V wake only while it moves through the water (arriving, or under way with her); the wash only while it pushes
+        tg.w.style.opacity = (Math.min(1, e * 3) * 0.75 * clamp(speed / 0.4) * (1 - push)).toFixed(3);
+        const px = x - Math.cos(rr) * tg.ew * 0.5 * zs, py = y - Math.sin(rr) * tg.ew * 0.5 * zs;
+        tg.p.style.transform = `translate3d(${px.toFixed(1)}px,${py.toFixed(1)}px,0) rotate(${r.toFixed(2)}deg) scale(${zs.toFixed(5)}) translate(${(-tg.ew * 1.7).toFixed(1)}px,${(-tg.ew * 0.425).toFixed(1)}px)`;
+        tg.p.style.opacity = (push * (0.85 + 0.15 * Math.sin(performance.now() / 260 + j))).toFixed(3);
+      });
+    };
+
+    const measure = () => {
+      place();
+      boxes.forEach((b) => { b.style.transform = ''; });
+      ship.style.transform = '';
+      const st = stage.getBoundingClientRect(), sr = ship.getBoundingClientRect();
+      geo = cells.map((c, i) => {
+        const d = c.getBoundingClientRect(), s = boxes[i].getBoundingClientRect();
+        return { sx: s.left + s.width / 2 - st.left, sy: s.top + s.height / 2 - st.top,
+          rx: d.left + d.width / 2 - sr.left, ry: d.top + d.height / 2 - sr.top, s: d.width / s.width };
+      });
+      shipBox = { x: sr.left - st.left, y: sr.top - st.top, w: sr.width, h: sr.height };
+      sailDist = stage.clientWidth + sr.width * 0.6;
+      stageTop = parseFloat(getComputedStyle(stage).top) || 0;
+      unit = Math.max(1, (track.offsetHeight - stage.offsetHeight - (handin ? WIN : 0)) / LEN);
+      // the journey's first frame, from its own camera (drone.ts), moved into this stage's px (both pin at the same top)
+      hand = null;
+      const j = handin && journey ? shipAtStart(journey) : null;
+      if (j && jsticky) {
+        const kr = jsticky.getBoundingClientRect();
+        hand = { x: j.x + kr.left - st.left, y: j.y + (parseFloat(getComputedStyle(jsticky).top) || 0) - stageTop, w: j.w, h: j.h };
+        // the same camera for the port: from where the ship sits in it
+        const z = hand.w / SHIPW, tx = hand.x - shipLeft0 * z, ty = hand.y - SHIPTOP * z;
+        pcam = { tx, ty, z, dx: stage.clientWidth * 0.3, dy: Math.max(0, ty + PORT_LOW * z + 24) };
+        // the journey's depth camera at t = 0 (drone.ts apply()): frame centre and altitude in world px, from its scene
+        // box in this stage's px; life is culled to what the stage shows from the slide-in to the end
+        const scene = journey!.querySelector<HTMLElement>('.jscene'), pn = journey!.querySelector<HTMLElement>('.jpanel');
+        if (scene) {
+          const sr = scene.getBoundingClientRect(), stickyTop = parseFloat(getComputedStyle(jsticky).top) || 0;
+          const sx = sr.left - st.left, sy = sr.top - kr.top + stickyTop - stageTop;
+          const Hv = cinemaJ || !pn ? sr.height : Math.max(60, Math.min(sr.height, pn.offsetTop - scene.offsetTop));
+          const c = lifeCtx.cam;
+          c.x = (sx + sr.width / 2 - tx) / z; c.y = (sy + Hv / 2 - ty) / z; c.alt = (Hv / z) * 0.87;
+          c.vx0 = (-tx - pcam.dx) / z; c.vx1 = (stage.clientWidth - tx) / z;
+          relC = { x: sx + sr.width / 2, y: sy + Hv / 2 };
+          sceneWH = { w: sr.width, h: sr.height };
+          RELIEF4 = (40 / Math.max(c.alt - 40, 40)) * DC.RELIEF.k;
+        }
+        dressed = false;
+      }
+      last = -1;
+      resizeSea();
+      render();
+    };
+    const render = () => {
+      const v = Math.min(u, LEN);
+      if (Math.abs(u - last) < 0.0002) return;
+      last = u;
+      // the ship: the hand-in glide (scaled about her top-left corner), or the sail-off
+      const g = motion ? clamp((v - GLIDE[0]) / (GLIDE[1] - GLIDE[0])) : 0;
+      mv = { dx: 0, dy: 0, k: 1, r: 0 };
+      if (hand) { const e = io3(g); mv = { dx: (hand.x - shipBox.x) * e, dy: (hand.y - shipBox.y) * e, k: 1 + (hand.w / shipBox.w - 1) * e, r: 0 }; }
+      else mv.dx = g * g * sailDist;
+      // the berth: she angles in toward the quay (bow first) and straightens alongside as she touches
+      berth = hand && motion ? clamp((v - BERTH[0]) / (BERTH[1] - BERTH[0])) : 0;
+      mv.r = -2.4 * Math.sin(Math.PI * smooth(berth));
+      speed = motion ? (0.55 + 0.35 * Math.sin(Math.PI * g) + 0.1 * g) * (1 - smooth(berth / (FWD * 0.7))) : 0.5;
+      // rotation about her middle: (ox, oy) is the middle, rel. to her top-left, as laid out now
+      const ox = (shipBox.w * mv.k) / 2, oy = (shipBox.h * mv.k) / 2, rr = (mv.r * Math.PI) / 180, cs = Math.cos(rr), sn = Math.sin(rr);
+      const onShip = (lx: number, ly: number): [number, number] => [shipBox.x + mv.dx + ox + (lx - ox) * cs - (ly - oy) * sn, shipBox.y + mv.dy + oy + (lx - ox) * sn + (ly - oy) * cs];
+      ship.style.transform = mv.r
+        ? `translate3d(${(mv.dx + ox).toFixed(1)}px,${(mv.dy + oy).toFixed(1)}px,0) rotate(${mv.r.toFixed(3)}deg) translate(${(-ox).toFixed(1)}px,${(-oy).toFixed(1)}px) scale(${mv.k.toFixed(5)})`
+        : `translate3d(${mv.dx.toFixed(1)}px,${mv.dy.toFixed(1)}px,0) scale(${mv.k.toFixed(5)})`;
+      berthing(onShip);
+      if (root.classList.contains('is-sail') !== g > 0) { root.classList.toggle('is-sail', g > 0); $('.su__list').inert = g > 0; }
+      // the boxes: each from its slot to its cell on deck (wherever the ship now is), roof on as it goes
+      const q = motion ? (v - STOW[0]) / (STOW[1] - STOW[0]) : 2;
+      let stowed = 0;
+      for (let i = 0; i < N; i++) {
+        const o = geo[i];
+        const t = clamp((q - i * 0.052) / 0.22);
+        const e = io3(t);
+        const lift = 1 + 0.1 * Math.sin(Math.PI * t);
+        const [cx, cy] = onShip(mv.k * o.rx, mv.k * o.ry);
+        boxes[i].style.transform = `translate3d(${((cx - o.sx) * e).toFixed(1)}px,${((cy - o.sy) * e).toFixed(1)}px,0)${mv.r && e ? ` rotate(${(mv.r * e).toFixed(3)}deg)` : ''} scale(${((1 + (o.s * mv.k - 1) * e) * lift).toFixed(4)})`;
+        roofs[i].style.opacity = String(clamp(t / 0.3));
+        const tk = tks[i];
+        tk.classList.toggle('is-away', t > 0.12);
+        tk.classList.toggle('is-fly', t > 0 && t < 1);
+        if (t >= 1) stowed++;
+        (tk.parentElement as HTMLElement).style.zIndex = t > 0 && t < 1 ? '6' : t >= 1 ? '4' : '';
+      }
+      // hand-in: the list, the bar and the cue fade; the journey's heading comes up as a caption
+      root.style.setProperty('--lf', (1 - smooth((v - GLIDE[0]) / 0.24)).toFixed(3));
+      // (it gives way early in the overlap, so it never sits on top of the journey's own first card)
+      jcap.style.opacity = hand ? (smooth((v - CAP[0]) / (CAP[1] - CAP[0])) * (1 - smooth(((u - LEN) * unit) / (WIN * 0.4)))).toFixed(3) : '0';
+      if (g > 0 && open >= 0) hide('fade');
+      const txt = !motion ? 'Stowed on deck · pick a box to look inside'
+        : g > 0 ? (hand ? 'Under way · next stop Chattogram' : 'Cast off · next stop Chattogram')
+        : stowed === N ? 'All stowed · pick a box to look inside'
+        : stowed || q > 0 ? 'Stowing'
+        : 'Load list · pick a box to look inside';
+      if (cue.textContent !== txt) cue.textContent = txt;
+      invite();
+    };
+
+    /* ---------------------------------------------------------------- the invitation: "Look inside" on the hero box
+       Once the stage is pinned, on the ceramic box: in the list, then on deck once it is stowed. Gone while a box is
+       open, while it flies, once the visitor has opened one, and in the hand-in. */
+    const invite = () => {
+      const t = boxes[HERO].getBoundingClientRect(), st = stage.getBoundingClientRect();
+      const flying = tks[HERO].classList.contains('is-fly');
+      const on = motion && !took && open < 0 && !flying && uT > 0.03 && u < GLIDE[0];
+      peek.classList.toggle('is-on', on);
+      // phones: the box's name sits across the middle of the slot, so the tag sits on its top right corner
+      const end = phone.matches && !tks[HERO].classList.contains('is-away');
+      peek.classList.toggle('is-end', end);
+      if (on) peek.style.transform = `translate3d(${(end ? t.right - 4 - st.left : t.left + t.width / 2 - st.left).toFixed(1)}px,${(t.top + (end ? 1 : t.height * 0.5) - st.top).toFixed(1)}px,0)`;
+    };
+
+    /* ---------------------------------------------------------------- the demo: two boxes open and shut by the scroll
+       Deterministic (thresholds on the scroll position itself) and reversible. Any click or key in the section stops
+       it for the visit; a box the visitor opened is never touched by it. */
+    let took = false, byDemo = false;
+    let hold: { i: number; b: number; until: number } | null = null;  // a scroll-opened box holds the story here
+    let uEnd = LEN + 1;                                                // where the stage lets go (screens)
+    const demo = () => {
+      if (!motion || took) return;
+      let want = -1;
+      let wb = 0;
+      for (const [a, b, i] of DEMO) if (u >= a && u < b) { want = i; wb = b; }
+      if (want === open || (open >= 0 && !byDemo)) return;
+      // shutting it: the full landing when there is time, a quick fade when the story is running on (it never parks
+      // a box over the stowing)
+      if (want < 0) hide(uT - u > 0.25 || u > STOW[0] - 0.45 ? 'fade' : 'land');
+      else { show(want, true); hold = { i: want, b: wb, until: performance.now() + OPEN + DWELL }; }
+      invite();
+    };
+    root.addEventListener('click', (e) => { if (e.isTrusted) { took = true; setTimeout(invite, 0); } }, true);
+
+    /* ---------------------------------------------------------------- the sea: its own renderer (src/scripts/lab/sea.ts)
+       The water flows past her (the camera drifts with her, so she is under way even while she holds still on
+       screen) and the Codex wake lies under her, hull on hull. */
+    const canvas = $<HTMLCanvasElement>('.su__gl');
+    let gl: LabSea | null = null;
+    let tex = { w: 1536, h: 1024 }, cam: [number, number, number] = [0, 0, 1];
+    const resizeSea = () => {
+      if (!gl) return;
+      const W = stage.clientWidth, H = stage.clientHeight;
+      gl.resize(W, H, Math.min(devicePixelRatio || 1, phone.matches ? 1.25 : 1.5));
+      const z = Math.max(W / tex.w, H / tex.h) * 1.1;              // cover, with a little slack to drift in
+      cam = [(W - tex.w * z) / 2, (H - tex.h * z) / 2, z];
+      if (!motion) drawSea(0);                                     // still water: one frame, redrawn after a resize
+    };
+    const drawSea = (time: number) => {
+      if (!gl) return;
+      const [tx, ty0, z0] = cam;
+      const slack = (tex.w * z0 - stage.clientWidth) / 2;
+      const cx0 = tx - slack * (0.8 - 1.6 * clamp(u / GLIDE[0])) - drift * z0;
+      // the hand-in glide is a camera move: the water moves and zooms with her, so she never slides backwards through
+      // it (on phones the journey's first frame has her out of view to the left, the drone having flown on ahead).
+      // The sail-off (no journey) is her own move: the water stays.
+      const k = hand ? mv.k : 1, z = z0 * k;
+      // the berth: the water moves with the port as it slides in (she moves through it, sideways onto the quay)
+      const bm = hand && berth > 0 ? pmove() : { x: pcam.dx, y: -pcam.dy };
+      const cx = (hand ? shipBox.x + mv.dx - k * (shipBox.x - cx0) : cx0) + (hand ? bm.x - pcam.dx : 0);
+      const ty = (hand ? shipBox.y + mv.dy - k * (shipBox.y - ty0) : ty0) + (hand ? bm.y + pcam.dy : 0);
+      const w = shipBox.w * mv.k, h = shipBox.h * mv.k, x = shipBox.x + mv.dx, y = shipBox.y + mv.dy;
+      // stern and bow on her centre line, turned with her heading about her middle
+      const rr = (mv.r * Math.PI) / 180, cs = Math.cos(rr), sn = Math.sin(rr), mx = x + w / 2, my = y + h / 2;
+      const pt = (fx: number): [number, number] => { const ax = w * (fx - 0.5), ay = h * (HULL.cy - 0.5); return [(mx + ax * cs - ay * sn - cx) / z, (my + ax * sn + ay * cs - ty) / z]; };
+      const [s0, s1] = pt(HULL.x0), [b0, b1] = pt(HULL.x1);
+      // the berth: how far the water has moved sideways past her (her wake stays in it), and how sheltered it is
+      const sw = hand ? [(bm.x - pcam.dx) / z, (bm.y + pcam.dy) / z] : [0, 0], lat = -sw[0] * sn + sw[1] * cs;
+      gl.draw(time, [cx, ty, z], { sx: s0, sy: s1, bx: b0, by: b1,
+        half: (h * HULL.half) / z, speed, wake: (760 * (0.3 + 0.7 * speed)) / Math.max(0.6, z),
+        shelter: hand ? smooth((berth - 0.1) / 0.75) : 0, off: [-sn * lat, cs * lat],
+        // round 3f: the water stirred by her sideways move, from the first of it until she touches
+        stir: hand ? smooth(berth / 0.1) * (1 - smooth((berth - 0.7) / 0.3)) : 0 });
+    };
+    const wake = new Image();
+    const wakeIn = () => { if (gl && wake.naturalWidth) { gl.setWake(wake, wakeBox.hull as [number, number, number, number], wakeBox.img as [number, number]); if (!motion) drawSea(0); } };
+    if (canvas.dataset.src) {
+      const img = new Image();
+      img.onload = () => {
+        tex = { w: img.naturalWidth, h: img.naturalHeight };
+        gl = createLabSea(canvas, img);
+        if (!gl) return;
+        root.classList.add('is-gl');
+        wakeIn();
+        resizeSea();
+        drawSea(0);
+      };
+      img.src = canvas.dataset.src;
+      wake.onload = wakeIn;
+      wake.src = `/images/lab/wake-${phone.matches ? 1024 : 1536}.webp`;
+    }
+
+    /* ---------------------------------------------------------------- the lift: state */
+    const cams = bxs.map((b) => b.querySelector<HTMLElement>('.bx__cam')!);
+    const heads = bxs.map((b) => b.querySelector<HTMLElement>('.bx__t')!);
+    const chips = all<HTMLButtonElement>('.su__chip');
+    const hint = $('[data-su-hint]'), say = $('[data-su-live]'), bar = $('.su__bar');
+    const tok = bxs.map(() => 0);                                      // one token per box: a newer action cancels older timers
+    const settled = bxs.map(() => 0);                                  // when each box has finished opening (for the float)
+    let open = -1, y0 = 0, bob = 0;
+    const later = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+    const OPEN = 1500, BACK = 1320, OUT = 300;                         // ms: the whole lift, the whole return, a browse fade
+
+    /* ---------------------------------------------------------------- the loop: scroll drives u, time drives the water */
+    if (motion) {
+      let raf = 0, live = false, t0 = 0;
+      const tick = (now: number) => {
+        raf = 0;
+        const dt = Math.min(0.1, (now - t0) / 1000 || 0.016);
+        t0 = now;
+        const end = (uEnd = LEN + WIN / unit), uRaw = (stageTop - track.getBoundingClientRect().top) / unit;
+        uT = Math.max(0, Math.min(end, uRaw));
+        let nu = u + (uT - u) * (1 - Math.exp(-dt / 0.16));
+        const pace = hand && u > LEN - 0.01 ? Math.min(PACE, WIN / unit / FADE) : PACE;  // the dissolve: never in a blink
+        nu = Math.max(u - PACE * 1.5 * dt, Math.min(u + pace * dt, nu));            // never faster than story pace
+        if (hold && (open !== hold.i || !byDemo || now > hold.until || uT - hold.b > 1.5)) hold = null;   // not if far past it
+        if (hold) nu = Math.min(nu, Math.max(u, hold.b - 0.004));                    // let the opened box be seen
+        if (!hand) nu = Math.max(nu, uT - 0.9 * Math.max(0, end - uT));              // caught up before it lets go
+        else {
+          // with a hand-in: the berth caught up by the time the fade begins; the fade itself keeps its pace (the wheel waits
+          // at the release for it); only a page already past the release (touch, keys, scrollbar) finishes it at once
+          nu = Math.max(nu, Math.min(uT, LEN) - 0.9 * Math.max(0, LEN - uT));
+          if (uRaw > end + 40 / unit) nu = end;
+        }
+        nu = Math.min(nu, uT + 0.9 * uT);                                            // and back at the start
+        u = Math.abs(uT - nu) < 0.0005 ? uT : nu;
+        wallNow = now / 1000;
+        if (portOn) last = -1;                                       // the berth rocks and its life moves every frame
+        render();
+        if (portOn && life) life(0, wallNow, lifeCtx);
+        demo();
+        // the journey's frame fades in with the scroll (drone.ts); held back to the story's pace when it lags
+        if (jsticky) {
+          const raw = smooth(((uT - LEN) * unit) / WIN), paced = smooth(((u - LEN) * unit) / WIN);
+          const f = hand && raw > 0.001 ? Math.min(1, paced / raw) : 1, fs = f < 0.999 ? `opacity(${f.toFixed(3)})` : '';
+          if (jsticky.style.filter !== fs) jsticky.style.filter = fs;
+        }
+        drift += dt * 80 * speed;                                     // world px: the water streams past her
+        drawSea(now / 1000);
+        if (open >= 0) {                                             // open, the whole box floats a little: box and goods as one
+          bob += ((settled[open] && now > settled[open] ? 1 : 0) - bob) * (1 - Math.exp(-dt / 0.5));
+          const L = cams[open].querySelector<HTMLElement>('.bx__floor')!.offsetWidth;
+          cams[open].style.transform = `translate3d(0,${(Math.sin(now / 820) * L * 0.0055 * bob).toFixed(2)}px,0)`;
+        } else bob = 0;
+        if (live) raf = requestAnimationFrame(tick);
+      };
+      const brake = (e: WheelEvent) => {
+        if (e.ctrlKey || !e.cancelable || !e.deltaY) return;
+        const lag = (uT - u) * Math.sign(e.deltaY);                  // > 0: the wheel runs the way the story lags
+        const inHand = !!hand && uT > LEN && e.deltaY > 0, l0 = inHand ? HLAG0 : LAG0, l1 = inHand ? HLAG1 : LAG1;
+        if (lag <= l0 || uT <= 0) return;
+        // at the release itself the page waits (under a second: the story keeps moving on its own) until the journey is in
+        const atEnd = uT >= uEnd - 0.002;
+        if (atEnd && !inHand) return;
+        e.preventDefault();
+        if (atEnd) return;
+        const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+        const dd = d * (1 - 0.9 * smooth((lag - l0) / (l1 - l0)));
+        scrollBy(0, inHand ? Math.min(dd, Math.max(0, (uEnd - uT) * unit)) : dd);      // never past the release mid-fade
+      };
+      new IntersectionObserver((es) => {
+        live = es[0].isIntersecting;
+        if (live) addEventListener('wheel', brake, { passive: false }); else removeEventListener('wheel', brake);
+        if (live) buildPort();
+        if (live && !raf) { t0 = performance.now(); raf = requestAnimationFrame(tick); }
+      }, { rootMargin: '20% 0px' }).observe(track);
+    }
+    let rzT = 0;
+    const later2 = () => { clearTimeout(rzT); rzT = window.setTimeout(measure, 120); };
+    addEventListener('resize', later2);
+    if (jsticky) new ResizeObserver(later2).observe(jsticky.querySelector('.jpanel') ?? jsticky);   // phone: the panel sets the band
+    const hull = $<HTMLImageElement>('.su__hull');
+    const hullIn = () => { root.classList.add('is-hull'); measure(); };
+    if (hull.complete && hull.naturalWidth) hullIn(); else hull.addEventListener('load', hullIn, { once: true });
+    document.fonts?.ready.then(measure);
+    measure();
+    // review: window.__stow() jumps the eased scroll to where the page is (a hidden tab barely runs frames)
+    (window as unknown as { __stow?: () => object }).__stow = () => {
+      buildPort();
+      uT = Math.max(0, Math.min(LEN + WIN / unit, (stageTop - track.getBoundingClientRect().top) / unit)); u = uT;
+      wallNow = performance.now() / 1000; last = -1; render(); if (portOn && life) life(0, wallNow, lifeCtx); demo(); drawSea(wallNow);
+      return { u, open, byDemo, took, handin, hand, mv, shipBox, berth, pcam };
+    };
+    /* ---------------------------------------------------------------- the lift: a picked box comes off as a 3D container */
+    /* stack the plan cut-out in thin layers (only a box without a perspective photo needs it) */
+    const stack = (bx: HTMLElement) => {
+      const c = bx.querySelector<HTMLElement>('.bx__cargo');
+      if (!c || c.childElementCount) return;
+      const id = c.dataset.id, old = c.dataset.old;
+      if (!id) { if (old) c.style.backgroundImage = `url(/images/lab/loads/${old}-620.webp)`; c.classList.add('is-flat'); return; }
+      const n = phone.matches ? 12 : 26;
+      const frag = document.createDocumentFragment();
+      const sh = document.createElement('i'); sh.className = 'bx__csh2'; sh.style.backgroundImage = `url(/images/lab/cargo/${id}-side.webp)`; frag.append(sh);
+      for (let k = 1; k <= n; k++) {
+        const l = document.createElement('i');
+        l.style.cssText = `--k:${(k / n).toFixed(4)};background-image:url(/images/lab/cargo/${id}${k === n ? '-620' : '-side'}.webp)`;
+        if (k === n) l.className = 'is-top';
+        frag.append(l);
+      }
+      c.append(frag);
+    };
+    /* fetch a box's goods (and, once, the inside of the steel) before it is picked, so nothing pops in */
+    let kit = false;
+    const pre = (i: number) => {
+      const im = bxs[i].querySelector<HTMLImageElement>('.bx__ph img');
+      if (im && im.loading !== 'eager') { im.loading = 'eager'; im.decode?.().catch(() => {}); }
+      if (!kit) { kit = true; ['wall', 'ceiling', 'front', 'doors', 'floor-full'].forEach((n) => { new Image().src = `/images/lab/interior/${n}.webp`; }); }
+    };
+    /* the flat box on screen as a 2D move and scale of the lens: the 3D box seen straight down with its lid shut is then an
+       exact copy of it. The shut lid is nearer the lens than the floor, so it looks bigger by M; the scale undoes that. */
+    const M = 3.27 / (3.27 - 1.12 / 4.2);
+    const from = (i: number) => {
+      const bx = bxs[i], r = boxes[i].getBoundingClientRect(), b = bx.getBoundingClientRect();
+      const at = bx.querySelector<HTMLElement>('.bx__at')!;
+      const L = bx.querySelector<HTMLElement>('.bx__floor')!.offsetWidth;
+      bx.style.setProperty('--fx', `${(r.left + r.width / 2 - b.left - at.offsetLeft).toFixed(1)}px`);
+      bx.style.setProperty('--fy', `${(r.top + r.height / 2 - b.top - at.offsetTop).toFixed(1)}px`);
+      bx.style.setProperty('--fsx', (r.width / (L * M)).toFixed(4));
+      bx.style.setProperty('--fsy', (r.height / ((L / 4.2) * M)).toFixed(4));
+    };
+    const mark = (i: number) => {
+      if (i >= 0) { pre((i + 1) % N); pre((i + N - 1) % N); }       // the neighbours too, so browsing never pops
+      tks.forEach((b, j) => { b.setAttribute('aria-expanded', String(j === i)); b.classList.toggle('is-on', j === i); });
+      cells.forEach((c, j) => c.classList.toggle('is-on', j === i));
+      chips.forEach((c, j) => { if (j === i) c.setAttribute('aria-current', 'true'); else c.removeAttribute('aria-current'); });
+      if (i >= 0) count.textContent = tks[i].querySelector('.su__nm')?.textContent ?? '';
+    };
+    /* the flat box goes back to its own state: visible, its roof whatever the scroll says (a short fade) */
+    const home = async (i: number, t: number) => {
+      const bx = bxs[i];
+      bx.hidden = true;
+      bx.classList.remove('is-src', 'is-back', 'is-open', 'is-leave', 'is-enter', 'is-up');
+      cams[i].style.transform = '';
+      settled[i] = 0;
+      boxes[i].style.visibility = '';
+      tks[i].classList.remove('is-shut');
+      await later(200);
+      if (tok[i] === t) tks[i].classList.remove('is-roofing');
+    };
+    /* lift: shut the flat roof, swap to the exact 3D copy, then one move that opens as it arrives (timings in the CSS) */
+    const lift = async (i: number) => {
+      const t = ++tok[i], bx = bxs[i];
+      pre(i);
+      stack(bx);
+      bx.classList.add('is-up');
+      if (!bx.hidden) {                                              // still on its way down: turn round, from where it is
+        bx.classList.remove('is-back', 'is-src', 'is-leave');
+        bx.classList.add('is-open');
+        settled[i] = performance.now() + OPEN;
+        if (!byDemo) heads[i].focus({ preventScroll: true });
+        return;
+      }
+      const off = parseFloat(roofs[i].style.opacity || '1') < 0.98;
+      tks[i].classList.add('is-roofing', 'is-shut');
+      if (off) { await later(170); if (tok[i] !== t) return; }
+      bx.hidden = false;
+      bx.classList.remove('is-open', 'is-back', 'is-leave', 'is-enter');
+      bx.classList.add('is-snap', 'is-src');
+      from(i);
+      void bx.offsetWidth;
+      boxes[i].style.visibility = 'hidden';
+      bx.classList.remove('is-snap', 'is-src');
+      bx.classList.add('is-open');
+      settled[i] = performance.now() + OPEN;
+      if (open === i && !byDemo) heads[i].focus({ preventScroll: true });
+    };
+    /* land: the walls shut, then the same move in reverse (the CSS holds it back until the lid is down) */
+    const land = async (i: number) => {
+      const t = ++tok[i], bx = bxs[i];
+      if (bx.hidden) return;
+      settled[i] = 0;
+      bx.classList.remove('is-open', 'is-up', 'is-enter');
+      from(i);
+      bx.classList.add('is-back', 'is-src');
+      await later(BACK);
+      if (tok[i] === t) home(i, t);
+    };
+    /* browse: the open box steps aside and the next one is simply there, open */
+    const leave = async (i: number, dir: number) => {
+      const t = ++tok[i], bx = bxs[i];
+      if (bx.hidden) return;
+      settled[i] = 0;
+      bx.style.setProperty('--dir', String(dir));
+      bx.classList.remove('is-up', 'is-enter');
+      bx.classList.add('is-leave');
+      await later(OUT);
+      if (tok[i] === t) home(i, t);
+    };
+    const arrive = (i: number, dir: number) => {
+      const t = ++tok[i], bx = bxs[i];
+      pre(i);
+      stack(bx);
+      bx.style.setProperty('--dir', String(dir));
+      bx.hidden = false;
+      bx.classList.remove('is-src', 'is-back', 'is-leave');
+      bx.classList.add('is-snap', 'is-open', 'is-up', 'is-enter');
+      boxes[i].style.visibility = 'hidden';
+      tks[i].classList.add('is-shut');
+      void bx.offsetWidth;
+      bx.classList.remove('is-snap');
+      settled[i] = performance.now() + 350;
+      later(450).then(() => { if (tok[i] === t) bx.classList.remove('is-enter'); });
+    };
+
+    /* ---------------------------------------------------------------- the lift: what the visitor does */
+    const coarse = matchMedia('(pointer: coarse)').matches;
+    let hinted = false, hintT = 0;
+    const firstHint = () => {
+      if (hinted) return;
+      hinted = true;
+      try { if (sessionStorage.getItem('su-hint')) return; sessionStorage.setItem('su-hint', '1'); } catch { /* private mode: show it once per page */ }
+      hint.textContent = coarse ? 'Tap outside to put it back. Swipe to browse.' : 'Click anywhere to put it back. Arrow keys to browse.';
+      root.classList.add('is-hint');
+      hintT = window.setTimeout(() => root.classList.remove('is-hint'), 5200);
+    };
+    const quiet = () => { clearTimeout(hintT); root.classList.remove('is-hint'); };
+    const show = (i: number, fromDemo = false) => {
+      if (open === i) return;
+      const prev = open;
+      open = i;
+      byDemo = fromDemo;                                             // the demo never moves focus or shows the hint
+      air.inert = false;
+      root.classList.add('is-lifted');
+      mark(i);
+      y0 = scrollY;
+      if (!motion) {
+        if (prev >= 0) { bxs[prev].hidden = true; bxs[prev].classList.remove('is-open'); boxes[prev].style.visibility = ''; }
+        pre(i); stack(bxs[i]);
+        bxs[i].hidden = false; bxs[i].classList.add('is-open');
+        boxes[i].style.visibility = 'hidden';
+        if (!fromDemo) heads[i].focus({ preventScroll: true });
+      } else {
+        if (prev >= 0) land(prev);                                   // a swap: the old box goes home while the new one comes up
+        lift(i);                                                     // (it moves focus to the heading once the box is shown)
+      }
+      if (!fromDemo) firstHint();
+    };
+    const browse = (i: number, dir: number) => {
+      if (open < 0) return show(i);
+      if (open === i) return;
+      const prev = open;
+      open = i;
+      byDemo = false;
+      mark(i);
+      quiet();
+      if (!motion) {
+        bxs[prev].hidden = true; bxs[prev].classList.remove('is-open'); boxes[prev].style.visibility = '';
+        pre(i); stack(bxs[i]);
+        bxs[i].hidden = false; bxs[i].classList.add('is-open'); boxes[i].style.visibility = 'hidden';
+      } else { leave(prev, dir); arrive(i, dir); }
+      // keep focus on the bar when the bar did it (so Next can be pressed again); otherwise go to the new heading
+      if (bar.contains(document.activeElement)) say.textContent = `${heads[i].textContent}, ${i + 1} of ${N}`;
+      else heads[i].focus({ preventScroll: true });
+    };
+    const hide = (how: 'land' | 'fade' = 'land') => {
+      if (open < 0) return;
+      const i = open;
+      open = -1;
+      byDemo = false;
+      quiet();
+      root.classList.remove('is-lifted');
+      mark(-1);
+      if (air.contains(document.activeElement)) tks[i].focus({ preventScroll: true });
+      air.inert = true;
+      if (!motion) { bxs[i].hidden = true; bxs[i].classList.remove('is-open'); boxes[i].style.visibility = ''; }
+      else if (how === 'fade') leave(i, 0);
+      else land(i);
+    };
+
+    bxs.forEach((b) => { b.hidden = true; });
+    air.inert = true;
+    tks.forEach((b, i) => {
+      b.addEventListener('click', () => {
+        // a box the demo opened becomes the visitor's when they click it: it stays open
+        if (open === i && byDemo) { byDemo = false; y0 = scrollY; heads[i].focus({ preventScroll: true }); firstHint(); return; }
+        if (open === i) hide(); else show(i);
+      });
+      const hot = (on: boolean) => () => { cells[i].classList.toggle('is-hot', on); if (on) pre(i); };
+      b.addEventListener('pointerenter', hot(true));
+      b.addEventListener('pointerleave', hot(false));
+      b.addEventListener('focus', hot(true));
+      b.addEventListener('blur', hot(false));
+    });
+    $('[data-su-x]').addEventListener('click', () => hide());
+    $('[data-su-next]').addEventListener('click', () => browse((open + 1) % N, 1));
+    $('[data-su-prev]').addEventListener('click', () => browse((open + N - 1) % N, -1));
+    chips.forEach((c, j) => { c.addEventListener('click', () => browse(j, j > open ? 1 : -1)); c.addEventListener('pointerenter', () => pre(j)); c.addEventListener('focus', () => pre(j)); });
+    /* click or tap anywhere that is not the box, its card or the bar: put it back (slots and boxes on deck swap) */
+    stage.addEventListener('click', (e) => {
+      if (open < 0) return;
+      if ((e.target as Element).closest('.su__tk, .su__bar, .bx__info, .f__in, .f__out, .f__rim')) return;
+      hide();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (open < 0 || e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
+      if (['Escape', 'ArrowRight', 'ArrowLeft'].includes(e.key)) took = true;
+      if (e.key === 'Escape') { e.preventDefault(); hide(); }
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+        if ((e.target as Element).closest?.('input, textarea, select, [contenteditable]')) return;
+        e.preventDefault();
+        const d = e.key === 'ArrowRight' ? 1 : -1;
+        browse((open + d + N) % N, d);
+      }
+    });
+    /* touch: swipe sideways to browse, down to put it back (not inside the card, which scrolls on phones) */
+    let sx = 0, sy = 0, sIn = false, sOk = false;
+    stage.addEventListener('touchstart', (e) => {
+      sOk = open >= 0 && e.touches.length === 1;
+      if (!sOk) return;
+      sx = e.touches[0].clientX; sy = e.touches[0].clientY;
+      sIn = !!(e.target as Element).closest('.bx__info');
+    }, { passive: true });
+    stage.addEventListener('touchend', (e) => {
+      if (!sOk || open < 0) return;
+      sOk = false;
+      took = true;
+      const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) > 50 && Math.abs(dx) > 1.4 * Math.abs(dy)) browse((open + (dx < 0 ? 1 : N - 1)) % N, dx < 0 ? 1 : -1);
+      else if (!sIn && dy > 60 && dy > 1.4 * Math.abs(dx)) hide();
+    }, { passive: true });
+    /* scrolling on puts it back, so the page never feels stuck (unpinned, the stage scrolls with the page: only after
+       half a screen, so the box can first be scrolled fully into view). Not a demo box: the scroll itself shuts those. */
+    addEventListener('scroll', () => {
+      if (open >= 0 && !byDemo && Math.abs(scrollY - y0) > (motion ? Math.max(48, innerHeight * 0.06) : innerHeight * 0.5)) hide('fade');
+    }, { passive: true });
+  }
+</script>
+
+<style>
+  /* --su-top: how far the stage's top is under the header (pinned, the stage itself sits below it). --lf: the load list,
+     bar and cue, faded out in the hand-in. */
+  .su { --gap: 10px; --sea: #0f4753; --su-top: var(--header-h); --lf: 1; }
+  .su__head { display: grid; gap: 1rem; margin-bottom: clamp(1.5rem, 1rem + 2vw, 3rem); }
+  .su__title { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; max-width: 17em; text-wrap: balance; }
+  .su__lede { color: var(--on-dark-2); max-width: 36rem; }
+  .su__lede a { color: var(--signal); }
+  @media (min-width: 1000px) {
+    .su__head { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); align-items: end; column-gap: 3rem; }
+    .su__head .eyebrow { grid-column: 1 / -1; }
+  }
+
+  /* ---------------------------------------------------------------- stage and sea */
+  .su__stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); row-gap: clamp(1.25rem, 3vh, 2.5rem); overflow: clip;
+    padding: clamp(1.5rem, 4vh, 3rem) var(--gutter) clamp(3.2rem, 8vh, 5rem); }
+  /* pinned: the stage sits below the header, exactly like the journey's frame (so the hand-in matches), for 4.15 screens
+     plus the hand-in's overlap (--su-win, px). The phases are in the script (LEN, DEMO, STOW, GLIDE). */
+  :global(html.motion) :global(.su.is-pin) .su__track { height: calc(100svh - var(--header-h) + 415svh + var(--su-win, 0px)); }
+  :global(html.motion) :global(.su.is-pin) .su__stage { --su-top: 0px; position: sticky; top: var(--header-h);
+    height: calc(100svh - var(--header-h)); height: calc(100dvh - var(--header-h)); padding-top: 1.25rem; }
+  .su__sea { position: absolute; inset: 0; background: var(--sea) var(--plate, url(/images/drone/sea.webp)) 50% 100% / cover no-repeat; overflow: hidden; }
+  .su__gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s; }
+  :global(.su.is-gl) .su__gl { opacity: 1; }
+  /* the band's night gives way to daylight water over the first fifth of the stage */
+  .su__sea::after { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--band), rgb(14 22 40 / 0.5) 12%, rgb(14 22 40 / 0.12) 30%, rgb(14 22 40 / 0) 46%); }
+  :global([data-theme='dark']) .su__sea { filter: brightness(0.52) saturate(0.85); }
+
+  /* ---------------------------------------------------------------- the load list: painted slots, each a button */
+  .su__list { --cols: 2; --rows: 8;
+    --bw: calc((min(100vw, var(--max)) - 2 * var(--gutter) - (var(--cols) - 1) * var(--gap)) / var(--cols));
+    position: relative; z-index: 2; list-style: none; margin: 0 auto; padding: 0; display: grid; gap: var(--gap);
+    grid-template-columns: repeat(var(--cols), var(--bwf, var(--bw))); justify-content: center; align-content: start; }
+  :global(html.motion) :global(.su.is-pin) .su__list { --bwf: min(var(--bw), calc((52svh / var(--rows) - 8px) * 5)); }
+  @media (min-width: 760px) {
+    .su__list { --cols: 4; --rows: 4; }
+    :global(html.motion) :global(.su.is-pin) .su__list { --bwf: min(var(--bw), calc((46svh / var(--rows) - 2.1rem) * 5)); }
+  }
+  .su__list li { position: relative; min-width: 0; }
+  .su__tk { position: relative; display: grid; gap: 0.3rem; width: 100%; padding: 0; border: 0; background: none; color: var(--on-dark); font: inherit; text-align: left; cursor: pointer; }
+  .su__slot { position: relative; display: grid; place-items: center; aspect-ratio: 5; border-radius: 3px; background: rgb(6 22 30 / calc(0.5 * var(--lf))); outline: 1.5px dashed rgb(255 214 120 / calc(0.6 * var(--lf))); outline-offset: -1.5px; }
+  .su__cap, .su__cue { opacity: var(--lf); }
+  .su__where { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--signal); opacity: 0; transition: opacity 0.4s; display: none; }
+  .su__tk.is-away .su__where { opacity: var(--lf); }
+  .su__box { position: absolute; inset: 0; z-index: 1; border-radius: 2px; will-change: transform; box-shadow: 0 3px 5px rgb(0 0 0 / 0.45); transition: box-shadow 0.4s; }
+  .su__box :global(.cg), .su__box :global(.ld) { position: absolute; inset: 0; }
+  .su__roof { position: absolute; inset: 0; background: url(/images/drone/container-600.webp) 0 0 / 100% 100%; filter: var(--tint); }
+  /* the stowed boxes again, on the journey's ship (added by the script) */
+  :global(.su-jroof) { position: absolute; width: 7.77%; height: 8.9%; border-radius: 2px; box-shadow: 0 3px 5px rgb(0 0 0 / 0.45); pointer-events: none; }
+  :global(.su-jroof)::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: url(/images/drone/container-600.webp) 0 0 / 100% 100%; filter: var(--tint); }
+  /* a picked box shuts its roof before it lifts off (a short fade), and keeps it shut until it is back */
+  .su__tk.is-roofing .su__roof { transition: opacity 0.16s; }
+  .su__tk.is-shut .su__roof { opacity: 1 !important; }
+  .su__tk.is-fly .su__box { box-shadow: 0 26px 22px rgb(0 0 0 / 0.4); }
+  .su__cap { position: absolute; left: 3%; top: 50%; z-index: 3; translate: 0 -50%; max-width: 78%; display: flex; pointer-events: none; }
+  .su__nm { padding: 0.22em 0.5em 0.2em; border-radius: 2px; background: rgb(11 18 33 / 0.86); font-weight: 700; text-transform: uppercase; letter-spacing: -0.005em; line-height: 1.05; font-size: 0.62rem; text-wrap: balance; }
+  .su__hs { display: none; }
+  @media (min-width: 760px) {
+    .su__where { display: block; }
+    .su__cap { position: static; translate: none; max-width: none; justify-content: space-between; align-items: baseline; gap: 0.6rem; text-shadow: 0 1px 3px rgb(0 0 0 / 0.75); }
+    .su__nm { padding: 0; background: none; font-size: clamp(0.7rem, 0.5rem + 0.36vw, 0.9rem); }
+    .su__hs { display: block; flex: none; font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.1em; color: rgb(243 238 226 / 0.85); }
+  }
+  .su__tk:not(.is-away):hover .su__slot, .su__tk.is-on:not(.is-away) .su__slot { outline-style: solid; outline-color: var(--signal); background: rgb(240 162 2 / 0.14); }
+  /* once a box is on its way to the deck its empty slot is just paint: only the box itself (on deck) takes the pointer.
+     From the hand-in on (.is-sail) nothing in the list does: the ship belongs to the journey now. */
+  .su__tk.is-away { pointer-events: none; }
+  .su__tk.is-away .su__box { pointer-events: auto; }
+  :global(.su.is-sail) .su__list, :global(.su.is-sail) .su__tk .su__box { pointer-events: none; }
+  .su__tk:hover .su__box, .su__tk:focus-visible .su__box { filter: brightness(1.12); box-shadow: 0 0 0 2px var(--signal), 0 6px 14px rgb(0 0 0 / 0.5); }
+  /* every box says it can be opened: a "Look inside" tag on hover and focus (and the invitation, .su__peek, on one) */
+  .su__peek, .su__slot::after { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; white-space: nowrap; pointer-events: none; }
+  .su__slot::after { content: 'Look inside \2192'; position: absolute; z-index: 3; right: 4px; top: 4px; padding: 0.2em 0.5em; border-radius: 999px; background: var(--signal); color: var(--ink-fixed); font-weight: 700; opacity: 0; translate: 0 3px; transition: opacity 0.2s, translate 0.2s; }
+  .su__tk:not(.is-away):is(:hover, :focus-visible) .su__slot::after { opacity: 1; translate: 0 0; }
+  .su__tk:focus-visible { outline: none; }
+  .su__tk:focus-visible .su__slot { outline: 2.5px solid var(--signal); outline-offset: 2px; }
+
+  /* ---------------------------------------------------------------- the ship */
+  .su__water { position: relative; z-index: 1; display: grid; align-items: center; min-height: 0; }
+  .su__ship { position: relative; width: 250%; margin-left: -67%; aspect-ratio: 1416 / 250; will-change: transform; transform-origin: 0 0; }
+  @media (min-width: 760px) { .su__ship { width: min(100%, 78rem); margin-inline: auto; } }
+  @media (min-width: 760px) { :global(html.motion) :global(.su.is-pin) .su__ship { width: min(100%, 78rem, calc(30svh * 5.664)); } }
+  .su__hull { position: absolute; inset: 0; width: 100%; height: 100%; display: block;
+    filter: drop-shadow(0 0 1.2px rgb(2 20 26 / 0.9)) drop-shadow(0 0 5px rgb(3 28 36 / 0.55)) drop-shadow(8px 13px 12px rgb(0 16 24 / 0.5)); }
+  /* the wake without WebGL (and without JS): the Codex foam, its hull box on the hull (lab-wake.gen.json); with WebGL
+     the sea draws it, alive */
+  .su__wake { position: absolute; left: -99.22%; top: -337.4%; width: 214.96%; height: 773.3%; background: url(/images/lab/wake-1024.webp) 0 0 / 100% 100% no-repeat; pointer-events: none; }
+  :global(.su.is-gl) .su__wake { display: none; }
+  /* the invitation: a tag on the hero box with a slow pulse (placed by the script) */
+  .su__peek { position: absolute; left: 0; top: 0; z-index: 7; display: none; }
+  :global(.su.is-js) .su__peek { display: block; opacity: 0; transition: opacity 0.35s; }
+  :global(.su.is-js) .su__peek.is-on { opacity: 1; }
+  .su__peek b { display: block; translate: -50% -50%; padding: 0.32em 0.7em; border-radius: 999px; background: var(--signal); color: var(--ink-fixed); box-shadow: 0 0 0 0 rgb(240 162 2 / 0.6), 0 4px 12px rgb(0 0 0 / 0.45); }
+  .su__peek.is-end b { translate: -100% -70%; font-size: 0.56rem; }
+  :global(html.motion) .su__peek b { animation: su-peek 1.8s ease-in-out infinite; }
+  @keyframes su-peek { 0%, 100% { box-shadow: 0 0 0 0 rgb(240 162 2 / 0.55), 0 4px 12px rgb(0 0 0 / 0.45); } 60% { box-shadow: 0 0 0 9px rgb(240 162 2 / 0), 0 4px 12px rgb(0 0 0 / 0.45); } }
+  /* the hand-in caption: the journey's own eyebrow and heading over the stage as the list fades */
+  .su__jcap { display: none; }
+  :global(.su.is-handin) .su__jcap { display: grid; gap: 0.6rem; position: absolute; z-index: 3; left: var(--gutter); top: 1.5rem; max-width: min(34rem, calc(100% - 2 * var(--gutter))); margin: 0; opacity: 0; pointer-events: none;
+    color: var(--on-dark); text-shadow: 0 2px 14px rgb(3 14 24 / 0.75); }
+  .su__jh { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; text-wrap: balance; }
+  /* the berth (hand-in): the journey's port, land only, under the ship; its cranes over her; the tugs on the water */
+  .su :global(.su__port), .su :global(.su__tugs) { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; visibility: hidden; }
+  .su :global(.su__port) { z-index: 0; will-change: transform; }
+  .su :global(.su__port--top) { z-index: 2; }
+  .su :global(.su__tugs) { z-index: 1; visibility: visible; }
+  .su :global(.su__land) { position: absolute; left: 0; top: 0; width: 4608px; height: 1024px;
+    -webkit-mask: url(/images/lab/port-mask.png) 0 0 / 100% 100% no-repeat; mask: url(/images/lab/port-mask.png) 0 0 / 100% 100% no-repeat; }
+  .su :global(.su__land img) { position: absolute; top: 0; display: block; max-width: none; user-select: none; }
+  .su :global(.su__crane), .su :global(.su__crsh), .su :global(.su__tug), .su :global(.su__tugwake) { position: absolute; left: 0; top: 0; display: block; background-size: 100% 100%; background-repeat: no-repeat; }
+  .su :global(.su__crsh) { opacity: 0.22; }
+  .su :global(.su__lap) { position: absolute; left: 0; top: 0; width: 2560px; height: 1024px; background-size: 100% 100%; }
+  .su :global(.su__lap--b) { animation: su-lap 3.4s ease-in-out infinite; }
+  @keyframes su-lap { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
+  .su :global(.su__prop) { position: absolute; left: 0; top: 0; transform-origin: 0 0; opacity: 0; will-change: transform, opacity; }
+  .su :global(.su__prop-a), .su :global(.su__prop-b) { position: absolute; inset: 0; background: url(/images/lab/propwash-a.webp) 0 0 / 100% 100% no-repeat; }
+  .su :global(.su__prop-b) { background-image: url(/images/lab/propwash-b.webp); animation: su-lap 0.9s ease-in-out infinite; }
+  .su :global(.su__tug), .su :global(.su__tugwake) { transform-origin: 0 0; visibility: hidden; will-change: transform; }
+  .su :global(.su__tugsh) { position: absolute; left: 0; top: 0; display: block; transform-origin: 0 0; background-repeat: no-repeat; opacity: 0; visibility: hidden; will-change: transform; }
+  /* round 3f: the journey's life under the ship (with the tugs), its night glows over everything, ungraded */
+  .su :global(.su__port--life) { z-index: 1; }
+  .su :global(.su__port--lamps) { z-index: 2; will-change: auto; }
+  :global([data-theme='dark']) .su :global(.su__port.su__port--lamps) { filter: none; }
+  .su :global(.su__focus) { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; visibility: hidden; }
+  .su :global(.su__tugwake) { opacity: 0; }
+  .su :global(.su__trolley) { position: absolute; display: block;
+    background:
+      radial-gradient(circle at 36% 30%, #2b3035 0 2.6px, transparent 3px),
+      radial-gradient(circle at 64% 30%, #2b3035 0 2.6px, transparent 3px),
+      radial-gradient(circle at 36% 70%, #2b3035 0 2.6px, transparent 3px),
+      radial-gradient(circle at 64% 70%, #2b3035 0 2.6px, transparent 3px),
+      linear-gradient(#cfd3d6, #b7bcc0) 0 3px / 100% 4px no-repeat,
+      linear-gradient(#c3c7cb, #aab0b5) 0 calc(100% - 3px) / 100% 4px no-repeat,
+      linear-gradient(90deg, #e6e8ea, #b4b9be) 2px 0 / 11px 100% no-repeat,
+      linear-gradient(90deg, #b4b9be, #e6e8ea) calc(100% - 2px) 0 / 11px 100% no-repeat;
+    filter: drop-shadow(2px 3px 2px rgb(0 0 0 / 0.35)); }
+  /* night: the journey's own grade */
+  :global([data-theme='dark']) .su :global(.su__port), :global([data-theme='dark']) .su :global(.su__tugs) { filter: var(--jnight, brightness(0.45) saturate(0.75) contrast(1.08) hue-rotate(-12deg)); }
+  .su__cell { position: absolute; width: 7.77%; height: 8.9%; display: none; background: #8a939a; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.4), inset 0 0 6px rgb(0 0 0 / 0.4); }
+  :global(.su.is-js.is-hull) .su__cell { display: block; }
+  .su__cell.is-hot, .su__cell.is-on { z-index: 1; box-shadow: 0 0 0 2px var(--signal), 0 0 14px 3px rgb(240 162 2 / 0.8); }
+  .su__cue { position: absolute; left: var(--gutter); bottom: 1rem; z-index: 3; display: flex; align-items: center; gap: 0.5rem; padding: 0.3rem 0.7rem; border-radius: 999px; max-width: calc(100% - 2 * var(--gutter));
+    background: rgb(14 22 40 / 0.82); color: var(--on-dark); font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase; }
+  .su__led { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 8px var(--signal); }
+
+  /* ================================================================ the readable block (and, with no JS, sixteen plain cards) */
+  .su__air { position: relative; z-index: 3; grid-column: 1; margin-top: 1.5rem; display: grid; gap: 1.25rem; }
+  .su__scrim, .su__bar, .su__hint, .bx__cam { display: none; }
+  .bx__info { padding: 1.2rem 1.3rem 1.4rem; border-radius: 14px; background: rgb(11 18 33 / 0.92); border: 1px solid rgb(243 238 226 / 0.18); color: var(--on-dark); }
+  .bx__k { display: flex; flex-wrap: wrap; gap: 0.2rem 1rem; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--signal); }
+  .bx__t { font-size: var(--step-2); line-height: 1.05; letter-spacing: -0.03em; font-weight: 500; margin-top: 0.5rem; text-wrap: balance; outline: none; }
+  .bx__d { color: var(--on-dark-2); margin-top: 0.5rem; }
+  .bx__lab { margin-top: 1rem; font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.13em; text-transform: uppercase; color: var(--on-dark-2); display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+  .bx__list { list-style: none; margin: 0.45rem 0 0; padding: 0; border-top: 1px solid var(--hair); }
+  .bx__list li { display: grid; grid-template-columns: 2.2rem 1fr; padding: 0.45rem 0; border-bottom: 1px solid var(--hair); }
+  .bx__n2 { font-family: var(--font-mono); font-size: 0.7rem; color: rgb(243 238 226 / 0.55); padding-top: 0.25em; }
+  .bx__docs { list-style: none; margin: 0.45rem 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 0.4rem; }
+  .bx__docs li { font-family: var(--font-mono); font-size: 0.72rem; padding: 0.28rem 0.62rem; border-radius: 999px; background: rgb(243 238 226 / 0.1); border: 1px solid rgb(243 238 226 / 0.22); }
+  .bx__go { display: inline-flex; align-items: center; gap: 0.5rem; margin-top: 1.1rem; min-height: var(--tap); padding: 0.4rem 1.15rem; border-radius: 999px; background: var(--signal); color: var(--ink-fixed); font-weight: 700; text-decoration: none; }
+  .bx__go:hover { background: #fff; }
+  .bx__go:focus-visible { outline: 3px solid #fff !important; outline-offset: 3px; }
+
+  /* ================================================================ with JS: the lift */
+  /* the lift layer lets every click through (so the list and the deck stay live, and a click on empty water reaches the
+     stage, which puts the box back); only the bar, the card and the box's own panels take pointer events */
+  :global(.su.is-js) .su__air { position: absolute; inset: 0; z-index: 9; margin: 0; display: block; pointer-events: none; visibility: hidden; transition: visibility 0s 1.4s; }
+  :global(.su.is-js.is-lifted) .su__air { visibility: visible; transition: none; }
+  /* round 3g: the layer starts at the gutter (a positioned grid item keeps its column's start line), so the scrim reaches
+     back over it: no undimmed strip of sea down the left edge */
+  :global(.su.is-js) .su__scrim { display: block; position: absolute; inset: 0; left: calc(-1 * var(--gutter)); background: radial-gradient(90% 80% at 50% 55%, rgb(8 16 30 / 0.42), rgb(8 16 30 / 0.74)); opacity: 0; transition: opacity 0.6s; }
+  :global(.su.is-js.is-lifted) .su__scrim { opacity: 1; }
+  :global(.su.is-js) .su__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; position: absolute; z-index: 4; left: var(--gutter); right: var(--gutter); top: calc(var(--su-top) + 0.6rem); opacity: 0; transition: opacity 0.4s; }
+  :global(.su.is-js.is-lifted) .su__bar { opacity: 1; pointer-events: auto; }
+  .su__btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem; min-width: var(--tap); min-height: var(--tap); padding: 0.3rem 0.8rem; border-radius: 999px; border: 1px solid rgb(243 238 226 / 0.4); background: rgb(11 18 33 / 0.9); color: var(--on-dark); font: inherit; font-size: 0.86rem; cursor: pointer; }
+  .su__btn:hover { background: var(--on-dark); color: #10201c; }
+  .su__btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .su__btn--x { margin-left: auto; }
+  .su__count { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; color: var(--on-dark-2); padding-inline: 0.3rem; }
+  /* the jump strip: sixteen chips in the boxes' own colours (phones: a row of its own under the buttons) */
+  .su__chips { order: 5; flex: 1 0 100%; display: flex; justify-content: space-between; padding: 0.2rem 0.3rem; border-radius: 10px; background: rgb(11 18 33 / 0.78); }
+  .su__chip { flex: none; display: grid; place-items: center; width: 20px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: none; cursor: pointer; }
+  .su__chip i { width: 14px; height: 11px; border-radius: 2px; background: #e9940a; filter: var(--tint); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3); transition: transform 0.15s; }
+  .su__chip:hover i { transform: scale(1.2); }
+  .su__chip[aria-current='true'] { box-shadow: inset 0 0 0 2px var(--signal); }
+  .su__chip[aria-current='true'] i { transform: scale(1.15); }
+  .su__chip:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+  /* the one-line hint, the first time a box opens in a visit */
+  :global(.su.is-js) .su__hint { display: block; position: absolute; z-index: 4; left: var(--gutter); right: var(--gutter); top: calc(var(--su-top) + 6.3rem + var(--L) * 1.02); margin: 0; text-align: center;
+    font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0; color: var(--on-dark); opacity: 0; translate: 0 6px; transition: opacity 0.4s, translate 0.4s; pointer-events: none; }
+  :global(.su.is-js.is-hint.is-lifted) .su__hint { opacity: 1; translate: 0 0; transition-delay: 1.1s; }
+  .su__hint { text-shadow: 0 1px 3px rgb(0 0 0 / 0.9); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* geometry: L long, B beam (floor and roof depth), H wall height, t the steel's thickness. The net lies roof / far wall /
+     floor / near wall. Phones: a smaller box in the top of the stage (under the bar and the chips), the sheet under it. */
+  :global(.su.is-js) .su__air { --L: min(calc((100vw - 2 * var(--gutter)) * 0.74), 26rem); }      /* on the layer: the hint follows the box too */
+  :global(.su.is-js) .bx { --atx: 53%; --B: calc(var(--L) / 4.2); --H: calc(var(--B) * 1.12); --t: calc(var(--L) * 0.011);
+    --camx: 56deg; --camz: -17deg; --ax: var(--camx); --az: var(--camz); --rest: calc(var(--su-top) + 7.4rem + var(--L) * 0.52);
+    --mv: 0.95s; --mve: cubic-bezier(0.55, 0.02, 0.2, 1);
+    --ink: #fff; --ink-2: rgb(255 255 255 / 0.82); position: absolute; inset: 0; pointer-events: none; }
+  :global(.su.is-js) .bx.is-up { z-index: 2; }
+  :global(.su.is-js) .bx.is-src { --ax: 0deg; --az: 0deg; }
+  :global(.su.is-js) .bx.is-light { --ink: #121a26; --ink-2: rgb(18 26 38 / 0.86); }
+  /* wide screens: the box takes the room left of the card. Open, it reaches 0.69 L left of the floor's centre (end flap
+     down) and 0.73 L right of it (lid corner, far end wall); the card may sit over the last bit of that far end. */
+  @media (min-width: 900px) {
+    :global(.su.is-js) .su__air { --cw: min(19.5rem, 26vw); --L: min(44rem, calc((100vw - var(--gutter) - var(--cw) - 2.5rem) / 1.34), calc((100svh - var(--header-h)) * 0.98)); }
+    :global(.su.is-js) .bx { --rest: 61%;
+      --atx: calc((100vw - var(--gutter) - var(--cw) + var(--L) * 0.04) / 2 + 0.6rem); }
+    :global(.su.is-js) .su__bar { left: auto; top: auto; bottom: 1.1rem; flex-wrap: nowrap; }
+    .su__chips { order: 0; flex: none; gap: 1px; margin-inline: 0.3rem; }
+    :global(.su.is-js) .su__hint { left: auto; top: auto; bottom: calc(1.1rem + var(--tap) + 0.7rem); text-align: right; font-size: 0.7rem; letter-spacing: 0.04em; }
+  }
+  :global(.su.is-js) .bx__cam { display: block; position: absolute; inset: 0; pointer-events: none; }
+  /* the lens: it sits on the floor's centre and scales with the box, so the projection is identical at every size (the
+     perspective cut-outs are painted for exactly this view: scripts/lab_cargo3d.py uses the same numbers). Lifting off,
+     the lens itself is moved and scaled (2D, after projection) onto the flat box, so the box is always seen on axis. */
+  :global(.su.is-js) .bx__at { position: absolute; left: var(--atx); top: var(--rest); width: 0; height: 0; perspective: calc(var(--L) * 3.27); perspective-origin: 0 0;
+    transform-style: preserve-3d; transform: translate(0px, 0px) scale(1, 1); }
+  :global(.su.is-js) .bx.is-src .bx__at { transform: translate(var(--fx, 0px), var(--fy, 0px)) scale(var(--fsx, 1), var(--fsy, 1)); }
+  :global(.su.is-js) .bx__rig { position: absolute; width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(var(--ax)) rotateZ(var(--az)); }
+  /* the moving panels, scaled about the lens: the same picture, but nearer than the goods' card */
+  :global(.su.is-js) .bx__rig--front { --kf: 0.7;
+    transform: translateZ(calc(var(--L) * 3.27)) scale3d(var(--kf), var(--kf), var(--kf)) translateZ(calc(var(--L) * -3.27)) rotateX(var(--ax)) rotateZ(var(--az)); }
+  :global(.su.is-js) .bx__net { position: absolute; left: calc((var(--L) + 2 * var(--H)) / -2); top: calc(-1.5 * var(--B) - var(--H)); width: calc(var(--L) + 2 * var(--H)); height: calc(2 * var(--B) + 2 * var(--H)); transform-style: preserve-3d; }
+  :global(.su.is-js) .f { position: absolute; transform-style: preserve-3d; }
+  :global(.su.is-js) .bx__n { left: var(--H); top: var(--B); width: var(--L); height: var(--H); transform-origin: 50% 100%; transform: rotateX(-90deg); }
+  :global(.su.is-js) .bx__roof { left: 0; top: calc(-1 * var(--B)); width: 100%; height: var(--B); transform-origin: 50% 100%; transform: rotateX(-90deg); }
+  :global(.su.is-js) .bx__floor { left: var(--H); top: calc(var(--B) + var(--H)); width: var(--L); height: var(--B); }
+  :global(.su.is-js) .bx__s { left: var(--H); top: calc(2 * var(--B) + var(--H)); width: var(--L); height: var(--H); transform-origin: 50% 0; transform: rotateX(90deg); }
+  :global(.su.is-js) .bx__e { top: calc(var(--B) + var(--H)); width: var(--H); height: var(--B); }
+  :global(.su.is-js) .bx__e--l { left: 0; transform-origin: 100% 50%; transform: rotateY(90deg); }
+  :global(.su.is-js) .bx__e--r { left: calc(var(--H) + var(--L)); transform-origin: 0 50%; transform: rotateY(-90deg); }
+  /* open: the lid stands up on the far wall (leaning back a touch), the near wall and the near end lie down; the far end
+     stays up as a backdrop (and leaves room for the card) */
+  :global(.su.is-js) .bx.is-open .bx__roof { transform: rotateX(9deg); }
+  :global(.su.is-js) .bx.is-open .bx__s { transform: rotateX(0deg); }
+  :global(.su.is-js) .bx.is-open .bx__e--l { transform: rotateY(0deg); }
+
+  :global(.su.is-js) .f__in, :global(.su.is-js) .f__out { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  :global(.su.is-js) .bx.is-open .f__in, :global(.su.is-js) .bx.is-open .f__out, :global(.su.is-js) .bx.is-open .f__rim { pointer-events: auto; }
+  :global(.su.is-js) .f__in { isolation: isolate; overflow: hidden; display: grid; align-content: center; padding: calc(var(--L) * 0.03) calc(var(--L) * 0.045); box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.36); color: var(--ink); }
+  /* the inside is the inside of a container (scripts/lab_interior.py): corrugated walls with lashing rails, a corrugated
+     ceiling, the front wall lying down, the doors standing. Painted amber, so the box's own filter recolours it. */
+  .f__in--lid::before, .f__in--wall::before, .f__in--flap::before, .f__in--end::before { content: ''; position: absolute; inset: 0; z-index: -1;
+    background: #e9940a url(/images/lab/interior/wall.webp) 50% 50% / 100% 100%; filter: var(--tint); }
+  .f__in--lid::before { background-image: url(/images/lab/interior/ceiling.webp); }
+  .f__in--flap::before { transform: scaleY(-1); }                     /* lying down: its kick strip is at the hinge */
+  /* an end is H wide and B tall in the net: the picture (B wide, H tall) turns so its top is the end's free edge */
+  .f__in--end::before { inset: auto; left: 50%; top: 50%; width: var(--B); height: var(--H); background-image: url(/images/lab/interior/front.webp); transform: translate(-50%, -50%) rotate(-90deg); }
+  .bx__e--r .f__in--end::before { background-image: url(/images/lab/interior/doors.webp); transform: translate(-50%, -50%) rotate(90deg); }
+  .bx.is-light .f__in::before { filter: var(--tint) brightness(1.02) saturate(0.92); }
+  /* the floor keeps its children in 3D: no overflow clip and no isolation here (either would flatten the goods on to it).
+     Unpainted plywood, never tinted. */
+  :global(.su.is-js) .f__in--floor { overflow: visible; isolation: auto; padding: 0; transform-style: preserve-3d; box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.45), inset 0 0 calc(var(--L) * 0.04) rgb(40 20 0 / 0.5);
+    background: #c49762 url(/images/lab/interior/floor-full.webp) 0 0 / 100% 100%; }
+  :global(.su.is-js) .f__out { filter: var(--tint); background-color: #e9940a; background-size: 100% 100%; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.3); }
+  .f__out--side { background-image: url(/images/container-side-800.webp); }
+  .f__out--top { background-image: url(/images/drone/container-600.webp); }
+  .f__out--end { background-image: url(/images/container-end-320.webp); }
+  :global(.su.is-js) .f__out--n { transform: rotateY(180deg); }
+  :global(.su.is-js) .f__out--s, :global(.su.is-js) .f__out--top { transform: rotateX(180deg); }
+  :global(.su.is-js) .f__out--el { inset: calc((var(--B) - var(--H)) / 2) calc((var(--H) - var(--B)) / 2); transform: rotateZ(-90deg) rotateY(180deg); }
+  :global(.su.is-js) .f__out--er { inset: calc((var(--B) - var(--H)) / 2) calc((var(--H) - var(--B)) / 2); transform: rotateZ(90deg) rotateY(180deg); }
+  /* the steel's thickness: a strip along each free edge, turned square to the panel and out of the box, in the box's
+     colour and lit like a rail (a panel's +z is always the inside of the box) */
+  :global(.su.is-js) .f__rim { position: absolute; background: linear-gradient(180deg, #ffc040, #e9940a 45%, #b86f04); filter: var(--tint); box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.35); }
+  :global(.su.is-js) .f__rim--t { left: 0; width: 100%; top: calc(-1 * var(--t)); height: var(--t); transform-origin: 50% 100%; transform: rotateX(90deg); }
+  :global(.su.is-js) .f__rim--b { left: 0; width: 100%; top: 100%; height: var(--t); transform-origin: 50% 0; transform: rotateX(-90deg); }
+  :global(.su.is-js) .f__rim--l { top: 0; height: 100%; left: calc(-1 * var(--t)); width: var(--t); transform-origin: 100% 50%; transform: rotateY(-90deg); background: linear-gradient(90deg, #ffc040, #e9940a 45%, #b86f04); }
+  :global(.su.is-js) .f__rim--r { top: 0; height: 100%; left: 100%; width: var(--t); transform-origin: 0 50%; transform: rotateY(90deg); background: linear-gradient(90deg, #ffc040, #e9940a 45%, #b86f04); }
+  /* light: each panel is shaded for where it stands. The lid and far wall face the light, the flap lies in the box's shade. */
+  :global(.su.is-js) .f__in::after { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+  :global(.su.is-js) .f__in--lid::after { background: linear-gradient(180deg, rgb(255 255 255 / 0.1), rgb(255 255 255 / 0) 55%, rgb(0 0 0 / 0.18)); }
+  :global(.su.is-js) .f__in--wall::after { background: radial-gradient(120% 90% at 50% 0, rgb(255 236 190 / 0.24), rgb(255 236 190 / 0) 55%), linear-gradient(180deg, rgb(0 0 0 / 0), rgb(0 0 0 / 0.34)); }
+  :global(.su.is-js) .f__in--flap::after { background: linear-gradient(180deg, rgb(0 0 0 / 0.38), rgb(0 0 0 / 0.1) 45%, rgb(0 0 0 / 0)); }
+  :global(.su.is-js) .f__in--end::after { background: rgb(0 0 0 / 0.22); }
+  :global(.su.is-js) .bx__e--r .f__in--end::after { background: linear-gradient(90deg, rgb(0 0 0 / 0.04), rgb(0 0 0 / 0.26)); }
+  :global(.su.is-js) .bx.is-light .f__in--flap::after { background: linear-gradient(180deg, rgb(0 0 0 / 0.16), rgb(0 0 0 / 0) 50%); }
+  :global(.su.is-js) .bx.is-light .f__in--end::after { background: rgb(0 0 0 / 0.1); }
+  /* a work light along the lid's hinge, on the goods */
+  :global(.su.is-js) .bx__lamp { position: absolute; left: 3%; right: 3%; bottom: calc(var(--L) * 0.008); height: max(2px, calc(var(--L) * 0.006)); border-radius: 2px; background: #fff3cf; box-shadow: 0 0 10px 2px rgb(255 226 150 / 0.9), 0 0 44px 12px rgb(255 205 110 / 0.4); opacity: 0; }
+  :global(.su.is-js) .bx.is-open .bx__lamp { opacity: 1; }
+  /* its shadow on the water, well below it */
+  :global(.su.is-js) .bx__shadow { position: absolute; left: calc(var(--L) / -1.7); top: calc(var(--B) * -0.9); width: calc(var(--L) * 1.18); height: calc(var(--B) * 2.6); border-radius: 30%; background: rgb(2 16 26 / 0.62); filter: blur(34px); transform: translate3d(7%, 16%, calc(var(--L) * -0.3)); opacity: 0; }
+  :global(.su.is-js) .bx:not(.is-src) .bx__shadow { opacity: 1; }
+
+  /* type on steel (decoration: the card below carries the real text). All sizes follow the box. */
+  .bx__k3 { display: flex; flex-wrap: wrap; gap: 0 1.4em; font-family: var(--font-mono); font-size: calc(var(--L) * 0.0165); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-2); }
+  .bx__t3 { margin-top: 0.12em; font-size: calc(var(--L) * 0.064); line-height: 0.98; letter-spacing: -0.03em; font-weight: 700; text-transform: uppercase; text-wrap: balance; }
+  .bx__lab3 { font-family: var(--font-mono); font-size: calc(var(--L) * 0.0155); letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-2); }
+  .bx__list3 { list-style: none; margin: 0.35em 0 0; padding: 0; columns: 3; column-gap: calc(var(--L) * 0.035); font-size: calc(var(--L) * 0.0262); line-height: 1.12; font-weight: 700; }
+  .bx__list3 li { display: grid; grid-template-columns: 1.5em 1fr; padding: 0.2em 0; break-inside: avoid; }
+  .bx__list3 li span:first-child { font-family: var(--font-mono); font-size: 0.6em; font-weight: 400; color: var(--ink-2); padding-top: 0.45em; }
+  .bx__t3, .bx__list3, .bx__k3, .bx__lab3 { text-shadow: 0 1px 0 rgb(0 0 0 / 0.32), 0 0 calc(var(--L) * 0.008) rgb(0 0 0 / 0.25); }
+  .bx.is-light .bx__t3, .bx.is-light .bx__list3, .bx.is-light .bx__k3, .bx.is-light .bx__lab3 { text-shadow: 0 1px 0 rgb(255 255 255 / 0.35), 0 0 calc(var(--L) * 0.008) rgb(255 255 255 / 0.3); }
+  .f__in--end { display: grid; place-items: center; align-content: center; text-align: center; font-family: var(--font-mono); text-transform: uppercase; letter-spacing: 0.1em; font-size: calc(var(--L) * 0.016); color: var(--ink-2); }
+  .f__in--end b { font-size: calc(var(--L) * 0.08); line-height: 1; letter-spacing: -0.04em; color: var(--ink); }
+  .bx__e--r .f__in--end > * { opacity: 0.5; }
+
+  /* the goods. Painted in true perspective for the open view, already fitted so their near base sits on the floor's near
+     edge: a card on the floor's centre that always faces the lens (it turns against the box, in step with it), brought
+     forward so the floor cannot cut it and scaled back by the same amount. Shut panels are nearer still, so they hide
+     it; it only shows from the moment the lid starts to lift. */
+  :global(.su.is-js) .bx__photo { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; visibility: hidden;
+    transform: rotateZ(calc(-1 * var(--az))) rotateX(calc(-1 * var(--ax))) translateZ(calc(var(--L) * 0.6)) scale(0.81651); }
+  :global(.su.is-js) .bx.is-open .bx__photo { visibility: visible; }
+  :global(.su.is-js) .bx__ph { position: absolute; display: block; }
+  :global(.su.is-js) .bx__ph img { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; display: block; filter: drop-shadow(calc(var(--L) * 0.005) calc(var(--L) * 0.008) calc(var(--L) * 0.006) rgb(35 16 0 / 0.42)); }
+  /* the goods' contact shadow on the boards: under the base and a little to the right and front (sun from the upper left) */
+  :global(.su.is-js) .bx__csh { position: absolute; left: 1.6%; width: 93%; top: 10%; bottom: 1.5%; border-radius: 6px; background: rgb(45 24 4 / 0.55); filter: blur(calc(var(--L) * 0.006)); transform: translate(0.6%, 4%); opacity: 0; }
+  :global(.su.is-js) .bx.has-photo .bx__csh { opacity: 1; }
+  /* without a photo: the plan-view cut-out in thin layers from the floor (dark sides, lit top) */
+  :global(.su.is-js) .bx__cargo { position: absolute; left: 0.9%; top: 4.2%; width: 98.2%; height: 91.6%; transform-style: preserve-3d; --zh: calc(var(--H) * var(--tall, 0.62)); }
+  :global(.su.is-js) .bx__cargo.is-flat { background-size: 100% 100%; }
+  :global(.su.is-js) .bx__cargo :global(i) { position: absolute; inset: 0; background-size: 100% 100%; transform: translateZ(calc(var(--k) * var(--zh))); backface-visibility: hidden; }
+  :global(.su.is-js) .bx__cargo :global(.bx__csh2) { transform: translate3d(1.1%, 5%, 1px); filter: brightness(0) blur(5px); opacity: 0.55; }
+  :global(.su.is-js) .bx__cargo :global(.is-top) { filter: brightness(1.06); }
+
+  /* ---------------------------------------------------------------- the glass card */
+  :global(.su.is-js) .bx__info { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; top: calc(var(--su-top) + 7.8rem + var(--L) * 1.02); overflow-y: auto; overscroll-behavior: contain;
+    border-radius: 18px 18px 0 0; border: 0; border-top: 1px solid rgb(243 238 226 / 0.22); background: rgb(11 18 33 / 0.94); padding: 1.1rem var(--gutter) 2rem;
+    opacity: 0; translate: 0 14px; transition: opacity 0.45s, translate 0.45s var(--ease); }
+  :global(.su.is-js) .bx.is-open .bx__info { opacity: 1; translate: 0 0; pointer-events: auto; }
+  @media (min-width: 900px) {
+    /* wide screens: the lid already says the name and the flap lists the goods, so the card keeps those for screen
+       readers only and shows what the steel does not: what it is for, the papers, the way to ask */
+    :global(.su.is-js) .bx__info { left: auto; bottom: auto; right: var(--gutter); top: calc(var(--su-top) + 1.4rem); width: var(--cw); overflow: visible; padding: 1.1rem 1.2rem 1.25rem; border-radius: 16px; border: 1px solid rgb(243 238 226 / 0.22);
+      background: rgb(11 18 33 / 0.78); -webkit-backdrop-filter: blur(12px) saturate(1.2); backdrop-filter: blur(12px) saturate(1.2); box-shadow: 0 24px 50px -20px rgb(0 0 0 / 0.8); }
+    :global(.su.is-js) .bx__info .bx__t, :global(.su.is-js) .bx__info .bx__in { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    :global(.su.is-js) .bx__info .bx__d { margin-top: 0.45rem; color: var(--on-dark); font-size: 1rem; line-height: 1.35; }
+    :global(.su.is-js) .bx__info .bx__lab { margin-top: 0.8rem; }
+    :global(.su.is-js) .bx__info .bx__go { margin-top: 0.9rem; }
+  }
+
+  /* ---------------------------------------------------------------- motion
+     Lift (about 1.5 s, no stop): lens, box and goods' card move as one (same time, same curve); the lid starts to lift at
+     0.6 s as it arrives, the near wall and near end follow, with a little overshoot. Back: the panels shut first, the move
+     waits for them. */
+  :global(html.motion) :global(.su.is-js) .bx__at, :global(html.motion) :global(.su.is-js) .bx__rig { transition: transform var(--mv) var(--mve); }
+  :global(html.motion) :global(.su.is-js) .bx__photo { transition: transform var(--mv) var(--mve), visibility 0s 0.42s; }
+  :global(html.motion) :global(.su.is-js) .bx.is-open .bx__photo { transition: transform var(--mv) var(--mve), visibility 0s 0.6s; }
+  :global(html.motion) :global(.su.is-js) .bx.is-back .bx__at, :global(html.motion) :global(.su.is-js) .bx.is-back .bx__rig { transition-delay: 0.34s; }
+  :global(html.motion) :global(.su.is-js) .bx.is-back .bx__photo { transition: transform var(--mv) var(--mve) 0.34s, visibility 0s 0.42s; }
+  :global(html.motion) :global(.su.is-js) .f { transition: transform 0.46s cubic-bezier(0.5, 0, 0.3, 1); }
+  :global(html.motion) :global(.su.is-js) .bx:not(.is-open) .bx__s { transition-delay: 0.04s; }
+  :global(html.motion) :global(.su.is-js) .bx:not(.is-open) .bx__roof { transition-delay: 0.08s; }
+  :global(html.motion) :global(.su.is-js) .bx.is-open .f { transition: transform 0.74s cubic-bezier(0.3, 1.28, 0.45, 1) 0.6s; }
+  :global(html.motion) :global(.su.is-js) .bx.is-open .bx__s { transition-delay: 0.68s; }
+  :global(html.motion) :global(.su.is-js) .bx.is-open .bx__e--l { transition-delay: 0.76s; }
+  :global(html.motion) :global(.su.is-js) .bx__shadow { transition: opacity 0.7s 0.2s; }
+  :global(html.motion) :global(.su.is-js) .bx__lamp { transition: opacity 0.3s; }
+  :global(html.motion) :global(.su.is-js) .bx.is-open .bx__lamp { transition: opacity 0.5s 1.05s; }
+  :global(html.motion) :global(.su.is-js) .bx.is-open .bx__info { transition-delay: 0.85s; }
+  :global(.su.is-js) .bx.is-snap .bx__at, :global(.su.is-js) .bx.is-snap .bx__rig, :global(.su.is-js) .bx.is-snap .bx__photo, :global(.su.is-js) .bx.is-snap .f,
+  :global(.su.is-js) .bx.is-snap .bx__shadow, :global(.su.is-js) .bx.is-snap .bx__lamp, :global(.su.is-js) .bx.is-snap .bx__info { transition: none !important; }
+  /* browsing: the open box steps aside, the next is simply there */
+  @keyframes su-in { from { opacity: 0; translate: calc(var(--dir, 1) * 5%) 0; } }
+  @keyframes su-out { to { opacity: 0; translate: calc(var(--dir, 1) * -5%) 0; } }
+  :global(html.motion) :global(.su.is-js) .bx.is-enter .bx__cam, :global(html.motion) :global(.su.is-js) .bx.is-enter .bx__info { animation: su-in 0.36s var(--ease) both; }
+  :global(html.motion) :global(.su.is-js) .bx.is-leave .bx__cam, :global(html.motion) :global(.su.is-js) .bx.is-leave .bx__info { animation: su-out 0.28s cubic-bezier(0.5, 0, 0.75, 0) both; }
+  @media (prefers-reduced-motion: reduce) { .bx__at, .bx__rig, .f, .su__box, .su__where, .su__scrim, .bx__shadow, .bx__lamp, .bx__photo, .bx__info, .su__roof, .su__hint, .su__slot::after, .su__peek { transition: none !important; } .su__peek b { animation: none !important; } .bx__cam, .bx__info { animation: none !important; } }
+</style>

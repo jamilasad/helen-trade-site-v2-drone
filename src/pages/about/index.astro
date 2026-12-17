@@ -1,0 +1,118 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import Clients from '../../components/Clients.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { stations } from '../../data/site';
+const milestones = [...stations].sort((a, b) => Number(a.since) - Number(b.since));
+const values = [
+  { t: 'Answer for the cargo', d: 'One named contact owns your shipment from documents to delivery. No hand-offs, no “that’s the transporter’s problem”.' },
+  { t: 'Start before the ship', d: 'We check documents while the cargo is still at sea, because most delays begin with paperwork.' },
+  { t: 'Say what it costs', d: 'Duty estimates before you pay, and port charges explained before they build up.' },
+  { t: 'Clear by the rules', d: 'Correct classification and honest declarations. It is faster in the long run, and it protects your business.' },
+];
+const people = ['Managing Director', 'Director, Chattogram', 'Head of Dhaka operations', 'Transport manager'];
+---
+<Base title="About" description="Helen Trade International: one of Bangladesh’s largest C&F agents, clearing cargo at Chattogram and Dhaka since the 1980s.">
+  <PageHero
+    eyebrow="About Helen Trade"
+    title="Four decades at the port. One promise: we answer for your cargo."
+    lede="Helen Trade International (Pvt.) Ltd. is a customs clearing and forwarding agent with offices in Chattogram and Dhaka and its own transport fleet."
+    crumbs={[{ href: '/about/', label: 'About' }]}
+    image="about-river"
+    imageAlt="Dawn across the Karnaphuli river to the container port and the city of Chattogram"
+  >
+    <div class="about-hero-photos" slot="art">
+      <div class="photo-slot"><span>Photo · founder or leadership</span></div>
+    </div>
+  </PageHero>
+
+  <section class="section">
+    <div class="wrap story">
+      <div class="story__text prose">
+        <p class="eyebrow">Our story</p>
+        <h2 class="story__h">From one licence at Chattogram to four stations and our own trucks.</h2>
+        <p>Founding story, founder’s name and the company’s milestones go here once Helen supplies them. Keep it to facts a client can check: when licences were issued, when offices opened, when the fleet started. <span class="confirm">to be written</span></p>
+      </div>
+      <ol class="mile">
+        {milestones.map((m) => (
+          <li class="reveal">
+            <span class="mile__y mono">{m.since}</span>
+            <span class="mile__t">Licensed at {m.name}</span>
+            <span class="mile__n mono">Licence {m.licence} <span class="confirm">confirm</span></span>
+          </li>
+        ))}
+        <li class="reveal">
+          <span class="mile__y mono">Year</span>
+          <span class="mile__t">Transport fleet started</span>
+          <span class="mile__n mono"><span class="confirm">to be supplied</span></span>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section values">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">How we work</p>
+        <h2>Four habits our clients can count on.</h2>
+      </div>
+      <ul class="values__grid">
+        {values.map((v, i) => (
+          <li class="reveal">
+            <span class="mono values__n">{String(i + 1).padStart(2, '0')}</span>
+            <h3>{v.t}</h3>
+            <p>{v.d}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <div class="section-head">
+        <p class="eyebrow">People</p>
+        <h2>The team you will deal with.</h2>
+        <p>Real photographs and names only. <span class="confirm">to be supplied</span></p>
+      </div>
+      <ul class="people">
+        {people.map((p) => (
+          <li class="reveal">
+            <div class="photo-slot"><span>Photo</span></div>
+            <p class="people__name">Name</p>
+            <p class="muted">{p}</p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <Clients />
+  <CtaBand />
+</Base>
+
+<style>
+  .about-hero-photos .photo-slot { aspect-ratio: 4 / 3; border-radius: 0; }
+  .story { display: grid; gap: 3rem; }
+  @media (min-width: 1000px) { .story { grid-template-columns: 6fr 5fr; gap: 5rem; } }
+  .story__h { font-size: var(--step-3); }
+  .mile { display: grid; border-left: 2px solid var(--line-strong); margin-left: 0.5rem; align-content: start; }
+  .mile li { position: relative; display: grid; gap: 0.2rem; padding: 0 0 2rem 1.75rem; }
+  .mile li::before { content: ''; position: absolute; left: -9px; top: 0.35rem; width: 16px; height: 16px; border-radius: 50%; background: var(--signal); border: 2px solid var(--ink); }
+  .mile__y { color: var(--primary); font-weight: 600; font-size: var(--step--1); }
+  .mile__t { font-size: var(--step-1); line-height: 1.25; }
+  .mile__n { font-size: 0.8rem; color: var(--ink-2); }
+  .values { background: var(--panel-dark); color: var(--on-dark); }
+  .values .eyebrow, .values .section-head p { color: #C5CCC8; }
+  .values__grid { display: grid; gap: 1px; background: rgb(245 242 234 / 0.15); border-radius: var(--radius); overflow: hidden; }
+  @media (min-width: 800px) { .values__grid { grid-template-columns: 1fr 1fr; } }
+  .values__grid li { display: grid; gap: 0.6rem; padding: 2rem; background: var(--panel-dark); align-content: start; }
+  .values__n { color: var(--signal); font-weight: 600; }
+  .values__grid h3 { font-size: var(--step-2); }
+  .values__grid p { color: #C5CCC8; }
+  .people { display: grid; gap: 1.5rem; grid-template-columns: repeat(2, 1fr); }
+  @media (min-width: 900px) { .people { grid-template-columns: repeat(4, 1fr); } }
+  .people .photo-slot { aspect-ratio: 3 / 4; }
+  .people__name { font-size: var(--step-1); margin-top: 0.75rem; }
+</style>

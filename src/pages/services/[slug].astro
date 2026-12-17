@@ -1,0 +1,117 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import Pic from '../../components/Pic.astro';
+import Steps from '../../components/Steps.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { services, stations } from '../../data/site';
+const svcPhoto: Record<string, { name: string; alt: string }> = {
+  import: { name: 'svc-import', alt: 'Container yard with a gantry crane lowering a container onto a trailer' },
+  export: { name: 'svc-export', alt: 'Containers being loaded for export at the quay' },
+  transport: { name: 'svc-transport', alt: 'Trucks on a road carrying containers from the port' },
+  air: { name: 'svc-air', alt: 'Air cargo pallets on an airport apron' },
+  icd: { name: 'svc-icd', alt: 'Containers stacked at an inland container depot' },
+};
+
+export function getStaticPaths() {
+  return services.map((s) => ({ params: { slug: s.slug } }));
+}
+const { slug } = Astro.params;
+const s = services.find((x) => x.slug === slug)!;
+const at = stations.filter((st) => s.stations.includes(st.slug));
+const others = services.filter((x) => x.slug !== slug);
+const photo = svcPhoto[s.art];
+---
+<Base title={s.title} description={s.short}>
+  <PageHero
+    eyebrow="Service"
+    title={s.title}
+    lede={s.lede}
+    crumbs={[{ href: '/services/', label: 'Services' }, { href: `/services/${s.slug}/`, label: s.title }]}
+    image={photo.name}
+    imageAlt={photo.alt}
+  >
+    <div class="hero-actions" slot="actions">
+      <a class="btn btn--primary" href="/contact/">Get a quote</a>
+      <a class="btn" href="#how">How it works</a>
+    </div>
+  </PageHero>
+
+  <section class="section">
+    <div class="wrap detail">
+      <div class="detail__main">
+        <h2 class="detail__h">What we do for you{s.confirm && <span class="confirm">confirm</span>}</h2>
+        <ul class="included">
+          {s.includes.map((x) => <li class="reveal">{x}</li>)}
+        </ul>
+
+        <h2 class="detail__h" id="how">How it works</h2>
+        <Steps steps={s.steps} label={`${s.title} steps`} />
+      </div>
+
+      <aside class="detail__side">
+        <div class="side-card">
+          <p class="eyebrow">Where we do it</p>
+          <ul class="side-list">
+            {at.map((st) => (
+              <li><a href={`/where-we-work/${st.slug}/`}>{st.name}</a><span class="mono">{st.licence}</span></li>
+            ))}
+          </ul>
+        </div>
+        <div class="side-card side-card--dark">
+          <p class="side-card__big">Get a quote for {s.title.toLowerCase()}</p>
+          <p>Send the invoice and packing list. We reply with documents, duty estimate and timing.</p>
+          <a class="btn btn--signal" href="/contact/">Get a quote</a>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <section class="section more">
+    <div class="wrap">
+      <p class="eyebrow">Other services</p>
+      <ul class="more__list">
+        {others.map((o) => (
+          <li><a href={`/services/${o.slug}/`}><span>{o.title}</span><span class="more__arrow" aria-hidden="true">→</span></a></li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>
+
+<style>
+  .hero-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+  .detail { display: grid; gap: 3rem; }
+  @media (min-width: 1000px) { .detail { grid-template-columns: 8fr 4fr; gap: 5rem; } .detail__side { position: sticky; top: calc(var(--header-h) + 2rem); align-self: start; } }
+  .detail__main { display: grid; gap: 2rem; align-content: start; }
+  .detail__h { font-size: var(--step-2); }
+  .detail__h:not(:first-child) { margin-top: 2rem; }
+  .included { display: grid; gap: 0; border-top: 1px solid var(--line); }
+  @media (min-width: 700px) { .included { grid-template-columns: 1fr 1fr; column-gap: 2rem; } }
+  .included li { position: relative; padding: 1rem 0 1rem 2rem; border-bottom: 1px solid var(--line); }
+  .included li::before {
+    content: '';
+    position: absolute; left: 0; top: 1.25rem;
+    width: 1.1rem; height: 1.1rem; border-radius: 50%;
+    background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='%23F5F2EA' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 80% no-repeat;
+  }
+  .detail__side { display: grid; gap: 1rem; }
+  .side-card { display: grid; gap: 0.75rem; padding: 1.5rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper-2); }
+  .side-list li { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: var(--tap); border-bottom: 1px solid var(--line); }
+  .side-list a { text-decoration: none; }
+  .side-list a:hover { color: var(--primary); text-decoration: underline; }
+  .side-list .mono { font-size: var(--step--1); color: var(--ink-2); }
+  .side-card--dark { background: var(--panel-dark); color: var(--on-dark); border-color: var(--panel-dark); }
+  .side-card--dark p:not(.side-card__big) { color: #C5CCC8; }
+  .side-card__big { font-size: var(--step-1); line-height: 1.2; }
+  .side-card .btn { justify-self: start; }
+
+  .more { padding-top: 0; }
+  .more__list { display: grid; border-top: 1px solid var(--line); margin-top: 1rem; }
+  @media (min-width: 900px) { .more__list { grid-template-columns: repeat(2, 1fr); column-gap: 3rem; } }
+  .more__list a { display: flex; justify-content: space-between; align-items: center; padding: 1.25rem 0; border-bottom: 1px solid var(--line); text-decoration: none; font-size: var(--step-1); }
+  .more__arrow { color: var(--primary); transition: transform var(--dur-fast) var(--ease); }
+  .more__list a:hover .more__arrow { transform: translateX(6px); }
+</style>

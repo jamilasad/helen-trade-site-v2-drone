@@ -1,0 +1,33 @@
+---
+import Base from '../../layouts/Base.astro';
+import GrowMap from '../../components/lab/journeymap/GrowMap.astro';
+/*
+  Lab: from the journey to the station map, option B (the minimap grows into the map). Not linked from the site.
+  Concept notes: art-review/journey-to-map.md (options A, B, C) and art-review/journey-to-map-b.md (this build).
+  Option A is /lab/journey-map-1.
+*/
+---
+<Base title="Lab · Journey to the map, option B" description="Design lab: the journey's minimap leaves its corner and grows into the embroidered station map.">
+  <div class="lab-intro wrap">
+    <p class="eyebrow">Design lab · option B · not linked from the site</p>
+    <h1>The minimap grows into the map</h1>
+    <p class="muted">B · The journey ends at your factory dock with its route bar still up: the rail at 05 and the minimap strip showing your container at the end of the route. Here the minimap leaves the bar and widens into a band across the screen, while the frame goes to night. The strip runs heading-up, the way the journey drove. As you scroll, the band turns into the outline of Bangladesh and the map turns north-up. The strip’s route line bends into the real road from Chattogram, and the container marker lands on your gate. A satellite view fills the country for a moment, the kantha cloth is screened onto it and the container’s road is sewn, then the licence table arrives. The gate is a demo place (Kanchpur, Narayanganj). The satellite picture is the generated one from option A (illustrative).</p>
+  </div>
+  <header class="lab-label wrap" id="v-B">
+    <span class="lab-label__k">B</span>
+    <div><h2>The minimap grows into the map</h2><p>Scroll slowly. The first frame is the journey’s last frame with its HUD; on the home page this section would follow it. Option A, the climb, is at <a href="/lab/journey-map-1/">/lab/journey-map-1</a>.</p></div>
+  </header>
+  <GrowMap />
+  <div class="lab-after wrap"><p class="muted">End of the move. The real stations section and the rest of the page would follow here.</p></div>
+</Base>
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) 2rem; display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-3); letter-spacing: -0.035em; font-weight: 500; line-height: 1.05; }
+  .lab-intro .muted { max-width: 48rem; }
+  .lab-label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 1.25rem; align-items: start; padding-block: clamp(2rem, 1.5rem + 2vw, 3.5rem) 1.5rem; scroll-margin-top: var(--header-h); }
+  .lab-label__k { display: grid; place-items: center; min-width: 3.2rem; height: 3.2rem; padding-inline: 0.6rem; border-radius: 10px; background: var(--signal); color: var(--ink-fixed); font-family: var(--font-mono); font-weight: 600; font-size: 1.4rem; }
+  .lab-label h2 { font-size: var(--step-2); letter-spacing: -0.03em; font-weight: 500; line-height: 1.1; }
+  .lab-label p { color: var(--ink-2); max-width: 48rem; margin-top: 0.4rem; }
+  .lab-label a { color: var(--primary); }
+  .lab-after { padding-block: 4rem 40vh; }
+</style>

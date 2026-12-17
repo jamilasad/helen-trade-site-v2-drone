@@ -1,0 +1,165 @@
+---
+import PartnersHead from './PartnersHead.astro';
+import Pic from '../../Pic.astro';
+import { boxes, more } from './parts';
+/*
+  Lab partners round 2 · 3 "On the hook". A gantry rail runs across the screen; from it hang the clients, each box
+  under a spreader on a pair of wire ropes, at two heights so they overlap like a busy quay. Scroll and the rail
+  carries them past (the stage is pinned while they go by). Each load is a real pendulum: it lags when the rail
+  speeds up, swings on when it stops, and settles; flick the pointer across a box and it swings away from you.
+  Art: the site's photoreal trolley-side, spreader-side and container-side cut-outs (the box recoloured per client).
+  Reduced motion or no JS: not pinned, the loads hang still in a strip you can scroll sideways.
+*/
+---
+<section class="hkv" aria-labelledby="hk-title" data-hk>
+  <div class="wrap"><PartnersHead id="hk-title" /></div>
+
+  <div class="hk__track">
+    <div class="hk__stage">
+      <div class="hk__rail" aria-hidden="true"></div>
+      <ul class="hk__lane" aria-label="Clients">
+        {boxes.map((b, i) => (
+          <li class:list={['hk', `hk--${b.ink}`, i % 2 ? 'hk--low' : 'hk--high']} style={`--i:${i};--tint:${b.tint}`} data-name={b.name}>
+            <span class="hk__trolley"><Pic name="trolley-side" alt="" sizes="10rem" class="hk__img" /></span>
+            <span class="hk__arm">
+              <i class="hk__rope hk__rope--a"></i><i class="hk__rope hk__rope--b"></i>
+              <span class="hk__spr"><Pic name="spreader-side" alt="" sizes="(min-width: 800px) 22rem, 50vw" class="hk__img" /></span>
+              <span class="hk__box">
+                <Pic name="container-side" alt="" sizes="(min-width: 800px) 24rem, 55vw" class="hk__img hk__steel" />
+                {b.more
+                  ? <span class="hk__more"><b>+{more.n}</b> {more.label}</span>
+                  : <span class="hk__decal"><img class="hk__logo" src={b.logo} alt={b.name} loading="lazy" decoding="async" /></span>}
+              </span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p class="hk__cue" aria-hidden="true"><span class="hk__led"></span>Scroll to run the gantry<span class="hk__cue2"> · flick a box to swing it</span></p>
+    </div>
+  </div>
+</section>
+
+<script>
+  const motion = document.documentElement.classList.contains('motion');
+  if (motion) document.querySelectorAll<HTMLElement>('[data-hk]').forEach((root) => {
+    const track = root.querySelector<HTMLElement>('.hk__track')!;
+    const stage = root.querySelector<HTMLElement>('.hk__stage')!;
+    const lane = root.querySelector<HTMLElement>('.hk__lane')!;
+    const items = [...root.querySelectorAll<HTMLElement>('.hk')];
+    const arms = items.map((it) => it.querySelector<HTMLElement>('.hk__arm')!);
+    root.classList.add('is-live');
+
+    const probe = document.createElement('div');
+    probe.style.cssText = 'position:absolute;visibility:hidden;height:var(--header-h)';
+    document.body.append(probe);
+
+    let travel = 0, pad = 0, len: number[] = [];
+    const measure = () => {
+      const sw = stage.clientWidth;
+      pad = Math.min(80, sw * 0.06);
+      travel = Math.max(0, lane.scrollWidth - sw + pad * 2);
+      track.style.height = `${stage.offsetHeight + travel * 0.85}px`;
+      // pendulum length: pivot (top of the arm) to the middle of the load
+      len = arms.map((a) => { const b = a.querySelector<HTMLElement>('.hk__box')!; return Math.max(60, b.offsetTop + b.offsetHeight * 0.5); });
+    };
+    measure();
+    new ResizeObserver(measure).observe(stage);
+
+    const G = 2600, DAMP = 1.25, PUSH = 0.3;                          // PUSH: how much of the rail's acceleration reaches the load
+    const th = items.map(() => 0), om = items.map(() => 0);
+    let xs = pad, vs = 0, last = 0, raf = 0, visible = false, quietFor = 0;
+    const target = () => {
+      const top = track.getBoundingClientRect().top - probe.offsetHeight;
+      const span = Math.max(1, track.offsetHeight - stage.offsetHeight);
+      const q = Math.min(1, Math.max(0, -top / span));
+      return pad - q * travel;
+    };
+    const frame = (now: number) => {
+      raf = 0;
+      const dt = Math.min(0.033, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      // the rail follows the scroll through a stiff spring, so its acceleration is finite and physical
+      const xt = target();
+      const acc = Math.max(-6000, Math.min(6000, (xt - xs) * 36 - vs * 12));
+      vs += acc * dt; xs += vs * dt;
+      lane.style.transform = `translate3d(${xs.toFixed(1)}px,0,0)`;
+      let energy = Math.abs(vs) + Math.abs(xt - xs);
+      for (let i = 0; i < items.length; i++) {
+        const l = len[i] || 200;
+        const a = -(G / l) * Math.sin(th[i]) - DAMP * om[i] - ((acc * PUSH) / l) * Math.cos(th[i]);
+        om[i] += a * dt; th[i] += om[i] * dt;
+        if (Math.abs(th[i]) > 0.42) { th[i] = Math.sign(th[i]) * 0.42; om[i] *= 0.5; }
+        arms[i].style.transform = `rotate(${(th[i] * 57.2958).toFixed(2)}deg)`;
+        energy += Math.abs(om[i]) * 40 + Math.abs(th[i]) * 40;
+      }
+      quietFor = energy < 0.3 ? quietFor + dt : 0;
+      if (visible && quietFor < 0.5) raf = requestAnimationFrame(frame);
+    };
+    const run = () => { quietFor = 0; if (!raf && visible) { last = 0; raf = requestAnimationFrame(frame); } };
+    addEventListener('scroll', run, { passive: true });
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }, { rootMargin: '100px' }).observe(stage);
+    // flick: the pointer's sideways speed pushes the load it crosses
+    let px = 0, pt = 0;
+    stage.addEventListener('pointermove', (e) => {
+      const now = performance.now(), v = pt ? (e.clientX - px) / Math.max(8, now - pt) : 0;
+      px = e.clientX; pt = now;
+      const hit = (e.target as HTMLElement).closest<HTMLElement>('.hk');
+      if (!hit || Math.abs(v) < 0.15) return;
+      const i = items.indexOf(hit);
+      om[i] += Math.max(-2.2, Math.min(2.2, v * 1.4));
+      run();
+    });
+    xs = target();
+    run();
+  });
+</script>
+
+<style>
+  .hkv {
+    --band: #0E1628;
+    background: linear-gradient(180deg, var(--band), #14213A 70%, #1A2944);
+    padding-block: clamp(4rem, 2.5rem + 5vw, 7.5rem) clamp(2rem, 1.5rem + 2vw, 4rem);
+    overflow: clip;
+  }
+  :global([data-theme='dark']) .hkv { --band: #0A1120; }
+
+  .hk__stage { --W: clamp(13rem, 8rem + 14vw, 23rem); position: relative; overflow-x: auto; overscroll-behavior-x: contain; padding-bottom: 3.5rem; }
+  .hk__rail {
+    position: absolute; left: 0; right: 0; top: calc(var(--W) * 0.06); height: calc(var(--W) * 0.07);
+    background: linear-gradient(180deg, #59616C, #3A414B 40%, #20262E 60%, #3B424C);
+    box-shadow: 0 6px 14px rgb(0 0 0 / 0.5);
+  }
+  .hk__rail::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 3px; background: repeating-linear-gradient(90deg, #E7A626 0 18px, #1A1F26 18px 36px); opacity: 0.7; }
+  .hk__lane { position: relative; display: block; height: calc(var(--W) * 1.78); width: calc(var(--W) * (0.62 * 15 + 1) + 6rem); padding-inline: 3rem; will-change: transform; }
+  .hk { position: absolute; top: 0; left: calc(3rem + var(--i) * var(--W) * 0.62); width: var(--W); list-style: none; }
+  .hk--low { z-index: 1; }
+  .hk :global(picture) { display: contents; }
+  .hk :global(.hk__img) { display: block; width: 100%; height: auto; }
+  .hk__trolley { position: relative; z-index: 2; display: block; width: 42%; margin: 0 auto; translate: 0 calc(var(--W) * 0.02); filter: brightness(0.85); }
+  .hk__arm { --rope: calc(var(--W) * 0.3); position: relative; display: block; padding-top: var(--rope); transform-origin: 50% 0; will-change: transform; }   /* padding, not the spreader's margin: a margin would collapse through and move the pivot */
+  .hk--low .hk__arm { --rope: calc(var(--W) * 0.92); }
+  /* two wire ropes from the trolley down to the spreader's sheaves */
+  .hk__rope { position: absolute; top: 0; height: calc(var(--rope) + var(--W) * 0.03); width: 2px; background: linear-gradient(90deg, #2A2F36, #8A9099, #2A2F36); }
+  .hk__rope--a { left: 41%; rotate: 4deg; transform-origin: 50% 0; }
+  .hk__rope--b { right: 41%; rotate: -4deg; transform-origin: 50% 0; }
+  .hk__spr { position: relative; display: block; width: 92%; margin: 0 auto; filter: brightness(0.92); }
+  .hk__box { position: relative; display: grid; place-items: center; margin-top: calc(var(--W) * -0.012); filter: drop-shadow(0 18px 18px rgb(0 0 0 / 0.45)); }
+  .hk__box :global(.hk__steel) { filter: var(--tint); }
+  .hk__decal { position: absolute; display: block; box-sizing: border-box; width: 52%; height: 50%; left: 26%; top: 25%; }
+  .hk__logo { display: block; width: 100%; height: 100%; object-fit: contain; }
+  .hk--dark .hk__decal, .hk--plate .hk__decal { width: 46%; height: 60%; left: 28%; top: 20%; padding: 0.4em 0.8em; background: linear-gradient(180deg, #F2EDE0, #E2DAC6); border-radius: 2px; }
+  .hk--dark .hk__logo, .hk--plate .hk__logo { mix-blend-mode: multiply; }
+  .hk--light .hk__logo { filter: drop-shadow(0 1px 1px rgb(0 0 0 / 0.4)); }
+  .hk__more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 0.5em; font-family: var(--font-mono); font-size: calc(var(--W) * 0.04); letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-fixed); text-align: left; }
+  .hk__more b { font-size: 2.6em; letter-spacing: -0.04em; }
+  .hk__cue { position: absolute; left: 0; right: 0; bottom: 0.8rem; display: flex; justify-content: center; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.04em; text-transform: uppercase; color: var(--on-dark-2); }
+  @media (max-width: 599px) { .hk__cue2 { display: none; } }
+  .hk__led { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--signal); box-shadow: 0 0 10px var(--signal); }
+
+  /* live: pinned under the header while the rail carries the loads past */
+  .hkv.is-live .hk__stage { position: sticky; top: var(--header-h); height: calc(100svh - var(--header-h)); overflow: hidden; display: grid; align-content: center; padding-bottom: 0; }
+  .hkv.is-live .hk__rail { top: calc(50% - var(--W) * 0.89 + var(--W) * 0.06); }
+  .hkv.is-live .hk__lane { padding-inline: 0; }
+  .hkv.is-live .hk { left: calc(var(--i) * var(--W) * 0.62); }
+  .hkv.is-live .hk__lane { width: calc(var(--W) * (0.62 * 15 + 1)); }
+</style>

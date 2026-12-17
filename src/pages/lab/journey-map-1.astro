@@ -1,0 +1,32 @@
+---
+import Base from '../../layouts/Base.astro';
+import ClimbMap from '../../components/lab/journeymap/ClimbMap.astro';
+/*
+  Lab: from the journey to the station map, round 1. Not linked from the site.
+  Concept notes: art-review/journey-to-map.md. The satellite picture: scripts/lab_country.py (Codex, from a guide
+  drawn out of the map's own data).
+*/
+---
+<Base title="Lab · Journey to the map, round 1" description="Design lab: the drone climbs from the road to orbit and the satellite view turns into the embroidered station map.">
+  <div class="lab-intro wrap">
+    <p class="eyebrow">Design lab · round 1 · not linked from the site</p>
+    <h1>From the road to the map</h1>
+    <p class="muted">G · The journey (and the services road after it) ends with our truck on a country road, seen by the drone at 89 m. Here the drone keeps climbing: the fields shrink and haze over, it rises through the cloud deck and comes out over the whole of Bangladesh. The satellite view is drawn to the stitched map’s own projection, so the coast and rivers sit under the embroidery. A pin marks your gate and the container’s road from Chattogram is traced; then the view settles into the map’s place and turns into the kantha cloth, which stitches itself in beside the licence table. The satellite picture is generated (illustrative), not real imagery.</p>
+  </div>
+  <header class="lab-label wrap" id="v-G">
+    <span class="lab-label__k">G</span>
+    <div><h2>Climb to the map</h2><p>Scroll slowly. The first frame is the services road’s; on the home page this section would follow it.</p></div>
+  </header>
+  <ClimbMap />
+  <div class="lab-after wrap"><p class="muted">End of the climb. The real stations section and the rest of the page would follow here.</p></div>
+</Base>
+<style>
+  .lab-intro { padding-block: clamp(2.5rem, 2rem + 3vw, 5rem) 2rem; display: grid; gap: 1rem; }
+  .lab-intro h1 { font-size: var(--step-3); letter-spacing: -0.035em; font-weight: 500; line-height: 1.05; }
+  .lab-intro .muted { max-width: 48rem; }
+  .lab-label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1rem 1.25rem; align-items: start; padding-block: clamp(2rem, 1.5rem + 2vw, 3.5rem) 1.5rem; scroll-margin-top: var(--header-h); }
+  .lab-label__k { display: grid; place-items: center; min-width: 3.2rem; height: 3.2rem; padding-inline: 0.6rem; border-radius: 10px; background: var(--signal); color: var(--ink-fixed); font-family: var(--font-mono); font-weight: 600; font-size: 1.4rem; }
+  .lab-label h2 { font-size: var(--step-2); letter-spacing: -0.03em; font-weight: 500; line-height: 1.1; }
+  .lab-label p { color: var(--ink-2); max-width: 48rem; margin-top: 0.4rem; }
+  .lab-after { padding-block: 4rem 40vh; }
+</style>
