@@ -19,11 +19,12 @@
   The plate (lab/sea-1536) only adds fine colour detail, advected with the flow (two scrolling samples, cross-faded),
   never a fixed backdrop. No dependencies. Returns null without WebGL (the CSS plate then stays).
 */
+import { fileBitmap } from '../near';
 export interface LabSea {
   /** cam = [tx, ty, z]: screen css px = world * z + t. World px are plate px. */
   draw(time: number, cam: [number, number, number], ship: LabShip): void;
   /** The wake art (foam with alpha) and its hull box [x0, y0, w, h] in px of an image of size `of`, bow at the right. */
-  setWake(img: HTMLImageElement, hull: [number, number, number, number], of: [number, number]): void;
+  setWake(img: HTMLImageElement | ImageBitmap, hull: [number, number, number, number], of: [number, number]): void;
   resize(w: number, h: number, dpr: number): void;
   destroy(): void;
 }
@@ -226,23 +227,40 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
-export function createLabSea(canvas: HTMLCanvasElement, plate: HTMLImageElement | null): LabSea | null {
+/* round 13 (speed): the shaders compile in the background. With KHR_parallel_shader_compile (Chrome, Edge, Firefox)
+   the driver compiles on its own thread and we only look again once it says it is done; without it, compiling, linking
+   and the plate's upload are still separate tasks with a breath between. It used to be one 120 ms task on a phone. */
+const later = () => new Promise<void>((ok) => {
+  const ric = (window as unknown as { requestIdleCallback?: (f: () => void, o: { timeout: number }) => void }).requestIdleCallback;
+  if (ric) ric(() => ok(), { timeout: 120 }); else setTimeout(ok, 16);
+});
+export async function createLabSea(canvas: HTMLCanvasElement, plate: HTMLImageElement | null): Promise<LabSea | null> {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'default' });
   if (!gl) return null;
+  const par = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+  const plateBm = plate ? fileBitmap(plate, { size: [1024, 1024] }) : Promise.resolve(null);   // decoding meanwhile
   const sh = (type: number, src: string) => {
     const s = gl.createShader(type)!;
     gl.shaderSource(s, src);
     gl.compileShader(s);
-    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) { console.warn(gl.getShaderInfoLog(s)); return null; }
     return s;
   };
-  const vs = sh(gl.VERTEX_SHADER, VS), fs = sh(gl.FRAGMENT_SHADER, FS);
-  if (!vs || !fs) return null;
+  const vs = sh(gl.VERTEX_SHADER, VS);
+  if (!par) await later();
+  const fs = sh(gl.FRAGMENT_SHADER, FS);
   const pr = gl.createProgram()!;
   gl.attachShader(pr, vs);
   gl.attachShader(pr, fs);
+  if (!par) await later();
   gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+  if (par) {
+    const t0 = performance.now();
+    while (!gl.getProgramParameter(pr, par.COMPLETION_STATUS_KHR) && performance.now() - t0 < 8000) await new Promise((ok) => setTimeout(ok, 32));
+  } else await later();
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+    for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s));
+    return null;
+  }
   gl.useProgram(pr);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -250,15 +268,21 @@ export function createLabSea(canvas: HTMLCanvasElement, plate: HTMLImageElement 
   const loc = gl.getAttribLocation(pr, 'p');
   gl.enableVertexAttribArray(loc);
   gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  await later();                                                // (round 13: the plate's upload is a task of its own)
   // the plate on a power-of-two canvas: WebGL 1 can then mipmap it (its blur is the low-pass) and mirror-repeat it
   const tex = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, tex);
   let hasPlate = 0, pw = 1536, ph = 1024;
   if (plate && plate.naturalWidth) {
-    const c = document.createElement('canvas');
-    c.width = c.height = 1024;
-    c.getContext('2d')!.drawImage(plate, 0, 0, 1024, 1024);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    // (round 13: sized and decoded in the background; drawing it on a canvas and uploading that was 60+ ms on a phone)
+    const bm = await plateBm;
+    if (bm) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bm); bm.close(); }
+    else {
+      const c = document.createElement('canvas');
+      c.width = c.height = 1024;
+      c.getContext('2d')!.drawImage(plate, 0, 0, 1024, 1024);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+    }
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     hasPlate = 1; pw = plate.naturalWidth; ph = plate.naturalHeight;
@@ -295,10 +319,10 @@ export function createLabSea(canvas: HTMLCanvasElement, plate: HTMLImageElement 
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     },
     setWake(img, [x0, y0, w, h], [W, H]) {
-      if (lost || !img.naturalWidth) return;
+      if (lost || !img.width) return;
       gl.activeTexture(gl.TEXTURE1);                              // unit 1; the plate keeps unit 0
       gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);    // no dark fringes where the foam thins out
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);    // no dark fringes where the foam thins out (a bitmap comes premultiplied)
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);

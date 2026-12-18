@@ -23,3 +23,20 @@ export const calm = async (urgent: () => boolean = () => false, cap = 8000) => {
   while (!urgent() && performance.now() - movedAt < 200 && performance.now() - t0 < cap) await new Promise((ok) => setTimeout(ok, 100));
   await breathe();
 };
+/* round 13 (speed): a picture for WebGL, decoded in the background. Handing WebGL an <img> makes Chrome decode it again
+   on the main thread (it wants the pixels un-premultiplied), and createImageBitmap(<img>) does the same; decoding the
+   file's bytes (a Blob) runs on a background thread. crop: fractions [x0, y0, x1, y1] of the picture; size: the
+   bitmap's px. null where the browser can't: the caller then uses the <img> as before. */
+export const fileBitmap = async (im: HTMLImageElement, o: { crop?: [number, number, number, number]; size?: [number, number]; premultiply?: boolean } = {}) => {
+  if (typeof createImageBitmap !== 'function' || !im.naturalWidth) return null;
+  try {
+    const blob = await (await fetch(im.currentSrc || im.src)).blob();
+    const W = im.naturalWidth, H = im.naturalHeight;
+    const opts: ImageBitmapOptions = { premultiplyAlpha: o.premultiply ? 'premultiply' : 'none', colorSpaceConversion: 'default' };
+    if (o.size) { opts.resizeWidth = o.size[0]; opts.resizeHeight = o.size[1]; opts.resizeQuality = 'high'; }
+    const c = o.crop;
+    const bm = c ? await createImageBitmap(blob, c[0] * W, c[1] * H, (c[2] - c[0]) * W, (c[3] - c[1]) * H, opts) : await createImageBitmap(blob, opts);
+    if (o.size && (bm.width !== o.size[0] || bm.height !== o.size[1])) { bm.close(); return null; }   // options not honoured
+    return bm;
+  } catch { return null; }
+};

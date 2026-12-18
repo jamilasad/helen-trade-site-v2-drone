@@ -226,7 +226,7 @@ const few = items.length < categories.length;
 <script>
   import { createLabSea, type LabSea } from '../../../scripts/lab/sea';
   import { dprFor, onLowFps } from '../../../scripts/dpr';
-  import { near, breathe, calm } from '../../../scripts/near';
+  import { near, breathe, calm, fileBitmap } from '../../../scripts/near';
   import { addStops, stepsOn, stepGliding, JUMP } from '../../../scripts/steps';
   import { shipAtStart } from '../../../scripts/drone';
   import { createLife, type LifeCtx } from '../../../scripts/dronelife';
@@ -774,7 +774,8 @@ const few = items.length < categories.length;
         stir: hand ? smooth(berth / 0.1) * (1 - smooth((berth - 0.7) / 0.3)) : 0 });
     };
     const wake = new Image();
-    const wakeIn = () => { if (gl && wake.naturalWidth) { gl.setWake(wake, wakeBox.hull as [number, number, number, number], wakeBox.img as [number, number]); if (!motion) drawSea(0); } };
+    // (round 13, speed: the foam picture is decoded in the background, premultiplied as the sea wants it)
+    const wakeIn = () => { if (gl && wake.naturalWidth) void fileBitmap(wake, { premultiply: true }).then((bm) => { if (!gl) return; gl.setWake(bm ?? wake, wakeBox.hull as [number, number, number, number], wakeBox.img as [number, number]); bm?.close(); if (!motion) drawSea(0); }); };
     // fetched once the visitor is two screens away (PERFORMANCE-options.md, A1). The plate stays 1536 px on phones:
     // the sea's world px are plate px (sea.ts), so a smaller plate would make the waves bigger
     // (lite mode: the painted sea plate and the wake picture under her instead, no WebGL)
@@ -783,9 +784,9 @@ const few = items.length < categories.length;
     if (canvas.dataset.src && !document.documentElement.classList.contains('lite')) near(root, 2).then(() => calm(() => root.getBoundingClientRect().top < innerHeight * 0.5)).then(() => {
       const img = new Image();
       // (round 12, speed: decoded off the main thread first, so only the shaders and the upload are left in the task)
-      img.onload = () => void img.decode().catch(() => {}).then(() => {
+      img.onload = () => void img.decode().catch(() => {}).then(() => createLabSea(canvas, img)).then((sea) => {
         tex = { w: img.naturalWidth, h: img.naturalHeight };
-        gl = createLabSea(canvas, img);
+        gl = sea;
         if (!gl) return;
         root.classList.add('is-gl');
         wakeIn();

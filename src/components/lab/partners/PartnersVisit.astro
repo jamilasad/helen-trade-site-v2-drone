@@ -54,7 +54,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
 
 <script>
   import { dprFor } from '../../../scripts/dpr';
-  import { near as whenNear, breathe, calm } from '../../../scripts/near';
+  import { near as whenNear, breathe, calm, fileBitmap } from '../../../scripts/near';
   import { addStops, JUMP } from '../../../scripts/steps';
   type Client = { name: string; logo: string; ink: string; tint: string; more: boolean };
   type V3 = [number, number, number];
@@ -336,10 +336,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     quad('road', [ROAD.x0 - ROAD.len, -0.4, ROAD.hw], [0, 0, -2 * ROAD.hw], [ROAD.len, 0, 0], 1, [1, 1], true);
     const OX0 = -5800, OX1 = 3400, OZ0 = ZQ, OZ1 = ZFAR + 500;
     quad('shade', [OX0, -0.6, OZ0], [OX1 - OX0, 0, 0], [0, 0, OZ1 - OZ0], 1, [1, 1], true);
-    /* (round 12: tiles of 3600 x 2400 px, 150 x 100 m, laid so the strip the yard's aerial frames (x -2900..150, the
-       last 950 px before the quay) falls inside one tile: no seam shows from the air, and it is the bottom of the
-       photo, away from its sun glint. A touch darker: the water in the lee of the quay) */
-    quad('sea', [-3000 - 3 * 3600, YW, ZQ - 4 * 2400], [6 * 3600, 0, 0], [0, 0, 4 * 2400], 0.86, [6, 4]);
+    // (round 13: no water: the aerial is framed from the quay edge, so the sea is never seen)
 
     /* ================================================================ night (dark theme): the yard under its lamps
        Every lamp lights a pool on one light map over the ground (the shader samples it at each surface's x, z: walls
@@ -397,7 +394,8 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     /* ================================================================ textures */
     const POT = (n: number) => 2 ** Math.ceil(Math.log2(Math.max(1, n)));
     const MAXT = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
-    const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.decoding = 'async'; im.onload = () => ok(im); im.onerror = no; im.src = src; });
+    // (round 13, speed: decoded off the main thread before it is used, or the upload decodes it: the floor took 62 ms)
+    const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.decoding = 'async'; im.onload = () => void im.decode().catch(() => {}).then(() => ok(im)); im.onerror = no; im.src = src; });
     // the client logos: a viewBox-only SVG has no size of its own, so give it one before drawing it
     // round 12 (speed): start-up work waits for the page to be still (near.ts calm), unless the yard is about to show
     const soon = () => track.getBoundingClientRect().top < innerHeight * 0.6;
@@ -448,7 +446,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
        short of its box's edges and the boxes gape at the corners (measured from the sprites' alpha) */
     type Crop = [number, number, number, number];
     const CROP: Record<string, Crop> = { side: [0.025, 0.042, 0.975, 0.958], end: [0.025, 0.033, 0.969, 0.967], roof: [0.004, 0.017, 0.996, 0.983], roof600: [0.002, 0.009, 0.998, 0.991] };
-    const drawCrop = (ctx: CanvasRenderingContext2D, im: HTMLImageElement | HTMLCanvasElement, c: Crop, w: number, h: number, x = 0, y = 0) =>
+    const drawCrop = (ctx: CanvasRenderingContext2D, im: HTMLImageElement | HTMLCanvasElement | ImageBitmap, c: Crop, w: number, h: number, x = 0, y = 0) =>
       ctx.drawImage(im, c[0] * im.width, c[1] * im.height, (c[2] - c[0]) * im.width, (c[3] - c[1]) * im.height, x, y, w, h);
     /* a client's box face: the steel, tinted, with the mark painted on (as Roof.astro does it on the roof) */
     /* round 12 (speed): the recoloured steel is the slow part (a pixel pass per face). Boxes share a handful of colours, so
@@ -549,9 +547,11 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     // a painted box face not ready yet: the plain grey steel of its kind (round 12)
     const texOf = (key: string) => { const m = /^[cp]-(side|end|roof)-/.exec(key); return m ? texs.get(`${m[1]}-grey`) : undefined; };
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+    // (round 13, speed: asked once; getParameter waits for the GPU to catch up, and it was asked on every upload)
+    const ANISO = aniso ? Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 1;
     /* power-of-two sizes everywhere (WebGL 1 needs them for mipmaps and repeat); size: a fixed one */
-    const upload = (key: string, src: HTMLImageElement | HTMLCanvasElement, repeat: boolean | 'mirror' = false, crop?: Crop, size?: [number, number]) => {
-      let img: HTMLImageElement | HTMLCanvasElement = src;
+    const upload = (key: string, src: HTMLImageElement | HTMLCanvasElement | ImageBitmap, repeat: boolean | 'mirror' = false, crop?: Crop, size?: [number, number]) => {
+      let img: HTMLImageElement | HTMLCanvasElement | ImageBitmap = src;
       const c = crop ?? [0, 0, 1, 1];
       const [cw, ch] = size ?? [Math.min(2048, POT((c[2] - c[0]) * src.width)), Math.min(2048, POT((c[3] - c[1]) * src.height))];
       if (crop || cw !== src.width || ch !== src.height) { const cv = mkCanvas(cw, ch); drawCrop(cv.getContext('2d')!, src, c, cw, ch); img = cv; }
@@ -564,7 +564,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       const wrap = repeat === 'mirror' ? gl.MIRRORED_REPEAT : repeat ? gl.REPEAT : gl.CLAMP_TO_EDGE;
       gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, wrap); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, wrap);
-      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, ANISO);
       texs.set(key, t);
     };
     const flatTex = (draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void, w = 64, h = 64) => { const c = mkCanvas(w, h); draw(c.getContext('2d')!, w, h); return c; };
@@ -669,16 +669,24 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       // round 12 (speed): one picture onto the GPU per breath (they used to land several to a frame: 65-86 ms on a phone)
       let line = Promise.resolve();
       type Src = HTMLImageElement | HTMLCanvasElement;
+      /* round 13 (speed): a picture goes up as an ImageBitmap, cropped, sized and decoded off the main thread
+         (near.ts fileBitmap); handing WebGL the <img> made Chrome decode it again on the spot (the yard floor: 62 ms
+         on a phone) */
+      const bitmap = (im: HTMLImageElement, crop?: Crop, size?: [number, number]) => {
+        const c = crop ?? [0, 0, 1, 1];
+        return fileBitmap(im, { crop, size: size ?? [Math.min(2048, POT((c[2] - c[0]) * im.width)), Math.min(2048, POT((c[3] - c[1]) * im.height))] });
+      };
       const up = (key: string, src: Src | (() => Src), repeat: boolean | 'mirror' = false, crop?: Crop, size?: [number, number]) => {
-        line = line.then(breathe).then(() => { upload(key, typeof src === 'function' ? src() : src, repeat, crop, size); });
+        line = line.then(breathe).then(async () => {
+          const s = typeof src === 'function' ? src() : src;
+          const bm = s instanceof HTMLImageElement ? await bitmap(s, crop, size) : null;
+          if (bm) { upload(key, bm, repeat); bm.close(); } else upload(key, s, repeat, crop, size);
+        });
         return line;
       };
       // walls and ends repeat (a stack of one colour repeats its box up the face); roofs do not
       for (const n of TINTS) for (const p of ['side', 'end', 'roof']) jobs.push(load(`${T}${p}-${n}.webp`).then((im) => up(`${p}-${n}`, im, p !== 'roof', CROP[p])));
       jobs.push(load('/images/lab/yard-floor-1024.webp').then((im) => up('floor', im, true)));
-      // round 12: the harbour beyond the quay (it was never given a picture, so the sky photo showed through flat blue
-      // from the air): the products' own sea, the water the visitor sees next
-      jobs.push(load('/images/lab/sea-1024.webp').then((im) => up('sea', im, true)));
       jobs.push(load('/images/drone/crane-544.webp').then((im) => up('crane', im, false, undefined, [512, 1024])));
       jobs.push(load('/images/drone/truck-660.webp').then((im) => up('truck', im, false, undefined, [512, 128])));
       void up('white', () => flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
@@ -924,6 +932,10 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     const ZM = 2.1;
     const zoomAt = (q: number) => 1 + (ZM - 1) * smooth(span(q, Q.rise[0] + 0.8 * (Q.rise[1] - Q.rise[0]), Q.top + 0.004));
     const dolly = (alt: number, zm: number) => -PLANE + (alt + PLANE) * zm;               // the same view of the boxes' roofs, zm times as far
+    /* round 13: half the stage's height in ground units (y 0) seen straight down from alt with the aerial lens, and how
+       far inside the quay edge the frame's top sits (past the bollards: no water at all) */
+    const halfZ = (alt: number) => (sh2 / 2) * (-PLANE + (alt + PLANE) * ZM) / (P * ZM);
+    const QIN = 34;
 
     /* the hand-in: the products section after this one (StowUnfold), pulled up so its stage pins WIN px before this
        one lets go; this stage then fades out over it. The flight ends straight above the products' boxes, each exactly
@@ -969,15 +981,18 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       END = { x: GC.x - (cx - sw / 2) / s, z: GC.z - (cy - sh2 / 2) / s, alt: -PLANE + P / s, s };
     };
     const keys = () => {
-      // the whole area: the yard, the apron, the quay cranes and their booms over the water, fitted to the stage
-      const X0 = -LY - 150, X1 = 150, Z0 = ZQ - 950, Z1 = ZFAR + 100;
-      TOP = { x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, alt: P * Math.max((X1 - X0) / sw, (Z1 - Z0) / sh2) };
+      // the whole area: the yard, the apron and the quay cranes, fitted to the stage. Round 13: framed from the quay
+      // edge down (the sea is cut off at the top of the frame, the cranes' booms with it): the frame's top edge on the
+      // ground is held at the edge whichever way the stage fits (a wide stage shows more yard below, not water above)
+      const X0 = -LY - 150, X1 = 150, Z0 = ZQ + QIN, Z1 = ZFAR + 100;
+      const alt = P * Math.max((X1 - X0) / sw, (Z1 - Z0) / sh2);
+      TOP = { x: (X0 + X1) / 2, z: Z0 + halfZ(alt), alt };
       // over the block, the products' boxes in the middle: it fills the width (on a phone, a quarter of the end's
       // closeness at least); then down onto them
       const sFocus = Math.min(END.s / 1.5, Math.max((0.92 * sw) / CL.w, END.s / 4));
       KEY = [
         { q: Q.top, x: TOP.x, z: TOP.z, alt: TOP.alt },
-        { q: Q.drift, x: TOP.x - 60, z: TOP.z - 90, alt: TOP.alt * 0.92 },
+        { q: Q.drift, x: TOP.x - 60, z: Math.max(TOP.z - 90, ZQ + QIN + halfZ(TOP.alt * 0.92)), alt: TOP.alt * 0.92 },
         { q: Q.focus, x: GC.x, z: GC.z, alt: -PLANE + P / sFocus },
         { q: Q.end, x: END.x, z: END.z, alt: END.alt },
       ];
@@ -1138,12 +1153,11 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
         el.style.transform = `translate(${(pt[0] - pinWH[k][0] / 2).toFixed(1)}px,${(pt[1] - pinWH[k][1] - 16).toFixed(1)}px)`;
         el.style.opacity = a.toFixed(3);
       });
-      // the yard from the air: the claim glows in the band of water beyond the quay (its height from the quay edge)
+      // the yard from the air: the claim glows across the top of the frame, over the quay apron (round 13: there is no
+      // band of water any more)
       const ga = gT * smooth(span(q, Q.top - 0.012, Q.top + 0.01));
       if (ga > 0.01) {
-        const e0 = project(c.x - 400, 0, ZQ), e1 = project(c.x + 400, 0, ZQ);
-        const yE = e0 && e1 ? Math.max(e0[1], e1[1]) : sh2 * 0.15;
-        const fs = clamp(yE * 0.4, sw < 700 ? 24 : 30, sw < 700 ? 44 : 70), gy = Math.max(yE / 2, fs * 0.62 + 10);
+        const fs = clamp(sw * 0.036, 30, 54), gy = fs * (sw < 700 ? 1.25 : 0.8) + 16;
         const v = `${fs.toFixed(0)}|${gy.toFixed(0)}`;
         if (glowEl.dataset.v !== v) { glowEl.dataset.v = v; glowEl.style.setProperty('--gs', `${fs.toFixed(0)}px`); glowEl.style.setProperty('--gy', `${gy.toFixed(0)}px`); }
       }
@@ -1313,7 +1327,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
   .vz__glow b { font-weight: 700; color: #FFC34D; }
   .vz__glow::before {
     content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: min(64rem, 96%); height: 2.6em; translate: -50% -50%;
-    background: radial-gradient(closest-side, rgb(6 16 30 / 0.44), rgb(6 16 30 / 0.2) 62%, transparent);
+    background: radial-gradient(closest-side, rgb(6 16 30 / 0.56), rgb(6 16 30 / 0.26) 62%, transparent);
   }
   .vz:not(.is-live) .vz__glow, .vz.is-out .vz__glow { display: none; }
   @media (max-width: 640px) {
