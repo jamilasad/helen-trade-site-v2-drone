@@ -12,7 +12,7 @@ import { createLife } from './dronelife';
 import { TRUCK_LIGHTS, TRUCK_LIGHTS_BG } from './trucklights';
 import { TAIL, ZOOM, DRIVE_T, DRIVE, STRIP, ROAD_START, ROAD_COPIES, ROAD_SUN, roadFrame, journeyCam } from './handoff';
 import { createSky } from './dronesky';
-import { addStops, stepsOn, JUMP } from './steps';
+import { addStops, stepsOn, stepGliding, JUMP } from './steps';
 
 type Kf = C.Kf;
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -782,6 +782,7 @@ export function initDrone() {
       if (!visible) return;
       const dt = Math.min(0.25, (now - last) / 1000);
       last = now;
+      if (stepGliding()) { onScroll(); shown = target; }                       // a step's glide: exactly with the page
       shown += (target - shown) * (1 - Math.exp(-dt / C.SMOOTH_TAU));
       if (Math.abs(target - shown) < 0.002) shown = target;
       apply(shown, now / 1000);

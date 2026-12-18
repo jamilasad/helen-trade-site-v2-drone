@@ -22,6 +22,9 @@ const groups = new Map<string, () => Stop[]>();
 export const addStops = (id: string, get: () => Stop[]) => { groups.set(id, get); invalidate(); };
 export const stepsOn = () => document.documentElement.classList.contains('steps');
 export const JUMP = 'helen-jump';
+/* true while a step's glide is running: the scenes then follow the page exactly, with no easing of their own (the glide
+   is already eased, and two scenes each lagging by their own amount drift apart at a hand-over) */
+export let stepGliding = (): boolean => false;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const cubic = (u: number) => (u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2);
@@ -83,6 +86,7 @@ export function startSteps(chapters: Chapter[]) {
 
   /* ---- the glide ---- */
   let tw: { from: number; to: number; t0: number; dur: number; d: number; back: number; long: boolean } | null = null;
+  stepGliding = () => !!tw;
   let queued = 0, setY = 0, twEnd = -1e9;
   const put = (y: number) => { setY = y; scrollTo({ top: y, behavior: 'instant' as ScrollBehavior }); };
   const tick = (now: number) => {

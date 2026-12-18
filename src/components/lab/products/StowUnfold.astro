@@ -227,7 +227,7 @@ const few = items.length < categories.length;
   import { createLabSea, type LabSea } from '../../../scripts/lab/sea';
   import { dprFor, onLowFps } from '../../../scripts/dpr';
   import { near, breathe } from '../../../scripts/near';
-  import { addStops, stepsOn, JUMP } from '../../../scripts/steps';
+  import { addStops, stepsOn, stepGliding, JUMP } from '../../../scripts/steps';
   import { shipAtStart } from '../../../scripts/drone';
   import { createLife, type LifeCtx } from '../../../scripts/dronelife';
   import { ACTORS } from '../../../data/drone.life';
@@ -873,6 +873,7 @@ const few = items.length < categories.length;
           if (uRaw > end + 40 / unit) nu = end;
         }
         nu = Math.min(nu, uT + 0.9 * uT);                                            // and back at the start
+        if (stepGliding()) { nu = uT; hold = null; }                                 // a step's glide: exactly with the page
         u = Math.abs(uT - nu) < 0.0005 ? uT : nu;
         wallNow = now / 1000;
         if (portOn) last = -1;                                       // the berth rocks and its life moves every frame

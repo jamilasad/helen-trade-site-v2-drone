@@ -24,7 +24,7 @@ const named = clients.filter((c) => !c.more);
 // round 11: more of the busiest importers, by name on a box each in the neighbouring blocks (from the air only)
 const XT = ['hue-rotate(200deg) saturate(.9) brightness(.6)', 'hue-rotate(95deg) saturate(.7) brightness(.55)', 'hue-rotate(-18deg) saturate(.75) brightness(.48)',
   'hue-rotate(305deg) saturate(.6) brightness(.52)', 'saturate(0) brightness(.5)', 'hue-rotate(178deg) saturate(.75) brightness(.62)'];
-const extra = clientsBig.map((name, i) => ({ name, logo: '', ink: 'word', tint: XT[i % XT.length], more: false }));
+const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/clients/${c.logo}` : '', ink: c.logo ? (c.ink ?? 'dark') : 'word', tint: XT[i % XT.length], more: false }));
 ---
 <section class="vz" data-vz data-clients={JSON.stringify(clients)} data-extra={JSON.stringify(extra)} aria-labelledby="vz-title">
   <div class="vz__track">
@@ -35,7 +35,7 @@ const extra = clientsBig.map((name, i) => ({ name, logo: '', ink: 'word', tint: 
       </div>
       <img class="vz__still" src="/images/guide-port-yard-1280.webp" srcset="/images/guide-port-yard-960.webp 960w, /images/guide-port-yard-1280.webp 1280w" sizes="100vw" width="1280" height="853" alt="" loading="lazy" decoding="async" />
       <canvas class="vz__gl" aria-hidden="true"></canvas>
-      <div class="vz__pins" aria-hidden="true">{named.map((c) => <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span>)}{extra.map((c) => <span class="vz__pin vz__pin--w" data-ink="word"><b>{c.name}</b></span>)}</div>
+      <div class="vz__pins" aria-hidden="true">{named.map((c) => <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span>)}{extra.map((c) => c.logo ? <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span> : <span class="vz__pin vz__pin--w" data-ink="word"><b>{c.name}</b></span>)}</div>
       <p class="vz__glow" data-vz-glow aria-hidden="true">Trusted by <b>450+</b> importers</p>
       {[0, 1].map(() => (
         <div class="vz__tag" data-vz-tag aria-hidden="true"><i class="vz__br"></i><i class="vz__lead"></i><p class="vz__name"><span class="vz__nk" data-k></span><strong data-n></strong></p></div>
@@ -655,9 +655,10 @@ const extra = clientsBig.map((name, i) => ({ name, logo: '', ink: 'word', tint: 
           upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end')); await breathe();
         }
         for (let j = 0; j < extra.length; j++) {
-          const c = extra[j], i = XT0 + j;
-          upload(`c-side-${i}`, paint(bSide, CROP.side, c, null, 1024, 256, 'side')); await breathe();
-          upload(`c-roof-${i}`, paint(bRoof, CROP.roof600, c, null, 1024, 204, 'roof')); upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end')); await breathe();
+          const c = extra[j], i = XT0 + j, logo = c.logo ? await loadLogo(c.logo).catch(() => null) : null;
+          if (c.logo && !logo) c.ink = 'word';                       // its artwork did not load: the name instead
+          upload(`c-side-${i}`, paint(bSide, CROP.side, c, logo, 1024, 256, 'side')); await breathe();
+          upload(`c-roof-${i}`, paint(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end')); await breathe();
         }
       })());
       await Promise.all(jobs);
@@ -805,7 +806,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
         const gr = d.pi >= 0 ? pGrade[d.pi] ?? NOGRADE : NOGRADE;
         if (gr !== lastGrade) { setGrade(gr); lastGrade = gr; }
         gl.uniform1f(uLum, lum - (g === 'A' && d.yard ? aisle : 0));
-        gl.uniform1f(uE, d.who >= 0 ? glow[d.who] : 0);
+        gl.uniform1f(uE, d.who >= 0 ? glow[d.who] ?? 0 : 0);   // (the yard's extra boxes have no glow)
         gl.uniform1f(uSat, d.who >= 0 || d.pi >= 0 ? 1 : SAT);
         gl.bindTexture(gl.TEXTURE_2D, t);
         gl.drawArrays(gl.TRIANGLES, d.first, d.count);
