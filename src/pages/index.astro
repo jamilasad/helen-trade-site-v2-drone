@@ -1,8 +1,8 @@
 ---
 import Base from '../layouts/Base.astro';
-import Hero from '../components/Hero.astro';
+import HeroDock from '../components/lab/hero/HeroDock.astro';
 import ProofStrip from '../components/ProofStrip.astro';
-import Clients from '../components/Clients.astro';
+import PartnersVisit from '../components/lab/partners/PartnersVisit.astro';
 import StowUnfold from '../components/lab/products/StowUnfold.astro';
 import Journey from '../components/Journey.astro';
 import Services from '../components/Services.astro';
@@ -12,20 +12,38 @@ import AboutTeaser from '../components/AboutTeaser.astro';
 import Guide from '../components/Guide.astro';
 import Contact from '../components/Contact.astro';
 import RouteLine from '../components/RouteLine.astro';
-import HeroPreload from '../components/HeroPreload.astro';
 ---
 <Base
   title="Helen Trade International · Customs clearing and transport, Bangladesh"
   hero="photo"
   description="One of Bangladesh’s largest C&F agents: licensed customs clearing at Chattogram, Dhaka airport, ICD Kamalapur and Pangaon, with our own transport to your door."
 >
-  <Fragment slot="head"><HeroPreload /></Fragment>
-  <Hero />
-  <RouteLine id="a" h={150} d="M260 0C260 70 500 30 610 85S760 140 720 150" pin={[720, 150]} />
+  <Fragment slot="head">
+    <script is:inline>
+      /* preload the hero's first photograph in the light the page opens in (Base has just set data-theme) */
+      (function () {
+        var n = document.documentElement.dataset.theme === 'dark' ? 'n' : '', l = document.createElement('link');
+        l.rel = 'preload'; l.as = 'image'; l.type = 'image/avif';
+        l.setAttribute('imagesrcset', '/images/lab/hero/coast-l0' + n + '-1536.avif 1536w, /images/lab/hero/coast-l0' + n + '-1024.avif 1024w');
+        l.setAttribute('imagesizes', '(max-width: 699px) 160vh, 100vw');
+        l.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(l);
+      })();
+    </script>
+  </Fragment>
+  <!-- Hero (hero lab 10, "Touchdown, photographed"): one scroll flies a descent onto Chattogram through photographs
+       laid out from real map data, by day or by night, landing on the berth with brackets on your container. Replaces
+       Hero.astro and its crane statement (both kept, unused). The first route line is left out: it rose into the
+       hero's bottom edge, where this hero has its demo note and scroll cue. -->
+  <HeroDock v={7} stack="coast" />
   <ProofStrip />
-  <Clients />
+  <!-- Clients and partners (partners lab round 3, F · Yard visit): a drone visit down the container yard aisle, past
+       the partners' boxes, up over the terminal and down onto one ship's load, which becomes the products section's
+       ship. Replaces the Clients.astro logo board (kept, unused). Logos are demo only, pending permission. -->
+  <PartnersVisit />
   <!-- What we clear (products lab round 5): sixteen example boxes stowed on the journey's ship, which then glides
-       straight into the journey's first frame (<Journey handin />) -->
+       straight into the journey's first frame (<Journey handin />). PartnersVisit pulls this section up under itself
+       (inline margin-top) so its flight ends on this ship. -->
   <section class="products" id="what-we-clear" aria-labelledby="su-title">
     <StowUnfold />
   </section>
@@ -41,14 +59,35 @@ import HeroPreload from '../components/HeroPreload.astro';
   <Contact />
 </Base>
 
+<script>
+  /* Very fast scrolls can outrun Chrome's painting: the part of the page coming in at the bottom edge is shown in the
+     page background colour (cream) until it is painted, a pale band that rises and sinks again over the dark scroll
+     scenes. While those scenes (proof strip to client words) fill the screen with room to spare, the page background
+     is dark, so that band is dark too. Nothing else changes: every section there paints its own background. */
+  const from = document.querySelector<HTMLElement>('.proof'), to = document.querySelector<HTMLElement>('#about');
+  if (from && to) {
+    const html = document.documentElement;
+    let raf = 0;
+    const check = () => {
+      raf = 0;
+      const m = innerHeight * 0.6;
+      html.classList.toggle('canvas-dark', from.getBoundingClientRect().top <= -m && to.getBoundingClientRect().top >= innerHeight + m);
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(check); };
+    addEventListener('scroll', queue, { passive: true });
+    addEventListener('resize', queue, { passive: true });
+    check();
+  }
+</script>
+
 <style>
-  /* the products band starts underneath the clients band's curved bottom edge (clients is positioned and paints over
-     it), a shade deeper, so the curve reads as one band folding over the next rather than a gap of paper */
+  :global(html.canvas-dark body) { background: #0A1222; }
+  /* the products band follows the partners yard visit (as on /lab/partners-3); with motion, PartnersVisit sets this
+     section's margin-top itself so the two stages overlap for the hand-in */
   .products {
     --band: #0A1222;
     --hair: rgb(243 238 226 / 0.13);
-    margin-top: calc(var(--hull) * -1);
-    padding-block: calc(var(--hull) + clamp(3rem, 2rem + 4vw, 6rem)) 0;
+    padding-block: clamp(3rem, 2rem + 4vw, 6rem) 0;
     background: var(--band); color: var(--on-dark);
     overflow: clip;
   }
@@ -56,4 +95,7 @@ import HeroPreload from '../components/HeroPreload.astro';
   .products :global(.eyebrow) { color: var(--signal); }
   .products :global(.confirm) { color: var(--on-dark-2); border-color: rgb(201 209 205 / 0.6); }
   .products :global(:focus-visible) { outline-color: var(--signal); }
+  /* the proof strip's hull bellies down over the next band: keep it above the yard visit, which sits high (z 6) so
+     it can fade out over the products stage */
+  :global(.proof.hull) { z-index: 7; }
 </style>

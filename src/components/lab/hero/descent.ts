@@ -113,8 +113,9 @@ export function initDescent(root: HTMLElement) {
     const zEnd = shipPx / (SHIP_LEN_M / M_PER_PX);
     const z0 = zc * 1.02;
     const z = Math.exp(mix(Math.log(z0), Math.log(zEnd), d));
-    // the ship sails on (slowly) the whole time
-    const sail = SHIP.speed * Math.min(t, 600);
+    // she slows to a stop at the anchorage: about 115 m in all. (She used to sail on at 5.6 knots for as long as the page
+    // stayed open, so after a few minutes she, and her lock-on tag, had driven up onto the town.)
+    const sail = SHIP.speed * 40 * (1 - Math.exp(-t / 40));
     const sx = SHIP.x + Math.cos(SHIP.heading) * sail;
     const sy = SHIP.y + Math.sin(SHIP.heading) * sail;
     // turn the world so the ship ends bow-up (it starts only once the photograph reaches well past every screen edge)
@@ -151,6 +152,15 @@ export function initDescent(root: HTMLElement) {
     ctx.globalAlpha = alpha;
     ctx.drawImage(img, -(SPR.stern + SPR.bow) / 2, -SPR.cy, SPR.w, SPR.h);
     ctx.restore();
+  };
+
+  /* the lock-on tag's size, and the lowest point of the HUD chip it must stay under */
+  const tagEl = root.querySelector<HTMLElement>('.hd__tag')!;
+  const hudEl = root.querySelector<HTMLElement>('.hd__hud')!;
+  const tagBox = { w: 0, h: 0, minY: 0 };
+  const measureTag = () => {
+    tagBox.w = tagEl.offsetWidth; tagBox.h = tagEl.offsetHeight;
+    tagBox.minY = hudEl.offsetTop + hudEl.offsetHeight + 8;
   };
 
   let alt = 0;
@@ -209,7 +219,7 @@ export function initDescent(root: HTMLElement) {
         const it = CLOUD_ITEMS[cl.i];
         const fx = CLOUD_SHEET.shW / CLOUD_SHEET.w;
         const w = cl.w, h = (cl.w * it.h) / it.w;
-        const dx = (animate ? t * cl.drift : 0);
+        const dx = animate ? cl.drift * 90 * (1 - Math.exp(-t / 90)) : 0;   // drifts about 300 m, then holds
         const x = cl.x + dx + SUN.x * cl.alt / M_PER_PX * 0.5, y = cl.y + SUN.y * cl.alt / M_PER_PX * 0.5;
         ctx.globalAlpha = 0.32;
         ctx.drawImage(cloudSh, it.sx, it.sy, it.w * fx, it.h * fx, x - w / 2, y - h / 2, w, h);
@@ -244,7 +254,7 @@ export function initDescent(root: HTMLElement) {
         const k = camAlt / gap;
         const zc = cam.z * k;
         const it = CLOUD_ITEMS[cl.i];
-        const dx = (animate ? t * cl.drift : 0);
+        const dx = animate ? cl.drift * 90 * (1 - Math.exp(-t / 90)) : 0;   // drifts about 300 m, then holds
         const wx = cl.x + dx - cam.cx, wy = cl.y - cam.cy;
         const sx = W / 2 + zc * (ccos * wx - csin * wy), sy = H / 2 + zc * (csin * wx + ccos * wy);
         const w = cl.w * zc, h = (cl.w * it.h / it.w) * zc;
@@ -284,6 +294,15 @@ export function initDescent(root: HTMLElement) {
     const bh = Math.abs(L * Math.sin(ang)) + Math.abs(B * Math.cos(ang)) + 26;
     const lockA = 1 - smooth(0.6, 0.8, d);
     hud.lock.style.transform = `translate(${(sxS - bw / 2).toFixed(1)}px, ${(syS - bh / 2).toFixed(1)}px)`;
+    // keep the tag clear of the HUD chip and the header, and on screen: below the brackets if it would ride up under
+    // them, to the left if it would run off the right edge
+    if (!tagBox.w) measureTag();
+    const x0 = sxS - bw / 2, y0 = syS - bh / 2;
+    const left = !phone && x0 + bw + 10 + tagBox.w > W - 12;
+    const tagTop = phone ? y0 - 8 - tagBox.h : y0 - 4;
+    const below = tagTop < tagBox.minY;
+    hud.lock.classList.toggle('is-left', left);
+    hud.lock.classList.toggle('is-below', below);
     hud.lock.style.width = `${bw.toFixed(1)}px`; hud.lock.style.height = `${bh.toFixed(1)}px`;
     hud.lock.style.opacity = (animate ? lockA : 1).toFixed(3);
     if (hud.cue) hud.cue.style.opacity = (1 - smooth(0.01, 0.06, p)).toFixed(3);
@@ -297,7 +316,7 @@ export function initDescent(root: HTMLElement) {
   Promise.all(whenAll).then(onReady);
   [shipSh, wake, clouds, cloudSh].forEach((im) => im.decode().then(redraw).catch(() => {}));
 
-  addEventListener('resize', () => { resize(); seaA = seaB = null; redraw(); });
+  addEventListener('resize', () => { resize(); seaA = seaB = null; tagBox.w = 0; redraw(); });
   addEventListener('helen-theme', redraw);
 
   if (!animate) {

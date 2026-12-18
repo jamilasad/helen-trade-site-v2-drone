@@ -1,0 +1,18 @@
+---
+/*
+  Hero lab, variant 5: Seal (round 2: speed, price, scale). The home page with its hero swapped for HeroSeal;
+  everything under it is the real home page (LabHomeRest). Not linked from the site. Index: /lab/hero/.
+*/
+import Base from '../../layouts/Base.astro';
+import HeroSeal from '../../components/lab/hero/HeroSeal.astro';
+import LabHomeRest from '../../components/lab/hero/LabHomeRest.astro';
+import LabSwitch from '../../components/lab/hero/LabSwitch.astro';
+---
+<Base title="Lab · Hero 5, Seal" hero="photo" description="Design lab: the doors of a container, the claim painted on them, a customs seal that counts the days, and the doors opening on day 3.">
+  <Fragment slot="head">
+    <link rel="preload" as="image" type="image/webp" imagesrcset="/images/container-doors-768.webp 768w, /images/container-doors-1024.webp 1024w, /images/container-doors-1536.webp 1536w" imagesizes="(max-width: 699px) 330vw, 100vw" fetchpriority="high" />
+  </Fragment>
+  <HeroSeal />
+  <LabHomeRest route={false} />
+  <LabSwitch current={5} />
+</Base>

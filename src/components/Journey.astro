@@ -668,9 +668,15 @@ const { handin = false } = Astro.props as { handin?: boolean };
   /* lamp pools: a tight warm spot that falls off fast, so the lights read as lights and not as fog over the action */
   .journey .jlamp { border-radius: 50%; background: radial-gradient(closest-side, rgb(255 214 140 / 0.55), rgb(255 196 110 / 0.16) 38%, rgb(255 190 90 / 0.04) 68%, rgb(255 190 90 / 0)); }
   /* the work light on your container: cool white, crisp-edged, a little longer than the box */
-  .journey .jwork { position: absolute; left: 0; top: 0; opacity: 0; mix-blend-mode: screen; pointer-events: none; transition: opacity 0.8s var(--ease);
-    background: radial-gradient(closest-side, rgb(236 244 255 / 0.5), rgb(220 234 255 / 0.3) 55%, rgb(220 234 255 / 0.08) 82%, rgb(220 234 255 / 0)); }
-  [data-theme='dark'] .journey .jwork { opacity: 1; }
+  .journey .jwork { position: absolute; left: 0; top: 0; opacity: 0; mix-blend-mode: screen; pointer-events: none;
+    background: rgb(214 228 250 / 0.3);
+    -webkit-mask: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(transparent, #000 30%, #000 70%, transparent);
+    -webkit-mask-composite: source-in;
+    mask: linear-gradient(90deg, transparent, #000 22%, #000 78%, transparent), linear-gradient(transparent, #000 30%, #000 70%, transparent);
+    mask-composite: intersect; }
+  /* the lorry's own lights (trucklights.ts): tail, side markers, cab clearance lights; night only */
+  .journey .jtruckl { position: absolute; left: 0; top: 0; opacity: 0; mix-blend-mode: screen; pointer-events: none; transition: opacity 0.8s var(--ease); }
+  [data-theme='dark'] .journey .jtruckl { opacity: 1; }
   /* everything away from the action a little darker (night only, opacity set by drone.ts) */
   .journey .jfocus { position: absolute; left: 0; top: 0; opacity: 0; pointer-events: none; transform-origin: 0 0; will-change: transform, opacity;
     background: radial-gradient(circle closest-side, rgb(3 9 8 / 0) 26%, rgb(3 9 8 / 0.3) 58%, rgb(3 9 8 / 0.55) 100%); }

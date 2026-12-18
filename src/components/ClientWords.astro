@@ -1,8 +1,10 @@
 ---
+import { memberships } from '../data/site';
 /*
   A client's own words (moved out of Clients.astro): one large paragraph set like the hero statement, words lighting
   as it scrolls. Clearly a placeholder until a client agrees to be named. On the home page it follows the continuous
   products → journey → services animation, on the same night ground as the services section it follows.
+  Under it, one quiet "Member of" line (the customs agents' associations; moved here from the old clients board).
 */
 const quote = 'A client’s own words about a clearance we handled will go here, once they agree to be named.'.split(' ');
 ---
@@ -15,6 +17,12 @@ const quote = 'A client’s own words about a clearance we handled will go here,
       </blockquote>
       <figcaption><span class="vq__rule" aria-hidden="true"></span><span class="vq__who">Client name, role, company</span><span class="confirm">placeholder, no quote yet</span></figcaption>
     </figure>
+
+    <p class="members">
+      <span class="eyebrow">Member of</span>
+      {memberships.map((m, i) => <>{i > 0 && <span class="members__dot" aria-hidden="true">·</span>}<span>{m.name}</span></>)}
+      <span class="confirm">confirm</span>
+    </p>
   </div>
 </section>
 
@@ -28,6 +36,9 @@ const quote = 'A client’s own words about a clearance we handled will go here,
   .vq figcaption { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1rem; color: var(--on-dark-2); }
   .vq__rule { width: 3rem; height: 1px; background: var(--signal); }
   .vq__who { font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(243 238 226 / 0.5); }
+  .members { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.4rem 0.9rem; margin-top: clamp(3rem, 2rem + 3vw, 5rem); padding-top: 1.5rem; border-top: 1px solid rgb(243 238 226 / 0.13); max-width: 64rem; color: var(--on-dark-2); font-size: var(--step--1); }
+  .members .eyebrow { margin-right: 0.5rem; color: var(--signal); }
+  .members__dot { color: var(--signal); }
   @supports (animation-timeline: view()) {
     :global(html.motion) .qw { animation: qw-lit linear both; animation-timeline: --vq; animation-range: cover calc(12% + var(--j) * 0.9%) cover calc(28% + var(--j) * 0.9%); }
   }

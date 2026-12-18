@@ -1,0 +1,31 @@
+---
+/*
+  Hero lab, variant 10: Touchdown, photographed. Variant 7 as it was before it moved onto the rendered map: one scroll
+  flies the descent through Codex photographs of Chattogram laid out from real map data (dock.ts COAST), by day or by
+  night, past hero-1's ships at anchor and clouds over the bay, landing on the berth photograph with the brackets on
+  your container. The home page with its hero swapped for HeroDock; everything under it is the real home page
+  (LabHomeRest). Not linked from the site. Index: /lab/hero/.
+*/
+import Base from '../../layouts/Base.astro';
+import HeroDock from '../../components/lab/hero/HeroDock.astro';
+import LabHomeRest from '../../components/lab/hero/LabHomeRest.astro';
+import LabSwitch from '../../components/lab/hero/LabSwitch.astro';
+---
+<Base title="Lab · Hero 10, Touchdown (photographed)" hero="photo" description="Design lab: one scroll flies a descent onto Chattogram in photographs laid out from real map data, by day or by night, past ships at anchor and clouds over the bay, to the quay; an altimeter lights up the client's strengths on the way down, and brackets lock on to your container on the truck.">
+  <Fragment slot="head">
+    <script is:inline>
+      /* preload the first photograph in the light the page opens in (Base has just set data-theme): day or night */
+      (function () {
+        var n = document.documentElement.dataset.theme === 'dark' ? 'n' : '', l = document.createElement('link');
+        l.rel = 'preload'; l.as = 'image'; l.type = 'image/avif';
+        l.setAttribute('imagesrcset', '/images/lab/hero/coast-l0' + n + '-1536.avif 1536w, /images/lab/hero/coast-l0' + n + '-1024.avif 1024w');
+        l.setAttribute('imagesizes', '(max-width: 699px) 160vh, 100vw');
+        l.setAttribute('fetchpriority', 'high');
+        document.head.appendChild(l);
+      })();
+    </script>
+  </Fragment>
+  <HeroDock v={7} stack="coast" />
+  <LabHomeRest route={false} />
+  <LabSwitch current={10} />
+</Base>

@@ -1,0 +1,308 @@
+---
+/*
+  Hero lab, variant 5: "Seal" (the price story: no surprises).
+  The screen is the back of a container: two amber doors, close up, with the claim painted on them the way a box
+  carries its markings (the headline across both doors, a spec plate where MAX GROSS and TARE would be: clearance
+  days, fee, bills of entry a year). A customs bolt seal hangs on the right-hand handle, and its paper tag is the clock.
+  Scroll: the tag ticks Day 0, 1, 2, 3 (papers checked, bill of entry, duty paid, released), RELEASED is stamped on it,
+  the seal drops away and the doors swing open toward you, in 3D, on their hinges. Inside: your cargo, lit by the
+  open doors, and the last line: released on day 3, nothing inside but your goods.
+  Art: container-doors (existing), doors-hw (its rods, handles and gasket cut out, so the painted words sit behind the
+  hardware), inside and seal (two Codex images, art-src/lab/hero/).
+  Modes: html.motion pins the stage for 2.6 screens (2.3 on phones); without motion the doors stay shut, the tag reads
+  Day 3, released, and everything is on the doors and the card.
+*/
+import anekStd from '@fontsource-variable/anek-latin/files/anek-latin-latin-standard-normal.woff2?url';
+const arrow = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 10h13M11 4.5 16.5 10 11 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const down = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3v13M4.5 11 10 16.5 15.5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const I = '/images/lab/hero/';
+const face = `@font-face{font-family:'Anek Lab';font-style:normal;font-display:swap;font-weight:100 800;font-stretch:75% 125%;src:url(${anekStd}) format('woff2-variations');}`;
+const doors = { src: '/images/container-doors-1536.webp', srcset: '/images/container-doors-768.webp 768w, /images/container-doors-1024.webp 1024w, /images/container-doors-1536.webp 1536w' };
+const hw = { src: `${I}doors-hw-1536.webp`, srcset: `${I}doors-hw-768.webp 768w, ${I}doors-hw-1536.webp 1536w` };
+const sizes = '(max-width: 699px) 330vw, 100vw';
+const days = [
+  { d: 0, t: 'Papers checked' },
+  { d: 1, t: 'Bill of entry lodged' },
+  { d: 2, t: 'Assessed, duty paid' },
+  { d: 3, t: 'Release order' },
+];
+const spec = [
+  ['Clearance', '3–4 days'],
+  ['Fee, up front', 'Fixed'],
+  ['Bills of entry/yr', '2,000+'],
+  ['Importers', '450+'],
+];
+---
+<style is:inline set:html={face}></style>
+<section class="sl" id="top" aria-labelledby="sl-title">
+  <div class="sl__pin">
+    <div class="sl__scene">
+      <div class="sl__box">
+        <div class="sl__inside" aria-hidden="true">
+          <picture>
+            <source type="image/avif" srcset={`${I}inside-768.avif 768w, ${I}inside-1024.avif 1024w, ${I}inside-1536.avif 1536w`} sizes={sizes} />
+            <img src={`${I}inside-1536.webp`} srcset={`${I}inside-768.webp 768w, ${I}inside-1024.webp 1024w, ${I}inside-1536.webp 1536w`} sizes={sizes} alt="" width="1536" height="1024" loading="lazy" decoding="async" />
+          </picture>
+          <i class="sl__dark"></i>
+        </div>
+
+        {['l', 'r'].map((side) => (
+          <div class={`sl__leaf sl__leaf--${side}`}>
+            <img class="sl__img" src={doors.src} srcset={doors.srcset} sizes={sizes} alt="" width="1536" height="1024" fetchpriority="high" decoding="async" aria-hidden="true" />
+            <div class="sl__paint" aria-hidden={side === 'r' ? 'true' : undefined}>
+              <p class="sl__code" aria-hidden="true"><b>HTIU 198600 6</b><span>45G1</span></p>
+              {side === 'l'
+                ? <h1 id="sl-title" class="sl__title">No surprises inside.</h1>
+                : <p class="sl__title">No surprises inside.</p>}
+              <dl class="sl__spec">
+                {spec.map(([k, v]) => <div><dt>{k}</dt><dd>{v}</dd></div>)}
+              </dl>
+            </div>
+            <img class="sl__img sl__hw" src={hw.src} srcset={hw.srcset} sizes={sizes} alt="" width="1536" height="1024" decoding="async" aria-hidden="true" />
+            <i class="sl__shade" aria-hidden="true"></i>
+          </div>
+        ))}
+
+        <div class="sl__frame" aria-hidden="true">
+          {['pl', 'pr', 'sill'].map((f) => <img class={`sl__img sl__frame--${f}`} src={doors.src} srcset={doors.srcset} sizes={sizes} alt="" width="1536" height="1024" decoding="async" />)}
+        </div>
+
+        <div class="sl__seal" aria-hidden="true">
+          <img src={`${I}seal-560.webp`} srcset={`${I}seal-360.webp 360w, ${I}seal-560.webp 560w`} sizes="(max-width: 699px) 110px, 160px" alt="" width="560" height="1497" decoding="async" />
+          <div class="sl__tag">
+            <p class="sl__tk">Helen Trade</p>
+            <p class="sl__fee">Fixed fee</p>
+            <p class="sl__q">quoted before berthing</p>
+            <p class="sl__dl">Day</p>
+            <p class="sl__d" data-sl-day>0</p>
+            <p class="sl__dt" data-sl-step>{days[0].t}</p>
+            <p class="sl__stamp">Released</p>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="sl__veil" aria-hidden="true"></div>
+
+    <div class="sl__fin" aria-hidden="true">
+      <p class="sl__fin-h">Released on day&nbsp;3.</p>
+      <p class="sl__fin-s">Nothing inside but your goods. No extra days, no extra charges.</p>
+    </div>
+
+    <div class="sl__card">
+      <p class="sl__lede">One of Bangladesh’s largest C&amp;F agents. We fix our fee before your ship berths, and most containers are released in 3–4 days.</p>
+      <div class="sl__cta">
+        <a class="btn btn--signal sl__go" href="/contact/">Get a fixed quote <Fragment set:html={arrow} /></a>
+        <a class="sl__follow" href="#journey"><Fragment set:html={down} /> Follow a container</a>
+      </div>
+      <p class="sl__note"><span class="confirm">demo</span> Days, fee and totals need Helen’s OK.</p>
+    </div>
+    <p class="sl__cue" aria-hidden="true">Scroll to break the seal</p>
+    <ol class="visually-hidden">
+      {days.map((d) => <li>Day {d.d}: {d.t}</li>)}
+    </ol>
+  </div>
+</section>
+
+<script>
+  import { run, motion, smooth, mix } from './scrub';
+  const root = document.querySelector<HTMLElement>('.sl');
+  if (root) {
+    const scene = root.querySelector<HTMLElement>('.sl__scene')!;
+    const box = root.querySelector<HTMLElement>('.sl__box')!;
+    const leafL = root.querySelector<HTMLElement>('.sl__leaf--l')!;
+    const leafR = root.querySelector<HTMLElement>('.sl__leaf--r')!;
+    const seal = root.querySelector<HTMLElement>('.sl__seal')!;
+    const dayEl = root.querySelector<HTMLElement>('[data-sl-day]')!;
+    const stepEl = root.querySelector<HTMLElement>('[data-sl-step]')!;
+    const STEPS = ['Papers checked', 'Bill of entry lodged', 'Assessed, duty paid', 'Release order'];
+    const R = 1536 / 1024;
+    // the seal's hasp on the right door's first handle, as fractions of the photograph; the seal image's own hasp
+    // point (where the bolt passes through) is 11.6% down from its top
+    let W = 0, H = 0, bw = 0, bh = 0, phone = false;
+    const layout = () => {
+      W = scene.clientWidth; H = scene.clientHeight; phone = W < 700;
+      bw = W; bh = W / R;
+      if (bh < H) { bh = H; bw = H * R; }
+      const left = (W - bw) / 2, top = (H - bh) * (phone ? 0.5 : 0.62);
+      // painted words start right of the left door's hinges (9.6% of the photograph) and the spec plate sits on the
+      // right door between its outer lock rod and its hinges (75.6% to 90%), as viewport x
+      const txl = Math.max(left + 0.096 * bw, 16), spx = left + 0.776 * bw, spw = 0.13 * bw;
+      box.style.cssText = `width:${bw}px;height:${bh}px;left:${left}px;top:${top}px;` +
+        `--vx:${-left}px;--vy:${-top}px;--vw:${W}px;--vh:${H}px;--txl:${txl}px;--spx:${spx}px;--spw:${spw}px;` +
+        `perspective:${Math.round(bw * 1.15)}px;perspective-origin:${((W / 2 - left) / bw) * 100}% ${((H / 2 - top) / bh) * 100}%`;
+      const sw = bw * (phone ? 0.074 : 0.1), sh = sw * (1497 / 560);
+      const hx = phone ? 0.6 : 0.636, hy = 0.5;
+      seal.style.width = `${sw}px`;
+      seal.style.left = `${hx * bw - sw / 2}px`;
+      seal.style.top = `${hy * bh - sh * 0.116}px`;
+    };
+    let day = -1;
+    const setDay = (d: number) => {
+      if (d === day) return; day = d;
+      dayEl.textContent = String(d); stepEl.textContent = STEPS[d];
+    };
+    const set = (p: number) => {
+      setDay(p < 0.07 ? 0 : p < 0.14 ? 1 : p < 0.21 ? 2 : 3);
+      root.classList.toggle('is-stamped', p >= 0.24);
+      const cut = smooth(0.3, 0.42, p);
+      seal.style.transform = cut > 0 ? `translateY(${cut * cut * H * 1.2}px) rotate(${cut * 24}deg)` : '';
+      const o = smooth(0.34, 0.76, p);
+      const a = 97 * o;
+      leafL.style.transform = `rotateY(${-a}deg)`;
+      leafR.style.transform = `rotateY(${a}deg)`;
+      const sh = Math.sin((a * Math.PI) / 180);
+      root.style.setProperty('--shade', (0.6 * sh).toFixed(3));
+      root.style.setProperty('--lit', mix(0.5, 0, smooth(0.36, 0.72, p)).toFixed(3));
+      root.style.setProperty('--fin', smooth(0.62, 0.84, p).toFixed(3));
+      root.style.setProperty('--cue', (1 - smooth(0.01, 0.06, p)).toFixed(3));
+      root.classList.toggle('is-open', o > 0.5);
+    };
+    layout();
+    new ResizeObserver(() => { layout(); }).observe(scene);
+    if (motion()) {
+      run(root, ({ p }) => set(p), { tau: 0.25, idle: false });
+    } else {
+      setDay(3); root.classList.add('is-stamped');
+    }
+  }
+</script>
+
+<style>
+  .sl {
+    --accent: #F7B544;
+    --paint: #17120B;
+    --fg: var(--on-dark);
+    --fg-2: #D9DDD9;
+    --shade: 0; --lit: 0.5; --fin: 0; --cue: 1;
+    position: relative; z-index: 1; color: var(--fg); background: #2A1E08;
+  }
+  :global(html.motion) .sl { height: 260vh; }
+  @media (max-width: 699px) { :global(html.motion) .sl { height: 230vh; } }
+  .sl__pin {
+    position: relative; height: max(40rem, 100svh); overflow: clip;
+    display: grid; align-content: end; justify-items: start;
+    padding-inline: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
+    /* + 2.4rem at the bottom: the prototype's draft-copy banner pushes the hero down by that much at load */
+    padding-block: calc(var(--header-h) + 2rem) calc(clamp(1.5rem, 4vh, 3rem) + 2.4rem);
+  }
+  :global(html.motion) .sl__pin { position: sticky; top: 0; height: 100svh; min-height: 36rem; }
+  .sl__scene { position: absolute; inset: 0; overflow: hidden; }
+  .sl__box { position: absolute; inset: 0; }
+  :global([data-theme='dark']) .sl__box { filter: brightness(0.86) saturate(0.95); }
+  .sl__img, .sl__inside, .sl__inside picture, .sl__inside img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+  /* inside: darker while the doors are shut, lit as they open */
+  .sl__dark { position: absolute; inset: 0; background: radial-gradient(90% 80% at 50% 55%, rgb(20 12 0 / 0.6), rgb(10 6 0 / 0.95)); opacity: calc(var(--lit) * 2); }
+
+  /* the leaves: full-box layers clipped to one door each, turning on their hinges (the outer edges) */
+  .sl__leaf { position: absolute; inset: 0; backface-visibility: hidden; will-change: transform; }
+  .sl__leaf--l { clip-path: inset(0 50.07% 15.6% 2.86%); transform-origin: 2.86% 50%; }
+  .sl__leaf--r { clip-path: inset(0 2.86% 15.6% 49.93%); transform-origin: 97.14% 50%; }
+  .sl__shade { position: absolute; inset: 0; background: linear-gradient(90deg, rgb(20 10 0 / 0.5), rgb(20 10 0 / 0.95)); opacity: var(--shade); }
+  .sl__leaf--r .sl__shade { background: linear-gradient(270deg, rgb(20 10 0 / 0.5), rgb(20 10 0 / 0.95)); }
+  .sl__frame--pl { clip-path: inset(0 97.14% 0 0); }
+  .sl__frame--pr { clip-path: inset(0 0 0 97.14%); }
+  .sl__frame--sill { clip-path: inset(84.4% 0 0 0); }
+
+  /* the paint: a viewport-sized layer inside each leaf, so the words sit where the reader looks and split at the seam */
+  .sl__paint {
+    position: absolute; left: var(--vx); top: var(--vy); width: var(--vw); height: var(--vh);
+    padding-left: var(--txl); padding-right: var(--gutter);
+    padding-top: calc(var(--header-h) + clamp(1.2rem, 5vh, 3.5rem));
+    color: var(--paint); mix-blend-mode: multiply;
+    display: grid; align-content: start;
+  }
+  .sl__code { display: grid; gap: 0.2em; font-family: var(--font-mono); font-weight: 600; font-size: clamp(0.8rem, 0.6rem + 0.5vw, 1.1rem); letter-spacing: 0.1em; opacity: 0.86; margin-bottom: clamp(0.6rem, 2vh, 1.2rem); }
+  .sl__title {
+    font-family: 'Anek Lab', var(--font-sans); font-stretch: 84%; font-weight: 750; text-transform: uppercase;
+    font-size: clamp(3rem, 0.6rem + 6.3vw, 7.4rem); line-height: 0.86; letter-spacing: -0.01em;
+    max-width: 12.5ch; opacity: 0.92;
+  }
+  /* the spec plate, stacked like a door's MAX GROSS / TARE block */
+  .sl__spec {
+    position: absolute; left: var(--spx); width: var(--spw); top: calc(var(--header-h) + clamp(1.2rem, 5vh, 3.5rem) + 0.2rem);
+    margin: 0; display: grid; gap: 0.7em; font-family: var(--font-mono); font-weight: 600; text-transform: uppercase;
+    font-size: clamp(0.62rem, 0.4rem + 0.42vw, 0.9rem); letter-spacing: 0.08em; opacity: 0.9;
+  }
+  .sl__spec div { display: grid; gap: 0.05em; }
+  .sl__spec dt { opacity: 0.78; }
+  .sl__spec dd { margin: 0; font-family: 'Anek Lab', var(--font-sans); font-stretch: 84%; font-weight: 750; font-size: 1.9em; line-height: 0.95; letter-spacing: 0; }
+  .sl__hw { pointer-events: none; }
+
+  /* the seal and its tag (the tag text is sized to the seal with container units) */
+  .sl__seal { position: absolute; container-type: inline-size; transform-origin: 50% 8%; will-change: transform; filter: drop-shadow(0 10px 14px rgb(30 15 0 / 0.45)); }
+  .sl__seal img { display: block; width: 100%; height: auto; }
+  .sl__tag {
+    position: absolute; left: 9%; right: 9%; top: 52.5%; bottom: 3%;
+    display: grid; align-content: start; justify-items: center; text-align: center;
+    color: #2A2116; font-family: var(--font-mono); text-transform: uppercase;
+  }
+  .sl__tk { font-size: 6.4cqw; letter-spacing: 0.14em; font-weight: 600; opacity: 0.7; }
+  .sl__fee { margin-top: 3cqw; font-family: 'Anek Lab', var(--font-sans); font-stretch: 85%; font-weight: 750; font-size: 15cqw; line-height: 0.9; letter-spacing: 0; }
+  .sl__q { font-size: 5.6cqw; letter-spacing: 0.02em; text-transform: none; opacity: 0.8; margin-top: 1.5cqw; }
+  .sl__dl { margin-top: 6cqw; padding-top: 4cqw; border-top: 1px dashed rgb(42 33 22 / 0.45); width: 100%; font-size: 6cqw; letter-spacing: 0.16em; opacity: 0.7; }
+  .sl__d { font-family: 'Anek Lab', var(--font-sans); font-stretch: 80%; font-weight: 700; font-size: 44cqw; line-height: 0.82; font-variant-numeric: tabular-nums; }
+  .sl__dt { font-size: 5.6cqw; letter-spacing: 0.02em; text-transform: none; min-height: 2.6em; }
+  .sl__stamp {
+    position: absolute; left: 50%; top: 64%; translate: -50% 0; rotate: -12deg;
+    padding: 1.6cqw 4cqw; border: 1.2cqw solid #B8261A; border-radius: 3cqw;
+    color: #B8261A; font-weight: 600; font-size: 9cqw; letter-spacing: 0.12em; mix-blend-mode: multiply;
+    opacity: 0; scale: 1.6; transition: opacity 0.18s ease-out, scale 0.28s cubic-bezier(.3, 1.6, .5, 1);
+  }
+  .sl:global(.is-stamped) .sl__stamp { opacity: 0.9; scale: 1; }
+
+  .sl__veil {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgb(24 14 0 / 0.5) 0%, rgb(24 14 0 / 0.08) calc(var(--header-h) + 1.5rem), transparent calc(var(--header-h) + 3rem)),
+      linear-gradient(0deg, rgb(16 10 2 / 0.55) 0%, transparent 30%);
+  }
+
+  /* the last line, inside the container */
+  .sl__fin {
+    position: absolute; left: 50%; top: calc(var(--header-h) + 9vh); translate: -50% 0; z-index: 1;
+    width: min(56rem, 100% - 2 * var(--gutter)); text-align: center; color: var(--paint);
+    opacity: var(--fin); transform: translateY(calc((1 - var(--fin)) * 18px)); pointer-events: none;
+  }
+  .sl__fin::before { content: ''; position: absolute; inset: -30% -12%; z-index: -1; background: radial-gradient(closest-side, rgb(232 160 20 / 0.92), rgb(232 160 20 / 0.6) 55%, transparent); filter: blur(10px); }
+  .sl__fin-h { font-family: 'Anek Lab', var(--font-sans); font-stretch: 84%; font-weight: 750; text-transform: uppercase; font-size: clamp(2.6rem, 0.8rem + 5.6vw, 6.6rem); line-height: 0.88; }
+  .sl__fin-s { margin-top: 0.8rem; font-size: clamp(1rem, 0.9rem + 0.4vw, 1.3rem); font-weight: 500; }
+
+  .sl__card {
+    position: relative; z-index: 2; max-width: 30rem; display: grid; gap: 0.9rem; padding: 1.1rem 1.2rem 1rem;
+    border-radius: 14px; border: 1px solid rgb(245 242 234 / 0.16);
+    background: rgb(22 14 4 / 0.72); -webkit-backdrop-filter: blur(14px) saturate(1.1); backdrop-filter: blur(14px) saturate(1.1);
+    box-shadow: 0 24px 60px rgb(20 10 0 / 0.35);
+  }
+  .sl__lede { font-size: clamp(0.98rem, 0.95rem + 0.2vw, 1.08rem); line-height: 1.45; color: var(--fg-2); }
+  .sl__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.3rem; }
+  .sl__go { min-height: 3.1rem; padding-inline: 1.2rem 1.05rem; gap: 0.6rem; font-size: 1rem; }
+  .sl__go:hover { background: var(--on-dark); border-color: var(--on-dark); color: var(--ink-fixed); }
+  .sl__follow { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--fg); font-weight: 500; text-decoration: none; padding-block: 0.5rem; border-bottom: 1px solid rgb(245 242 234 / 0.4); }
+  .sl__follow:hover { color: var(--accent); border-color: var(--accent); }
+  .sl__note { font-size: 0.76rem; color: var(--fg-2); display: flex; gap: 0.5rem; align-items: center; }
+  .sl .confirm { color: var(--fg-2); border-color: rgb(245 242 234 / 0.5); }
+  .sl :focus-visible { outline-color: var(--accent); }
+  .sl__cue {
+    position: absolute; right: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter))); bottom: calc(clamp(1.5rem, 4vh, 3rem) + 2.4rem); z-index: 2;
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--on-dark);
+    padding: 0.45rem 0.8rem; border-radius: 999px; background: rgb(22 14 4 / 0.6); opacity: var(--cue);
+  }
+  :global(html:not(.motion)) .sl__cue, :global(html:not(.motion)) .sl__fin { display: none; }
+
+  @media (max-width: 699px) {
+    .sl__pin { padding-bottom: 1rem; }
+    .sl__paint { padding-top: calc(var(--header-h) + 1rem); }
+    .sl__code { font-size: 0.72rem; }
+    .sl__title { font-size: clamp(2.4rem, 12.4vw, 3.4rem); }
+    .sl__spec { display: none; }
+    .sl__card { padding: 0.9rem 0.95rem; gap: 0.7rem; }
+    .sl__lede { font-size: 0.88rem; line-height: 1.4; }
+    .sl__cta { flex-wrap: nowrap; gap: 0.9rem; }
+    .sl__go { flex: 0 0 auto; min-height: 2.9rem; font-size: 0.95rem; }
+    .sl__follow { font-size: 0.9rem; white-space: nowrap; }
+    .sl__note { display: none; }
+    .sl__cue { display: none; }
+    .sl__fin { top: calc(var(--header-h) + 5vh); }
+  }
+</style>

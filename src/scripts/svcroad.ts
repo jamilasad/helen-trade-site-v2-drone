@@ -30,6 +30,10 @@ const PACE = 0.2;                                            // most of p per se
 // a brake for very fast wheels and trackpads: once the road lags LAG0 of p behind the scroll, the wheel moves the page
 // less (down to a tenth at LAG1) until it catches up. Touch, keys and the scrollbar are left alone.
 const LAG0 = 0.06, LAG1 = 0.2;
+// the fastest the cards may move, in p a second, whatever the scroll does: Chrome only lets the brake hold the first
+// wheel event of a gesture, so a trackpad fling can cross the last card's whole arrival in a frame or two; at this
+// speed it still visibly slides in and docks (about a tenth of a second) instead of jumping
+const VMAX = 1.4;
 
 export function initServiceRoad() {
   const root = document.getElementById('services');
@@ -119,14 +123,19 @@ export function initServiceRoad() {
     }
   };
 
+  // phases (fractions of p): the drive off the factory only exists without the hand-off
+  const phases = () => handoff
+    ? { headIn: [0, 0.05], headOut: [0.1, 0.15], cards: [0, 0.92] }
+    : { headIn: [0.22, 0.28], headOut: [0.33, 0.38], cards: [0.26, 0.92] };
+  // the card clock: card i comes in over tq i - 0.8 .. i and is docked at tq = i
+  const tqAt = (p: number) => { const c = phases().cards; return lerp(TQ0, N - 1, span(p, c[0], c[1])) + span(p, 0.92, 1) * 0.9; };
+  const pAt = (tq: number) => { const c = phases().cards; return lerp(c[0], c[1], (tq - TQ0) / (N - 1 - TQ0)); };
+
   let lastIdx = -1, ended = false;
   const apply = (p: number, wall: number) => {
     const phone = W < 700;
     const rf = roadFrame(W, H);
-    // phases (fractions of p): the drive off the factory only exists without the hand-off
-    const ph = handoff
-      ? { headIn: [0, 0.05], headOut: [0.1, 0.15], cards: [0, 0.92] }
-      : { headIn: [0.22, 0.28], headOut: [0.33, 0.38], cards: [0.26, 0.92] };
+    const ph = phases();
 
     // 1. (phone) from the journey's last frame (its camera, clamped to the world as drone.ts does) the drone drops onto
     //    the truck, which pulls away and drives east onto the country road; the camera ends on the road frame
@@ -154,7 +163,7 @@ export function initServiceRoad() {
 
     // 3. distance driven: the road stops as each card docks
     const S = (W * (phone ? 1.05 : 0.62)) / rf.z;
-    const tq = lerp(TQ0, N - 1, span(p, ph.cards[0], ph.cards[1])) + span(p, 0.92, 1) * 0.9;
+    const tq = tqAt(p);
     const D = S * dwell(tq), D0 = S * dwell(TQ0);
     // the strip repeats every STRIP.w; at the start its pattern continues the copies laid on after the map exactly
     const shift = ((((D - D0 + STRIP_PHASE) % STRIP.w) + STRIP.w) % STRIP.w);
@@ -221,11 +230,44 @@ export function initServiceRoad() {
     ns = Math.max(shown - PACE * 1.5 * dt, Math.min(shown + PACE * dt, ns));
     ns = Math.max(ns, target - 0.9 * Math.max(0, 1 - target));
     ns = Math.min(ns, target + 0.9 * target);
+    ns = clamp(ns, shown - VMAX * dt, shown + VMAX * dt);
     shown = Math.abs(target - ns) < 0.0005 ? target : ns;
     follow(dt);
     apply(shown, now / 1000);
     requestAnimationFrame(frame);
   };
+  /* never left half-arrived: when the page comes to rest (after a scroll of yours) with a card part way along the
+     roadside, it glides on in the direction you were going, onto that card's dock (or back to before it came), as
+     the journey's stops do. Never against your scroll, never while the page moves or under a finger. */
+  let lastY = scrollY, dir = 0, restT = 0, gliding = false, touching = false, armed = -1e9;
+  const yAt = (p: number) => {
+    const lead = handoff ? WINDOW : 0;
+    return scrollY + body.getBoundingClientRect().top - headerPx + lead + p * Math.max(1, range - lead);
+  };
+  const rest = () => {
+    if (!dir || touching || !visible || performance.now() - armed > 3000 || target <= 0 || target >= 1) return;
+    const tq = tqAt(target);
+    for (let k = 0; k < N; k++) {
+      if (tq <= k - 0.8 + 0.01 || tq >= k - 0.005) continue;           // card k is on its way in
+      const to = dir > 0 ? pAt(k) : pAt(k - 0.8) - 0.002;
+      gliding = true;
+      scrollTo({ top: yAt(to), behavior: 'smooth' });
+      return;
+    }
+  };
+  addEventListener('scroll', () => {
+    const y = scrollY;
+    if (Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY);
+    lastY = y;
+    clearTimeout(restT);
+    if (gliding) { restT = window.setTimeout(() => { gliding = false; }, 160); return; }
+    restT = window.setTimeout(rest, 160);
+  }, { passive: true });
+  const yours = () => { gliding = false; armed = performance.now(); };
+  for (const ev of ['wheel', 'keydown', 'pointerdown'] as const) addEventListener(ev, yours, { passive: true });
+  addEventListener('touchstart', () => { yours(); touching = true; }, { passive: true });
+  for (const ev of ['touchend', 'touchcancel'] as const) addEventListener(ev, () => { touching = false; armed = performance.now(); clearTimeout(restT); restT = window.setTimeout(rest, 160); }, { passive: true });
+
   measure(); onScroll(); shown = target;
   apply(shown, performance.now() / 1000);
   // review: window.__svr(p) jumps straight to p

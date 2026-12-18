@@ -38,9 +38,18 @@ import Wave from './Wave.astro';
       <p><span class="eyebrow footer__h">{o.city}</span><br />{o.address}</p>
     ))}
   </div>
+  <div class="wrap footer__credits" id="credits">
+    <p class="eyebrow footer__h">Credits</p>
+    <ul>
+      <li>Port, ship, vehicle and cargo images on this site are illustrative and were made with AI; they are not photographs of our sites. Photographs of our team, offices and vehicles are labelled.</li>
+      <li>The aerial descent on the home page is laid out from map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap contributors</a>, available under the Open Database License.</li>
+      <li>Maps of Bangladesh and its rivers: made with <a href="https://www.naturalearthdata.com/" rel="noopener">Natural Earth</a> (public domain).</li>
+      <li>Client names and logos are trademarks of their owners, shown here as design samples.</li>
+      <li>Typefaces: Anek Latin and Anek Bangla by Ek Type, and IBM Plex Mono by IBM, under the SIL Open Font License.</li>
+    </ul>
+  </div>
   <div class="wrap footer__base">
-    <span>© 2026 {company.name}</span>
-    <span class="footer__illus">Port, vehicle and cargo images on this site are illustrative. Photographs of our team, offices and vehicles are labelled.</span>
+    <span>© 2026 {company.name}{company.name.endsWith('.') ? '' : '.'} All rights reserved.</span>
     <span class="mono">Design prototype · not for publication</span>
   </div>
 </footer>
@@ -63,6 +72,9 @@ import Wave from './Wave.astro';
   .footer__licences a { text-decoration: none; }
   .footer__offices { display: grid; gap: 1.5rem; padding-block: 2rem; font-size: var(--step--1); color: #DCE2DF; }
   @media (min-width: 700px) { .footer__offices { grid-template-columns: 1fr 1fr; } }
-  .footer__illus { flex-basis: 100%; max-width: 46rem; order: 3; }
+  .footer__credits { padding-block: 1.5rem; border-top: 1px solid rgb(245 242 234 / 0.15); font-size: var(--step--1); color: #B9C2BE; }
+  .footer__credits ul { display: grid; gap: 0.4rem; max-width: 60rem; }
+  .footer__credits a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgb(245 242 234 / 0.45); }
+  .footer__credits a:hover { color: var(--signal); }
   .footer__base { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-top: 1.5rem; border-top: 1px solid rgb(245 242 234 / 0.15); font-size: var(--step--1); color: #B9C2BE; }
 </style>

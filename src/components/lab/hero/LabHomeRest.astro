@@ -16,8 +16,12 @@ import AboutTeaser from '../../AboutTeaser.astro';
 import Guide from '../../Guide.astro';
 import Contact from '../../Contact.astro';
 import RouteLine from '../../RouteLine.astro';
+/* route: false leaves out the first route line, whose 150 px drawing rises into the bottom of the hero; heroes with
+   words or a readout along their bottom edge (4 Shutter, 5 Seal) turn it off. */
+interface Props { route?: boolean }
+const { route = true } = Astro.props;
 ---
-<RouteLine id="a" h={150} d="M260 0C260 70 500 30 610 85S760 140 720 150" pin={[720, 150]} />
+{route && <RouteLine id="a" h={150} d="M260 0C260 70 500 30 610 85S760 140 720 150" pin={[720, 150]} />}
 <ProofStrip />
 <Clients />
 <section class="products" id="what-we-clear" aria-labelledby="su-title">

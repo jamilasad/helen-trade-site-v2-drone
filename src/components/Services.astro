@@ -1,4 +1,5 @@
 ---
+import { TRUCK_LIGHTS, TRUCK_LIGHTS_BG } from '../scripts/trucklights';
 import { services } from '../data/site';
 import Pic from './Pic.astro';
 import gen from '../data/drone.gen.json';
@@ -54,6 +55,7 @@ const truck = gen.parts.truck, cont = gen.parts.container;
             <span class="svr__paint" data-svr-paint>OUR SERVICES</span>
             <div class="svr__rig" data-svr-rig>
               <i class="svr__beam"></i>
+              <i class="svr__lights" style={`left:${(-truck.seat.cx - TRUCK_LIGHTS.pad).toFixed(2)}px;top:${(-truck.seat.cy - TRUCK_LIGHTS.pad).toFixed(2)}px;width:${(TRUCK_LIGHTS.w + 2 * TRUCK_LIGHTS.pad).toFixed(2)}px;height:${(TRUCK_LIGHTS.h + 2 * TRUCK_LIGHTS.pad).toFixed(2)}px;background:${TRUCK_LIGHTS_BG}`}></i>
               <!-- sun shadows as the journey leaves them at the end of its drive (ROAD_SUN), both on the road under the rig, in the journey's order -->
               <i class="svr__sh svr__sh--truck" style={`left:${(-truck.seat.cx - truck.shadowPadW + ROAD_SUN.truck[0]).toFixed(2)}px;top:${(-truck.seat.cy - truck.shadowPadW + ROAD_SUN.truck[1]).toFixed(2)}px;width:${(truck.world.w + 2 * truck.shadowPadW).toFixed(2)}px;height:${(truck.world.h + 2 * truck.shadowPadW).toFixed(2)}px`}></i>
               <i class="svr__sh svr__sh--box" style={`left:${(-cont.world.w / 2 - cont.shadowPadW + ROAD_SUN.box[0]).toFixed(2)}px;top:${(-cont.world.h / 2 - cont.shadowPadW + ROAD_SUN.box[1]).toFixed(2)}px;width:${(cont.world.w + 2 * cont.shadowPadW).toFixed(2)}px;height:${(cont.world.h + 2 * cont.shadowPadW).toFixed(2)}px`}></i>
@@ -146,6 +148,9 @@ const truck = gen.parts.truck, cont = gen.parts.container;
   .svr__map, .svr__road { position: absolute; inset: 0; overflow: hidden; }
   .svr__road { opacity: 0; }
   :global([data-theme='dark']) .svr__beam { display: block; }
+  /* the lorry's own lights, as in the journey (trucklights.ts); drawn over the truck, night only */
+  .svr__lights { display: none; position: absolute; z-index: 2; mix-blend-mode: screen; pointer-events: none; }
+  :global([data-theme='dark']) .svr__rig .svr__lights { display: block; }
   :global([data-theme='dark']) .svr__tile { filter: var(--jnight, brightness(0.45) saturate(0.75)); }
   .svr__cam { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; will-change: transform; }
   .svr__tile, .svr__truck, .svr__box { position: absolute; display: block; max-width: none; }

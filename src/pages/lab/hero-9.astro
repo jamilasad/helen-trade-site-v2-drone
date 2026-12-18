@@ -1,0 +1,18 @@
+---
+/*
+  Hero lab, variant 9: Reveal (round 3: Descent, ending on the dock). The home page with its hero swapped for HeroDock;
+  everything under it is the real home page (LabHomeRest). Not linked from the site. Index: /lab/hero/.
+*/
+import Base from '../../layouts/Base.astro';
+import HeroDock from '../../components/lab/hero/HeroDock.astro';
+import LabHomeRest from '../../components/lab/hero/LabHomeRest.astro';
+import LabSwitch from '../../components/lab/hero/LabSwitch.astro';
+---
+<Base title="Lab · Hero 9, Reveal" hero="photo" description="Design lab: the descent stops over the terminal and the camera pitches up into a golden-hour view along the quay.">
+  <Fragment slot="head">
+    <link rel="preload" as="image" type="image/avif" imagesrcset="/images/lab/hero/descent-l0-1536.avif 1536w, /images/lab/hero/descent-l0-1024.avif 1024w" imagesizes="(max-width: 699px) 160vh, 100vw" fetchpriority="high" />
+  </Fragment>
+  <HeroDock v={9} />
+  <LabHomeRest route={false} />
+  <LabSwitch current={9} />
+</Base>

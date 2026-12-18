@@ -1,0 +1,18 @@
+---
+/*
+  Hero lab, variant 6: Year-lapse (round 2: speed, price, scale). The home page with its hero swapped for HeroYear;
+  everything under it is the real home page (LabHomeRest). Not linked from the site. Index: /lab/hero/.
+*/
+import Base from '../../layouts/Base.astro';
+import HeroYear from '../../components/lab/hero/HeroYear.astro';
+import LabHomeRest from '../../components/lab/hero/LabHomeRest.astro';
+import LabSwitch from '../../components/lab/hero/LabSwitch.astro';
+---
+<Base title="Lab · Hero 6, Year-lapse" hero="photo" description="Design lab: a year of bills of entry as boxes landing in a yard, in twelve seconds. What one of the largest looks like.">
+  <Fragment slot="head">
+    <link rel="preload" as="image" type="image/webp" href="/images/lab/yard-floor-512.webp" />
+  </Fragment>
+  <HeroYear />
+  <LabHomeRest />
+  <LabSwitch current={6} />
+</Base>

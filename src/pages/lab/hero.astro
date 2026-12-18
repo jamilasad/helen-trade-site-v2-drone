@@ -1,12 +1,74 @@
 ---
 /*
-  Hero lab index: three hero variants to compare, each on its own page with the real home page under it.
+  Hero lab index: six hero variants in two rounds, each on its own page with the real home page under it.
+  Round 1 (1 to 3): a hero to match the journey. Round 2 (4 to 6): fast clearance, a fixed price, one of the largest.
+  Round 3 (7 to 10, with 7a): variant 1 (Descent) taken further, photographic all the way down and ending on the dock.
   The research and ranking are in IDEAS-hero.md at the project root. Not linked from the site.
 */
 import Base from '../../layouts/Base.astro';
+const round3 = [
+  {
+    n: 7, href: '/lab/hero-7/', name: 'Touchdown', tag: 'Descent to the dock · recommended',
+    pitch: 'The same drop as Descent, onto Chattogram as it really lies, seen from a real satellite: the opening view is Copernicus Sentinel-2 imagery from November 2025 (the silty bay, the mangrove coast, the export zone, the city and the container terminal on the Karnaphuli’s bend, in their true colours), sharpened with real map data. Closer in, a rendered view from the same map data, in the satellite’s colours, takes over: every road, roof, tree, pond and quay where it is, with crisp sun shadows. At night the same imagery is relit: the real ground in moonlight, lit by its street lamps, windows and the terminal’s floodlights. Hero-1’s photographed ships at anchor and clouds drift over the bay. Near the bottom the terminal rises into live 3D: weathered stacks (each box its own colour), cranes, ships and moving trucks, in true proportion and perspective, so they lean out from the middle as they do under a drone. It lands about 170 m over a ship alongside, with the cranes working. An altimeter down the right lights up the strengths at their altitudes: 2,000+ bills of entry a year over the port, lodged before berthing over the customs house, 3–4 days on one fixed fee over the berth. At the bottom, brackets lock on to your container as the crane sets it on our truck and pulls away. One scroll (a wheel notch, a swipe, or the Down key or Space) flies the whole descent at a slow, steady pace; scrolling back up flies it home. In dark mode it is night: amber street lights, the floodlit terminal, lit windows and the ships’ lights on.',
+    joins: 'It ends on your container and a truck, which is where the journey below picks up: follow that box to the factory gate. Past the landing the page scrolls as usual, by wheel or by keys.',
+    ref: 'Google Earth zooms, aviation HUDs, Apple’s scroll films, Sentinel-2 satellite imagery, photorealistic 3D city maps, night satellite imagery',
+    cost: 'No generated photographs: free satellite imagery (Sentinel-2, credited), four map layers rendered from OpenStreetMap by a script (by day and by night), the terminal’s 3D data (about 55 KB gzipped), plus the journey’s own ship and cloud photographs. About 810 KB by day and 340 KB by night (only one set loads), the close-ups after the first paint. The live 3D holds 60 fps in WebGL, with a Canvas 2D fallback.',
+  },
+  {
+    n: '7a', href: '/lab/hero-7a/', name: 'Touchdown, photo ending', tag: 'Descent to the dock · 7 with a photograph at the bottom',
+    pitch: 'Variant 7 all the way down, except the last moment: as the crane finishes and its trolley runs back to the ship, the live 3D terminal dissolves into a photograph of the same view, and the drone hovers over it. The photograph is Codex’s edit of a render of the landing, so every crane, truck, stack and straddle carrier is where the 3D has it (they line up to under a pixel), and the brackets stay locked on your container. At night (dark mode) it is the same view at night: floodlight pools where the 3D has its lamps, the cranes’ red lights, the ship and the trucks lit.',
+    joins: 'As 7: it ends on your container and our truck.',
+    ref: 'aerial photography of container terminals, film dissolves',
+    cost: 'As 7, plus one photograph for the page’s light, loaded after the first paint: about 345 KB by day, 230 KB by night. The trade: once the photo is in, the crane and the trucks stop moving (the drone still hovers). On phones the dissolve shows a brief ghost of the crane booms, as the photo is shot for the desktop view.',
+  },
+  {
+    n: 10, href: '/lab/hero-10/', name: 'Touchdown, photographed', tag: 'Descent to the dock · 7 as it was before the map',
+    pitch: 'Variant 7’s descent and altimeter, flown through photographs instead of the satellite map and the 3D: Codex photographs of Chattogram laid out from real map data (the bay, the mangrove coast, the export zone, the city and the container terminal on the Karnaphuli’s bend), then the terminal, two berths and one berth, each aligned onto the one before it, so the zoom stays seamless. Hero-1’s ships at anchor and clouds over the bay, with a cloud the camera falls past. It lands about 170 m over a ship alongside, on a clean, realistic drone photograph of the berth (real gantry cranes over the ship, the client’s orange container being set on a truck), and the brackets lock on to that container. The landing photo is blended into the wider photo above it at that photo’s resolution, so the last stretch of the zoom only sharpens: no double outlines, no cranes changing shape. One scroll flies the whole descent; scrolling back up flies it home. In dark mode it is night: the same four photographs taken at night (street lights, the floodlit terminal, the river’s reflections), the ships with their lights on and moonlit clouds.',
+    joins: 'As 7: it ends on your container and our truck, where the journey starts.',
+    ref: 'Google Earth zooms, aviation HUDs, Apple’s scroll films, night aerial photography',
+    cost: 'Ten Codex photographs: the coast, the terminal and two berths, by day and by night (eight), and the landing photograph by day and by night (two, edited from the round 3 berth close-up). About 950 KB by day and 1 MB by night (only one set loads), the close-ups after the first paint. The landing is a still photograph (the drone hovers; the crane does not move).',
+  },
+  {
+    n: 8, href: '/lab/hero-8/', name: 'Survey', tag: 'Descent to the dock',
+    pitch: 'The same photographic drop, annotated like a map. Each claim is pinned to the place that makes it true: the port (2,000+ bills of entry a year), a marker pointing upriver to the other three stations, the customs house (bill of entry in before berthing), the terminal gate (out in 3–4 days), the berth (duty and fee fixed before she sailed), then your container and our truck.',
+    joins: 'As 7: it ends on your container and our truck, where the journey starts.',
+    ref: 'Apple Maps and Google Earth annotations, explorable explanations',
+    cost: 'The first take of the stack (the round 1 estuary, then a terminal and a berth). About 760 KB of images on desktop.',
+  },
+  {
+    n: 9, href: '/lab/hero-9/', name: 'Reveal', tag: 'Descent to the dock',
+    pitch: 'The drop stops about 380 m over the terminal, then the camera pitches up: the map tilts away and a golden-hour view along the quay comes down from the horizon (cranes, the ship alongside, trucks under the booms). The headline is "Landed. Cleared. On its way." and three figures come up in the sky.',
+    joins: 'It ends at eye level on the quay, the most cinematic of the three, and the easiest still for reduced motion and social cards.',
+    ref: 'drone reveal shots, film title cards',
+    cost: 'The terminal photograph and one more Codex photograph (the quay at golden hour). About 650 KB of images on desktop.',
+  },
+];
+const round2 = [
+  {
+    n: 4, href: '/lab/hero-4/', name: 'Shutter', tag: 'Fast',
+    pitch: 'A 30-second exposure at blue hour on the road outside Chattogram port: cranes behind the fence, and the trucks gone to light. On load the exposure opens and the empty road fills with trails; then light keeps flowing out along them, faster when you scroll faster. The headline is the claim: fast enough to blur.',
+    joins: 'No pinning: it is one screen, so the page carries straight on. The readout strip along the bottom (3–4 days, fixed fee, 2,000+ a year) hands over to the proof strip under it.',
+    ref: 'automotive night photography, camera readouts, kinetic type (a condensed headline with a motion-blur streak)',
+    cost: 'One Codex photograph, split into the road without trails, the light alone, and two small pulse strips: about 100 KB of images, plus 100 KB for the headline font with its width axis (the site loads weight only).',
+  },
+  {
+    n: 5, href: '/lab/hero-5/', name: 'Seal', tag: 'Fixed price · recommended in round 2',
+    pitch: 'The screen is the back of a container. The claim is painted on its doors like a box’s markings, under the real lock rods: NO SURPRISES INSIDE, and a spec plate where MAX GROSS would be. A customs seal hangs on the handle and its tag counts the days. Scroll: Day 0 to 3, RELEASED is stamped, the seal drops and the doors swing open toward you onto the cargo.',
+    joins: 'It ends inside the container with your goods, which is where the products section (containers and loads) starts.',
+    ref: 'print-ad wit, product photography, 3D door swing on scroll',
+    cost: 'Two Codex images (the inside of the container, the seal and tag) and the existing doors photograph: about 300 KB of images on desktop, plus the same 100 KB font file as variant 4.',
+  },
+  {
+    n: 6, href: '/lab/hero-6/', name: 'Year-lapse', tag: 'One of the largest',
+    pitch: 'An empty container yard from straight above. On load a year plays in twelve seconds: ships call and boxes are lowered in, one for each bill of entry the desk lodged, while the camera pulls back from one block to the whole yard. A counter and a month ruler run with it, to 2,000+. This is what “one of the largest” looks like.',
+    joins: 'The yard ends full and the route line leaves from “Follow one box”, so the journey below reads as one of those boxes, followed.',
+    ref: 'data art, Stripe’s and GitHub’s live globes, aerial photography of terminals',
+    cost: 'No new images: the ten tinted container roofs, their shadow and the yard concrete from the earlier labs. About 50 KB.',
+  },
+];
 const variants = [
   {
-    n: 1, href: '/lab/hero-1/', name: 'Descent', tag: 'Recommended',
+    n: 1, href: '/lab/hero-1/', name: 'Descent', tag: 'Recommended in round 1',
     pitch: 'The drone’s first shot. A straight-down camera falls from about 2 km over the Karnaphuli mouth, through a cloud and past the ships at anchor, to a hundred metres over your ship, with the journey’s own HUD (place, altitude, scale bar).',
     joins: 'It ends on the journey’s ship with the products section’s wake, so the products band and the journey read as the same flight carrying on.',
     ref: 'Terminal Industries, Mercury, Zipline',
@@ -28,12 +90,53 @@ const variants = [
   },
 ];
 ---
-<Base title="Lab · Hero" description="Design lab: three hero variants for the home page, to compare.">
+<Base title="Lab · Hero" description="Design lab: nine hero variants for the home page, to compare.">
   <div class="hl wrap">
     <p class="eyebrow">Design lab · hero · not linked from the site</p>
-    <h1>Three heroes to match the journey</h1>
-    <p class="hl__lede">Each one opens on its own page, with the real home page underneath, so you can scroll from the new hero into the clients, the products and the journey. On a computer, scroll slowly through the first two or three screens: that is the hero. The small bar at the bottom left switches between them, or back to the current hero. The research and the ranking are in <code>IDEAS-hero.md</code> in the project folder.</p>
+    <h1>Eleven heroes, three rounds</h1>
+    <p class="hl__lede">Each one opens on its own page, with the real home page underneath, so you can scroll from the new hero into the clients, the products and the journey. On a computer, scroll slowly through the first two or three screens: that is the hero. The small bar on the right edge switches between them, or back to the current hero (on a phone, come back here). The research and the ranking are in <code>IDEAS-hero.md</code> in the project folder.</p>
 
+    <h2 class="hl__round">Round 3 · Descent, taken to the dock</h2>
+    <p class="hl__lede">Variant 1 again, now photographic all the way down and ending on the quay, with the client’s strengths carried three ways. 7 is now real satellite imagery of Chattogram (coast, export zone, city, terminal on the river bend), handing over to a rendered view from map data, that ends in a live 3D terminal, with ships and clouds over the bay, the whole way down on one scroll, and a real night version in dark mode. 7a is the same descent ending on a photograph of the landing, and 10 is 7 as it was before the map, flown through Codex photographs by day and by night. Every figure on them is a demo and needs Helen’s OK. Variant 1 itself is fixed too: its ship no longer sails on to the town if the page stays open for a few minutes, and its clouds no longer drift off.</p>
+    <ol class="hl__list">
+      {round3.map((v) => (
+        <li class="hl__card">
+          <a class="hl__shot" href={v.href} aria-hidden="true" tabindex="-1">
+            <img src={`/images/lab/hero/shot-${v.n}.webp`} width="960" height="555" alt="" loading="lazy" decoding="async" />
+          </a>
+          <div class="hl__text">
+            <p class="hl__meta"><span class="hl__n">{v.n}</span> {v.tag}</p>
+            <h2><a href={v.href}>{v.name}</a></h2>
+            <p>{v.pitch}</p>
+            <p><strong>How it joins the page:</strong> {v.joins}</p>
+            <p class="hl__small">After: {v.ref}. {v.cost}</p>
+            <a class="link-arrow" href={v.href}>Open variant {v.n}</a>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <h2 class="hl__round">Round 2 · fast, a fixed price, one of the largest</h2>
+    <p class="hl__lede">Three heroes that make the case instead of telling the journey: speed as light, price as a promise painted on a container, size as a year of boxes. Every figure on them is a demo and needs Helen’s OK.</p>
+    <ol class="hl__list">
+      {round2.map((v) => (
+        <li class="hl__card">
+          <a class="hl__shot" href={v.href} aria-hidden="true" tabindex="-1">
+            <img src={`/images/lab/hero/shot-${v.n}.webp`} width="960" height="555" alt="" loading="lazy" decoding="async" />
+          </a>
+          <div class="hl__text">
+            <p class="hl__meta"><span class="hl__n">{v.n}</span> {v.tag}</p>
+            <h2><a href={v.href}>{v.name}</a></h2>
+            <p>{v.pitch}</p>
+            <p><strong>How it joins the page:</strong> {v.joins}</p>
+            <p class="hl__small">After: {v.ref}. {v.cost}</p>
+            <a class="link-arrow" href={v.href}>Open variant {v.n}</a>
+          </div>
+        </li>
+      ))}
+    </ol>
+
+    <h2 class="hl__round">Round 1 · a hero to match the journey</h2>
     <ol class="hl__list">
       {variants.map((v) => (
         <li class="hl__card">
@@ -52,7 +155,7 @@ const variants = [
       ))}
     </ol>
 
-    <p class="hl__foot">All three respect reduced motion: without motion each is a single still under the headline (variant 1: the opening view; 2: the morning, every step ticked; 3: the desk view, every pin shown). Scene figures, times and the box are illustrative. <a href="/">The current home page</a>.</p>
+    <p class="hl__foot">All nine respect reduced motion: without motion each is a single still under the headline (1: the opening view; 2: the morning, every step ticked; 3: the desk view, every pin shown; 4: the photograph with its trails; 5: the shut doors, the tag at Day 3, released; 6: the full yard; 7 and 8: the berth, every figure shown; 9: the golden-hour quay). Scene figures, times and the box are illustrative. <a href="/">The current home page</a>.</p>
   </div>
 </Base>
 
@@ -62,6 +165,7 @@ const variants = [
   .hl__lede { color: var(--ink-2); max-width: 48rem; }
   .hl code { font-family: var(--font-mono); font-size: 0.9em; }
   .hl__list { display: grid; gap: clamp(2rem, 1.5rem + 2vw, 3.5rem); margin-top: 1.5rem; }
+  .hl__round { margin-top: clamp(2rem, 1.5rem + 2vw, 3.5rem); padding-top: 1.25rem; border-top: 1px solid var(--line-strong); font-size: var(--step-2); font-weight: 500; letter-spacing: -0.02em; }
   .hl__card { display: grid; gap: 1.25rem 2.5rem; align-items: center; }
   @media (min-width: 900px) { .hl__card { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); } }
   .hl__shot { display: block; border-radius: var(--radius); overflow: hidden; box-shadow: 0 18px 50px var(--shadow-ink); }

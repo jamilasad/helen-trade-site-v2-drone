@@ -59,6 +59,35 @@ function pathAt(a: Actor, t: number, ctx: LifeCtx): [number, number, number] | n
   return null;
 }
 
+/* Gulls never start frozen in mid-air: each one flies in from outside the frame the first time its scene is on screen
+   and running, then joins its circling. The arrival is shared by every life on the page (the products berth and the
+   journey both draw these gulls), so the hand-over between them stays seamless. Until it arrives a gull is hidden, so a
+   still frame (reduced motion, a paused tab) never shows one hanging in the air. */
+type Arrival = { t0: number; dx: number; dy: number; dur: number };
+const ARRIVE = new Map<Actor, Arrival>();
+function circling(a: Actor, wall: number): [number, number] {
+  const o = a.orbit!, ang = o.ph + wall * o.w;
+  return [o.cx + Math.cos(ang) * o.r + Math.sin(wall * 0.21 + o.ph) * 40, o.cy + Math.sin(ang) * o.r * 0.75];
+}
+function gullAt(a: Actor, wall: number): [number, number] | null {
+  const arr = ARRIVE.get(a);
+  if (!arr) return null;
+  const [x, y] = circling(a, wall);
+  const u = Math.min(1, Math.max(0, (wall - arr.t0) / arr.dur)), k = (1 - u) * (1 - u);   // eases in: glides, then circles
+  return [x + arr.dx * k, y + arr.dy * k];
+}
+/** Start a gull's arrival: it comes in from behind along its own heading, from just outside the frame. */
+function arrive(a: Actor, wall: number, cam: LifeCtx['cam']) {
+  const [x, y] = circling(a, wall), [px, py] = circling(a, wall - 0.05);
+  const tl = Math.hypot(x - px, y - py) || 1, dx = -(x - px) / tl, dy = -(y - py) / tl;   // back along the heading
+  const hw = (cam.vx1 - cam.vx0) / 2, hh = hw * (innerHeight / Math.max(1, innerWidth));
+  // distance along (dx, dy) from the gull to the frame's edge
+  const ex = dx > 1e-6 ? (cam.x + hw - x) / dx : dx < -1e-6 ? (cam.x - hw - x) / dx : Infinity;
+  const ey = dy > 1e-6 ? (cam.y + hh - y) / dy : dy < -1e-6 ? (cam.y - hh - y) / dy : Infinity;
+  const L = Math.max(0, Math.min(ex, ey)) + a.len * 3 + 160;
+  ARRIVE.set(a, { t0: wall, dx: dx * L, dy: dy * L, dur: Math.min(8, Math.max(3.5, L / 260)) });
+}
+
 export function createLife(ground: HTMLElement, under: HTMLElement, over: HTMLElement, phone: boolean, dir: string, lamps?: HTMLElement, mid?: HTMLElement) {
   const mk = (cls: string, css: string) => { const e = document.createElement('i'); e.className = cls; e.style.cssText = css; return e; };
   const actors = ACTORS.filter((a) => ITEMS[a.sprite]).map((a: Actor, n) => {
@@ -91,8 +120,18 @@ export function createLife(ground: HTMLElement, under: HTMLElement, over: HTMLEl
     if (wake) layer.append(wake);
     if (s) layer.append(s);
     layer.append(e);
-    return { a, e, s, wake, beam, bw, w, h, padW, seed: n * 1.7, last: '', lastO: '', lastW: '', lastB: '', off: false };
+    // gulls stay hidden until they arrive (see ARRIVE)
+    if (a.orbit) for (const el of [e, s]) if (el) el.style.visibility = 'hidden';
+    return { a, e, s, wake, beam, bw, w, h, padW, seed: n * 1.7, last: '', lastO: '', lastW: '', lastB: '', off: !!a.orbit };
   });
+  // on screen? (the gulls only set off once their scene is actually in view)
+  let live = false;
+  let host: HTMLElement | null = over;
+  while (host && host !== document.body && getComputedStyle(host).position !== 'sticky') host = host.parentElement;
+  const watch = host && host !== document.body ? host : over.closest('section');
+  if (watch && 'IntersectionObserver' in window) {
+    new IntersectionObserver((es) => { live = es.some((e) => e.isIntersecting && e.intersectionRatio >= 0.25); }, { threshold: [0, 0.25, 0.5] }).observe(watch);
+  } else live = true;
   const clouds = CLOUDS.map((c) => {
     const e = mk('jcloud', `width:${c.w}px;height:${c.h}px`);
     over.prepend(e);
@@ -116,10 +155,12 @@ export function createLife(ground: HTMLElement, under: HTMLElement, over: HTMLEl
       let x: number, y: number, r: number;
       let speed = 0;
       if (a.orbit) {
-        const ang = a.orbit.ph + wall * a.orbit.w;
-        x = a.orbit.cx + Math.cos(ang) * a.orbit.r + Math.sin(wall * 0.21 + a.orbit.ph) * 40;
-        y = a.orbit.cy + Math.sin(ang) * a.orbit.r * 0.75;
-        r = Math.atan2(Math.cos(ang) * a.orbit.r * 0.75 * a.orbit.w, -Math.sin(ang) * a.orbit.r * a.orbit.w) / D2R;
+        if (!ARRIVE.has(a) && live && (!a.show || t < a.show[1])) arrive(a, wall, cam);
+        const g = gullAt(a, wall);
+        if (!g) { if (!o.off) park(o); continue; }
+        const g0 = gullAt(a, wall - 0.04)!;
+        [x, y] = g;
+        r = Math.atan2(y - g0[1], x - g0[0]) / D2R;                                   // heading from its actual motion
       } else {
         const p = pathAt(a, t, ctx);
         if (!p) continue;
@@ -142,7 +183,7 @@ export function createLife(ground: HTMLElement, under: HTMLElement, over: HTMLEl
         x += Math.sin(wall * 0.5 + o.seed) * 1.5; y += Math.cos(wall * 0.6 + o.seed) * 1.5;
       }
       let op = 1;
-      if (a.show) op = Math.min(1, Math.max(0, (t - a.show[0]) / 2), Math.max(0, (a.show[1] - t) / 2));
+      if (a.show) op = Math.min(1, a.orbit ? 1 : Math.max(0, (t - a.show[0]) / 2), Math.max(0, (a.show[1] - t) / 2));
       // relief displacement of the sprite (its shadow and wake stay on the ground)
       const hgt = (a.hgt ?? 0) * 10;
       const f = hgt > 0 ? (hgt / Math.max(cam.alt - hgt, 40)) * cam.relief : 0;

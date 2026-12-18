@@ -1,0 +1,403 @@
+---
+/*
+  Hero lab, variants 7 to 9: "Descent to the dock", three takes on variant 1 (Descent) that end on the quay instead of
+  over a ship at sea: the camera falls through a stack of aligned Codex photographs (dock.ts) and each variant carries
+  the client's strengths its own way (dock-ui.ts). 7 flies Chattogram as it really lies (four photographs, from real map
+  data), with hero-1's ships at anchor and clouds over the bay; 8 and 9 the first take (estuary, terminal, berth):
+    7 Touchdown  altimeter readouts that light up on the way down; brackets lock on to your container on the crane.
+    8 Survey     map notes pinned to the places that make the claims true: port, customs house, gate, crane, truck.
+    9 Reveal     the camera pitches up from the map into a golden-hour view along the quay (one more photograph).
+  Modes: html.motion pins the stage (2.6 screens; 3.2 for Reveal) and draws the canvas. Without motion: 7 and 8 show the
+  final frame at the berth, 9 the golden-hour photograph, each with its figures.
+  7a: 7 ending on a photograph of the landing, made with Codex from the 3D scene (ending="photo").
+  10: 7 as it was before the map: it flies COAST, the Codex-photographed Chattogram (by day and by night), ending on the
+  berth photograph instead of the live 3D (stack="coast"). It is the home page's hero; its credits (OpenStreetMap, AI)
+  are in the site footer (Footer.astro), so its demo note only points there.
+  7 only: one push (a wheel notch, a swipe, Down or Space) flies the whole descent (glide.ts); and at night (dark theme)
+  it flies the same photographs taken at night. Its first photograph comes in both lights: an inline script picks the
+  one for the page's theme before either loads (hero-7.astro preloads the same one), and dock.ts swaps it on a switch.
+  Illustrative scene: the figures are design samples, marked "demo".
+*/
+import { company } from '../../../data/site';
+/* ending 'photo' (7a): the descent ends on a photograph of the landing instead of the live 3D (landing-photo.ts) */
+/* stack 'coast' (10): 7 on the photographed Chattogram (dock.ts COAST) instead of the rendered map */
+interface Props { v: 7 | 8 | 9; ending?: 'photo'; stack?: 'coast' }
+const { v, ending, stack } = Astro.props;
+const key = v === 7 ? 'touch' : v === 8 ? 'survey' : 'reveal';
+/* the first photograph: 7 opens on the Chattogram coast (by day or by night), 8 and 9 on the first take's estuary */
+const l0 = v === 7 ? (stack === 'coast' ? 'coast-l0' : 'map-l0') : 'descent-l0';
+const set = (name: string, ext: string) => `/images/lab/hero/${name}-1536.${ext} 1536w, /images/lab/hero/${name}-1024.${ext} 1024w`;
+const arrow = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 10h13M11 4.5 16.5 10 11 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const down = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3v13M4.5 11 10 16.5 15.5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
+/* 7: altimeter rows, placed on a log scale from 4,000 m (top) to 100 m (bottom) */
+const ALT0 = 4000, ALT1 = 100;
+const fAt = (a: number) => Math.log(ALT0 / a) / Math.log(ALT0 / ALT1);
+const rows = [
+  { at: 3800, alt: '3,800 m', place: 'Chattogram', value: '2,000+', text: 'bills of entry a year. One of the port’s largest C&F agents.', short: '2,000+ bills of entry a year' },
+  { at: 800, alt: '800 m', place: 'Customs house', value: 'Lodged early', text: 'Your bill of entry is in before the ship berths.', short: 'Bill of entry lodged before berthing' },
+  { at: 230, alt: '230 m', place: 'Berth 7', value: '3–4 days', text: 'From this crane to your gate, on one fixed fee.', short: 'Out in 3–4 days, on one fixed fee' },
+];
+const copy = {
+  touch: {
+    title: ['On the dock', ' before your ship.'],
+    lede: 'We lodge your bill of entry before she berths, quote one fixed fee before you ship, and most containers leave the port in 3–4 days.',
+  },
+  survey: {
+    title: ['Your ship.', ' Our dock.'],
+    lede: 'A desk at the customs house, people on the quay and our own trucks at the gate. That is how most containers are out in 3–4 days, on a fee we fix before you ship.',
+  },
+  reveal: {
+    title: ['Landed. Cleared.', ' On its way.'],
+    lede: 'Most containers released in 3–4 days, on one fixed fee we quote before your ship berths. Then our own trucks to your door.',
+  },
+}[key];
+---
+<section class={`dk dk--${key}`} id="top" aria-labelledby="dk-title" data-pause data-v={key} data-ending={ending} data-stack={stack}>
+  <div class="dk__pin">
+    <div class="dk__scene" aria-hidden="true">
+      <div class="dk__ground">
+        {v === 7 ? (
+          <Fragment>
+            <picture class="dk__photo" data-lit="day">
+              <source type="image/avif" sizes="(max-width: 699px) 160vh, 100vw" data-srcset-day={set(l0, 'avif')} data-srcset-night={set(`${l0}n`, 'avif')} />
+              <img sizes="(max-width: 699px) 160vh, 100vw" width="1536" height="1024" alt="" fetchpriority="high" decoding="async"
+                data-src-day={`/images/lab/hero/${l0}-1536.webp`} data-srcset-day={set(l0, 'webp')}
+                data-src-night={`/images/lab/hero/${l0}n-1536.webp`} data-srcset-night={set(`${l0}n`, 'webp')} />
+            </picture>
+            <script is:inline>(function(){var k=document.documentElement.dataset.theme==='dark'?'night':'day',p=document.currentScript.previousElementSibling;p.setAttribute('data-lit',k);p.querySelectorAll('source,img').forEach(function(e){var s=e.getAttribute('data-srcset-'+k),r=e.getAttribute('data-src-'+k);if(s)e.setAttribute('srcset',s);if(r)e.setAttribute('src',r);});})();</script>
+            <noscript><picture class="dk__photo"><img src={`/images/lab/hero/${l0}-1536.webp`} srcset={set(l0, 'webp')} sizes="(max-width: 699px) 160vh, 100vw" width="1536" height="1024" alt="" /></picture></noscript>
+          </Fragment>
+        ) : (
+          <picture class="dk__photo">
+            <source type="image/avif" srcset={set(l0, 'avif')} sizes="(max-width: 699px) 160vh, 100vw" />
+            <img src={`/images/lab/hero/${l0}-1536.webp`} srcset={set(l0, 'webp')}
+              sizes="(max-width: 699px) 160vh, 100vw" width="1536" height="1024" alt="" fetchpriority="high" decoding="async" />
+          </picture>
+        )}
+        <canvas class="dk__canvas"></canvas>
+      </div>
+      {v === 9 && (
+        <picture class="dk__obl">
+          <source type="image/avif" srcset="/images/lab/hero/dock-oblique-1536.avif 1536w, /images/lab/hero/dock-oblique-1024.avif 1024w, /images/lab/hero/dock-oblique-768.avif 768w" sizes="(max-width: 699px) 220vh, 100vw" />
+          <img src="/images/lab/hero/dock-oblique-1536.webp" srcset="/images/lab/hero/dock-oblique-1536.webp 1536w, /images/lab/hero/dock-oblique-1024.webp 1024w, /images/lab/hero/dock-oblique-768.webp 768w"
+            sizes="(max-width: 699px) 220vh, 100vw" width="1536" height="1024" alt="" loading="lazy" decoding="async" />
+        </picture>
+      )}
+    </div>
+    {v === 7 && <div class="dk__white" aria-hidden="true"></div>}
+    <div class="dk__veil" aria-hidden="true"></div>
+    <div class="dk__marks" aria-hidden="true">
+      {v !== 9 && (
+        <div class="dk__lock"><i></i><i></i><i></i><i></i>{v === 7 && <span class="dk__tag"><b>Your container</b> off the ship · cleared day 3</span>}</div>
+      )}
+      {v === 8 && (
+        <Fragment>
+          <div class="dk__note" data-spot="port" data-band="1250,99999"><i></i><span><b>Chattogram port</b>2,000+ of our bills of entry a year</span></div>
+          <div class="dk__note" data-spot="customs" data-band="520,1250"><i></i><span><b>Customs house</b>Our desk: your bill of entry is in before berthing</span></div>
+          <div class="dk__note" data-spot="gate" data-band="520,1250" data-dir="down"><i></i><span><b>Terminal gate</b>Most boxes out in 3–4 days</span></div>
+          <div class="dk__note" data-spot="berth" data-band="240,520"><i></i><span><b>Berth 7 · your ship</b>Duty and our fee, fixed before she sailed</span></div>
+          <div class="dk__note" data-spot="box" data-band="0,240"><i></i><span><b>Your container</b>Off the ship 09:40, released day 3</span></div>
+          <div class="dk__note" data-spot="truck" data-band="0,240" data-dir="down"><i></i><span><b>Our truck</b>Straight to your gate</span></div>
+          <div class="dk__edge"><i></i><span><b>Upriver: Dhaka airport · ICD Kamalapur · Pangaon</b>We clear there too</span></div>
+        </Fragment>
+      )}
+    </div>
+
+    <div class="dk__hud" aria-hidden="true">
+      <span class="dk__live"><i></i></span>
+      <span data-dk-place>{v === 7 ? 'Bay of Bengal · Chattogram coast' : 'Karnaphuli mouth · Bay of Bengal'}</span>
+      <span class="dk__altv">Alt <b data-dk-alt>{v === 7 ? '3,900' : '2,200'}</b> m</span>
+      <span class="dk__scale"><i data-dk-bar></i><span data-dk-bar-l>200 m</span></span>
+    </div>
+    {v === 7 && <p class="dk__ticker" aria-hidden="true" data-dk-ticker>{rows[0].short}</p>}
+
+    {v === 7 && (
+      <div class="dk__alt" data-alt0={ALT0}>
+        <ol aria-label="On the way down">
+          {rows.map((r) => (
+            <li data-at={r.at} data-short={r.short} style={`--f:${fAt(r.at).toFixed(4)}`}>
+              <span class="dk__at">{r.alt} · {r.place}</span>
+              <b>{r.value}</b>
+              <span>{r.text}</span>
+            </li>
+          ))}
+        </ol>
+        <div class="dk__rule" aria-hidden="true"><span class="dk__needle"></span></div>
+      </div>
+    )}
+
+    {v === 9 && (
+      <ul class="dk__facts">
+        <li><b>3–4 days</b><span>port to your gate</span></li>
+        <li><b>Fixed fee</b><span>quoted before berthing</span></li>
+        <li><b>2,000+</b><span>bills of entry a year</span></li>
+      </ul>
+    )}
+
+    <div class="dk__body">
+      <p class="dk__eyebrow"><span class="dk__dot" aria-hidden="true"></span>{company.tagline}</p>
+      <h1 id="dk-title" class="dk__title">{copy.title[0]}<span class="dk__mark">{copy.title[1]}</span></h1>
+      <p class="dk__lede">{copy.lede}</p>
+      <div class="dk__cta">
+        <a class="btn btn--signal dk__go" href="/contact/">Get a fixed quote <Fragment set:html={arrow} /></a>
+        <a class="dk__follow" href="#journey"><Fragment set:html={down} /> Follow a container</a>
+      </div>
+      <p class="dk__demo"><span class="confirm">demo</span> <span>Figures and scene are design samples; they need Helen’s OK.{v === 7 && (stack === 'coast'
+        ? <> Photographs made with AI; credits at the foot of the page.</>
+        : <> Map data © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> contributors; imagery contains modified Copernicus Sentinel data 2025.{ending === 'photo' && ' The landing photograph was made from the 3D scene with AI.'}</>)}</span></p>
+    </div>
+
+    <p class="dk__cue" aria-hidden="true"><span>{v === 9 ? 'Scroll to land' : v === 7 ? 'Scroll or press ↓ to land' : 'Scroll to the dock'}</span><i></i></p>
+  </div>
+</section>
+
+<script>
+  import { initTouchdown, initSurvey, initReveal } from './dock-ui';
+  const root = document.querySelector<HTMLElement>('.dk');
+  if (root) ({ touch: initTouchdown, survey: initSurvey, reveal: initReveal } as const)[root.dataset.v as 'touch' | 'survey' | 'reveal'](root);
+</script>
+
+<style>
+  .dk {
+    --accent: #F7B544;
+    --fg: var(--on-dark);
+    --fg-2: #D5DCE0;
+    --gut: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
+    position: relative; z-index: 1; color: var(--fg); background: #0b4247;
+  }
+  :global(html.motion) .dk { height: 260vh; }
+  :global(html.motion) .dk--reveal { height: 320vh; }
+  @media (max-width: 699px) {
+    :global(html.motion) .dk { height: 220vh; }
+    :global(html.motion) .dk--reveal { height: 270vh; }
+  }
+  .dk__pin {
+    --tilt: 0; --obl: 0; --fin: 0; --push: 0; --hud: 1;
+    position: relative; height: max(36rem, 100svh); overflow: clip;
+    display: grid; align-content: end;
+    padding-inline: var(--gut);
+    padding-block: calc(var(--header-h) + 4rem) clamp(3.5rem, 2rem + 6vh, 7rem);
+  }
+  :global(html.motion) .dk__pin { position: sticky; top: 0; height: 100svh; min-height: 34rem; }
+
+  /* scene */
+  .dk__scene, .dk__ground { position: absolute; inset: 0; }
+  .dk__scene { z-index: 0; overflow: clip; background: #0b4247; }
+  .dk__photo, .dk__photo img, .dk__canvas, .dk__obl, .dk__obl img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  .dk__photo img { object-fit: cover; object-position: 50% 46%; }
+  .dk__canvas { opacity: 0; transition: opacity 0.6s var(--ease); }
+  .dk:global(.is-ready) .dk__canvas { opacity: 1; }
+  /* 8 and 9 darken their day photographs; 7 has night photographs of its own */
+  :global([data-theme='dark']) .dk:not(.dk--touch) .dk__ground { filter: brightness(0.66) saturate(0.8) contrast(1.06); }
+  :global([data-theme='dark']) .dk--touch, :global([data-theme='dark']) .dk--touch .dk__scene { background: #040b12; }
+  :global([data-theme='dark']) .dk__obl { filter: brightness(0.78) saturate(0.9); }
+
+  /* 9: the pitch-up. The map tilts away about a line low on the screen while the golden-hour view comes down from the
+     top (the horizon first), as a camera tilting up would see it */
+  .dk--reveal .dk__ground {
+    transform-origin: 50% 88%;
+    transform: perspective(80vh) rotateX(calc(var(--tilt) * 62deg)) scale(calc(1 + var(--tilt) * 0.5));
+  }
+  .dk--reveal .dk__ground::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(0deg, rgb(255 176 92 / 0.0), rgb(255 176 92 / 0.55));
+    mix-blend-mode: soft-light; opacity: var(--tilt);
+  }
+  .dk__obl { opacity: 0; }
+  .dk__obl img { object-fit: cover; object-position: 50% 50%; transform: scale(calc(1 + var(--push) * 0.045)); transform-origin: 56% 40%; }
+  :global(html.motion) .dk__obl {
+    opacity: min(1, calc(var(--obl) * 2.2));
+    transform: translateY(calc((1 - var(--obl)) * -16%)) scale(calc(1.12 - var(--obl) * 0.12));
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(var(--obl) * 150% - 30%), transparent calc(var(--obl) * 150% + 12%));
+    mask-image: linear-gradient(180deg, #000 calc(var(--obl) * 150% - 30%), transparent calc(var(--obl) * 150% + 12%));
+  }
+  :global(html:not(.motion)) .dk__obl { opacity: 1; }
+
+  /* 7: falling past a cloud */
+  .dk__white { position: absolute; inset: 0; z-index: 0; pointer-events: none; opacity: 0; background: radial-gradient(120% 90% at 50% 50%, #f4f6f5 30%, rgb(236 240 240 / 0.85)); }
+  :global([data-theme='dark']) .dk__white { background: radial-gradient(120% 90% at 50% 50%, #3d4a5b 30%, rgb(24 32 44 / 0.9)); }   /* inside a moonlit cloud */
+
+  /* marks pinned to the photographs */
+  .dk__marks { position: absolute; inset: 0; z-index: 1; pointer-events: none; overflow: clip; }
+  .dk__lock { position: absolute; left: 0; top: 0; width: 80px; height: 40px; opacity: 0; will-change: transform; }
+  .dk__lock i { position: absolute; width: 12px; height: 12px; border: 0 solid var(--accent); filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.6)); }
+  .dk__lock i:nth-child(1) { left: 0; top: 0; border-width: 2px 0 0 2px; }
+  .dk__lock i:nth-child(2) { right: 0; top: 0; border-width: 2px 2px 0 0; }
+  .dk__lock i:nth-child(3) { left: 0; bottom: 0; border-width: 0 0 2px 2px; }
+  .dk__lock i:nth-child(4) { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
+  .dk__tag, .dk__note span, .dk__edge span {
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.02em; text-transform: uppercase; line-height: 1.35;
+    color: var(--fg); padding: 0.32rem 0.6rem; border-radius: 6px;
+    background: rgb(4 18 22 / 0.7); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+    border: 1px solid rgb(247 181 68 / 0.45);
+  }
+  .dk__tag { position: absolute; left: calc(100% + 10px); top: 50%; translate: 0 -50%; white-space: nowrap; }
+  .dk__tag:global(.is-left) { left: auto; right: calc(100% + 10px); }
+  .dk__tag b, .dk__note b, .dk__edge b { color: var(--accent); font-weight: 600; margin-right: 0.4em; }
+
+  /* 8: a map note is a dot, a leader line and a card */
+  .dk__note { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; }
+  .dk__note i { position: absolute; left: -5px; top: -5px; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 3px rgb(247 181 68 / 0.28), 0 1px 4px rgb(0 0 0 / 0.5); }
+  .dk__note i::after { content: ""; position: absolute; left: 4px; bottom: 9px; width: 1.5px; height: 44px; background: linear-gradient(var(--accent), rgb(247 181 68 / 0.4)); }
+  .dk__note span { position: absolute; left: -1px; bottom: 52px; display: grid; gap: 0.15rem; width: max-content; max-width: 17rem; text-transform: none; font-family: var(--font-body, inherit); font-size: 0.82rem; letter-spacing: 0; }
+  .dk__note b { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase; margin: 0; }
+  .dk__note:global(.is-down) i::after { bottom: auto; top: 9px; }
+  .dk__note:global(.is-down) span { bottom: auto; top: 52px; }
+  .dk__note:global(.is-left) span { left: auto; right: -1px; text-align: right; justify-items: end; }
+  .dk__note span { translate: 0 6px; transform: translateX(var(--dx, 0px)); transition: translate 0.4s var(--ease); }
+  .dk__note:global(.is-on) span { translate: 0 0; }
+  .dk__edge { position: absolute; left: 0; top: 0; opacity: 0; will-change: transform; }
+  .dk__edge i { position: absolute; left: -9px; top: -9px; width: 18px; height: 18px; rotate: var(--a, 0deg); background: var(--accent); clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%); filter: drop-shadow(0 1px 3px rgb(0 0 0 / 0.5)); }
+  .dk__edge span { position: absolute; left: 18px; top: -4px; display: grid; gap: 0.1rem; width: max-content; text-transform: none; font-family: var(--font-body, inherit); font-size: 0.82rem; letter-spacing: 0; }
+  .dk__edge b { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.05em; text-transform: uppercase; margin: 0; }
+  .dk__edge span { transform: translateX(var(--dx, 0px)); }
+  .dk__edge:global(.is-left) span { left: auto; right: 18px; text-align: right; }
+
+  /* veil: header band, a deep fade under the words; the right-hand side for the altimeter */
+  .dk__veil {
+    position: absolute; inset: 0; z-index: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgb(3 14 20 / 0.62) 0%, rgb(3 14 20 / 0.14) 13%, transparent 22%),
+      linear-gradient(0deg, rgb(3 16 22 / 0.88) 0%, rgb(3 16 22 / 0.55) 26%, transparent 54%),
+      linear-gradient(90deg, rgb(3 16 22 / 0.6) 0%, rgb(3 16 22 / 0.2) 40%, transparent 62%);
+  }
+  .dk--touch .dk__veil { background:
+      linear-gradient(180deg, rgb(3 14 20 / 0.62) 0%, rgb(3 14 20 / 0.14) 13%, transparent 22%),
+      linear-gradient(0deg, rgb(3 16 22 / 0.88) 0%, rgb(3 16 22 / 0.55) 26%, transparent 54%),
+      linear-gradient(90deg, rgb(3 16 22 / 0.6) 0%, rgb(3 16 22 / 0.2) 40%, transparent 58%, rgb(3 16 22 / 0.18) 74%, rgb(3 16 22 / 0.55) 100%); }
+  @media (max-width: 699px) {
+    .dk__veil, .dk--touch .dk__veil { background: linear-gradient(180deg, rgb(3 14 20 / 0.6) 0, transparent calc(var(--header-h) + 4.5rem), transparent 46%, rgb(3 16 22 / 0.86) 64%, rgb(3 16 22 / 0.95) 100%); }
+  }
+
+  /* HUD chip, the journey's language */
+  .dk__hud {
+    position: absolute; z-index: 1; left: var(--gut); top: calc(var(--header-h) + 1rem);
+    display: inline-flex; align-items: center; gap: 0.7rem;
+    padding: 0.42rem 0.8rem 0.42rem 0.6rem; border-radius: 999px;
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.04em; text-transform: uppercase;
+    color: rgb(245 242 234 / 0.9); background: rgb(4 16 20 / 0.5);
+    -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
+    border: 1px solid rgb(245 242 234 / 0.14);
+    opacity: var(--hud);
+  }
+  .dk__live { position: relative; width: 8px; height: 8px; border-radius: 50%; background: #ff4b3a; }
+  .dk__live i { position: absolute; inset: 0; border-radius: 50%; }
+  .dk__altv b { font-weight: 600; color: var(--accent); }
+  .dk__scale { display: inline-flex; align-items: center; gap: 0.4rem; }
+  .dk__scale i { display: block; height: 6px; border: 1.5px solid currentColor; border-top: 0; min-width: 20px; }
+  @media (max-width: 699px) { .dk__hud { font-size: 0.6rem; gap: 0.5rem; } .dk__scale { display: none; } }
+  /* 9 without motion is the golden-hour photograph: no flight, no flight readout */
+  :global(html:not(.motion)) .dk--reveal .dk__hud { display: none; }
+
+  /* 7: the ticker under the HUD on phones */
+  .dk__ticker { display: none; }
+  @media (max-width: 899px) {
+    .dk__ticker {
+      display: block; position: absolute; z-index: 1; left: var(--gut); top: calc(var(--header-h) + 3.4rem);
+      font-family: var(--font-mono); font-size: 0.64rem; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent);
+      padding: 0.3rem 0.65rem; border-radius: 999px; background: rgb(4 16 20 / 0.62);
+      -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); border: 1px solid rgb(247 181 68 / 0.3);
+    }
+  }
+
+  /* 7: the altimeter, on a glass plate: the strengths sit at their altitudes on a log scale, a marker rides down it */
+  .dk__alt {
+    position: absolute; z-index: 1; right: calc(var(--gut) + 5.5rem); top: calc(var(--header-h) + 5rem);
+    width: 19.5rem; height: min(23rem, 44vh); box-sizing: content-box;
+    display: grid; grid-template-columns: 1fr auto; gap: 1rem;
+    padding: 1.15rem 1.1rem 1rem 1.3rem; border-radius: 14px;
+    background: rgb(4 16 20 / 0.46); -webkit-backdrop-filter: blur(10px) saturate(1.1); backdrop-filter: blur(10px) saturate(1.1);
+    border: 1px solid rgb(245 242 234 / 0.12);
+  }
+  .dk__alt ol { position: relative; list-style: none; margin: 0; padding: 0; }
+  .dk__alt li {
+    position: absolute; right: 0; top: calc(var(--f) * 100%); translate: 0 -0.55rem; width: 100%;
+    display: grid; justify-items: end; text-align: right; gap: 0.12rem;
+    opacity: 0.42; transition: opacity 0.5s var(--ease);
+  }
+  .dk__alt li:global(.is-on) { opacity: 0.78; }
+  .dk__alt li:global(.is-now) { opacity: 1; }
+  .dk__at { font-family: var(--font-mono); font-size: 0.66rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-2); }
+  .dk__alt li b { font-size: clamp(1.5rem, 1rem + 1.1vw, 2.05rem); line-height: 1.05; font-weight: 500; letter-spacing: -0.03em; color: var(--fg); transition: color 0.4s var(--ease); }
+  .dk__alt li:global(.is-on) b { color: var(--accent); }
+  .dk__alt li > span:last-child { font-size: 0.84rem; line-height: 1.35; color: var(--fg-2); max-width: 16rem; }
+  .dk__rule {
+    position: relative; width: 8px;
+    background: repeating-linear-gradient(180deg, rgb(245 242 234 / 0.5) 0 1px, transparent 1px 12px) right / 6px 100% no-repeat,
+      linear-gradient(rgb(245 242 234 / 0.5), rgb(245 242 234 / 0.5)) right / 1px 100% no-repeat;
+  }
+  .dk__needle {
+    --f: 0;
+    position: absolute; right: -2px; top: calc(var(--f) * 100%); width: 22px; height: 2px; translate: 0 -50%;
+    background: var(--accent); box-shadow: 0 0 10px rgb(247 181 68 / 0.6);
+  }
+  .dk__needle::after { content: ""; position: absolute; right: -9px; top: -5px; border: 6px solid transparent; border-right: 7px solid var(--accent); border-left: 0; }
+  @media (max-width: 899px) { .dk__alt { display: none; } }
+
+  /* 9: the figures in the sky */
+  .dk__facts {
+    position: absolute; z-index: 1; left: var(--gut); top: calc(var(--header-h) + 2rem);
+    display: flex; flex-wrap: wrap; gap: 0.8rem clamp(1.5rem, 1rem + 2.5vw, 3.5rem); list-style: none; margin: 0; padding: 0;
+    opacity: var(--fin); translate: 0 calc((1 - var(--fin)) * 12px);
+  }
+  :global(html:not(.motion)) .dk__facts { opacity: 1; translate: none; }
+  .dk__facts li { display: grid; gap: 0.15rem; }
+  .dk__facts b { font-size: clamp(1.7rem, 1rem + 1.8vw, 2.7rem); line-height: 1; font-weight: 500; letter-spacing: -0.035em; color: #fff; text-shadow: 0 2px 24px rgb(80 30 0 / 0.45); }
+  .dk__facts span { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.06em; text-transform: uppercase; color: rgb(255 246 232 / 0.92); text-shadow: 0 1px 8px rgb(60 20 0 / 0.6); }
+  @media (max-width: 699px) {
+    .dk__facts { top: calc(var(--header-h) + 1.25rem); gap: 0.6rem 1.1rem; }
+    .dk__facts b { font-size: 1.35rem; }
+    .dk__facts span { font-size: 0.58rem; }
+  }
+
+  /* words */
+  .dk__body { position: relative; z-index: 1; display: grid; gap: 1.05rem; justify-items: start; max-width: 46rem; }
+  .dk__eyebrow { display: inline-flex; align-items: center; gap: 0.55rem; font-size: clamp(0.95rem, 0.88rem + 0.3vw, 1.1rem); color: var(--fg-2); font-weight: 500; }
+  .dk__dot { width: 8px; height: 8px; border-radius: 2px; background: var(--accent); }
+  .dk__title { font-size: clamp(2.5rem, 1rem + 4.6vw, 5.4rem); font-weight: 500; line-height: 1.02; letter-spacing: -0.04em; text-wrap: balance; text-shadow: 0 2px 30px rgb(0 0 0 / 0.3); }
+  .dk__mark { color: var(--accent); }
+  .dk__lede { font-size: clamp(1rem, 0.95rem + 0.3vw, 1.2rem); line-height: 1.45; color: var(--fg-2); max-width: 36rem; }
+  .dk__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; margin-top: 0.4rem; }
+  .dk__go { min-height: 3.3rem; padding-inline: 1.35rem 1.2rem; font-size: 1.05rem; gap: 0.6rem; }
+  .dk__go:hover { background: var(--on-dark); border-color: var(--on-dark); color: var(--ink-fixed); }
+  .dk__follow { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--fg); font-weight: 500; text-decoration: none; padding-block: 0.6rem; border-bottom: 1px solid rgb(245 242 234 / 0.4); }
+  .dk__follow:hover { border-color: var(--accent); color: var(--accent); }
+  .dk__demo { font-size: 0.8rem; color: var(--fg-2); display: flex; gap: 0.5rem; align-items: center; }
+  .dk__demo a { color: inherit; text-decoration: underline; text-underline-offset: 2px; text-decoration-color: rgb(245 242 234 / 0.45); }
+  .dk .confirm { color: var(--fg-2); border-color: rgb(245 242 234 / 0.55); }
+  .dk :focus-visible { outline-color: var(--accent); }
+
+  .dk__cue { display: none; }
+  :global(html.motion) .dk__cue {
+    position: absolute; z-index: 1; right: var(--gut); bottom: clamp(2.5rem, 2rem + 3vh, 4.5rem);
+    display: grid; justify-items: center; gap: 0.6rem;
+    font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--fg-2);
+  }
+  .dk__cue i { width: 1px; height: 2.6rem; background: linear-gradient(var(--fg-2), transparent); transform-origin: 50% 0; }
+
+  @media (max-width: 699px) {
+    .dk__pin { padding-bottom: 1.6rem; }
+    .dk__title { font-size: clamp(2.1rem, 9.6vw, 2.6rem); }
+    .dk__body { gap: 0.8rem; }
+    .dk__lede { font-size: 0.98rem; }
+    .dk__go { flex: 1 1 100%; justify-content: center; }
+    .dk__demo { font-size: 0.74rem; }
+    :global(html.motion) .dk__cue { display: none; }
+    .dk__tag, .dk__tag:global(.is-left) { left: auto; right: 0; top: calc(100% + 8px); translate: none; }
+    .dk__note span { max-width: 12rem; font-size: 0.76rem; }
+  }
+
+  /* motion */
+  :global(html.motion) .dk__live i { animation: dk-ping 2s ease-out infinite; }
+  :global(html.motion) .dk__cue i { animation: dk-cue 2.2s cubic-bezier(0.6, 0, 0.2, 1) infinite; }
+  :global(html.motion) .dk__body > * { animation: dk-up 0.9s var(--ease) both; }
+  :global(html.motion) .dk__body > :nth-child(2) { animation-delay: 0.08s; }
+  :global(html.motion) .dk__body > :nth-child(3) { animation-delay: 0.18s; }
+  :global(html.motion) .dk__body > :nth-child(4) { animation-delay: 0.26s; }
+  :global(html.motion) .dk__body > :nth-child(5) { animation-delay: 0.34s; }
+  :global(.is-off) :is(.dk__live i, .dk__cue i) { animation-play-state: paused; }
+  @keyframes dk-ping { 0% { box-shadow: 0 0 0 0 rgb(255 75 58 / 0.6); } 70%, 100% { box-shadow: 0 0 0 8px rgb(255 75 58 / 0); } }
+  @keyframes dk-cue { 0% { transform: scaleY(0); opacity: 1; } 60% { transform: scaleY(1); opacity: 1; } 100% { transform: scaleY(1); opacity: 0; } }
+  @keyframes dk-up { from { opacity: 0; transform: translateY(16px); } }
+</style>

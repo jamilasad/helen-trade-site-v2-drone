@@ -24,7 +24,9 @@
   - Copy: the boxes are examples ("a few of the cargoes we clear"), no count anywhere.
   - Invitation and demo: a pulsing "Look inside" tag on the ceramic box (in the list, then on deck), a "Look inside" tag
     on every slot on hover and focus; early in the pinned stretch the scroll itself opens and shuts ceramic, then food.
-    Any click or key in the section ends the demo for the visit; the visitor's own box is never touched by it.
+    Any click or key in the section ends the demo for the visit; the visitor's own box is never touched by it. A box
+    the demo has up when it ends becomes the visitor's (so scrolling on puts it back; a finger scrolling the page is
+    not a click and the demo carries on).
   - Moving ship: the Codex wake (lab/wake-*) under her in the sea shader, streaming astern; the water flows past her;
     a wet line and a shadow round the hull.
   - Hand-in: the stowed ship glides and scales to exactly where the journey's ship is in its first frame (shipAtStart
@@ -96,7 +98,13 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
           <img class="su__hull" src="/images/drone/ship-1416.webp" width="1416" height="250" alt="" decoding="async" />
           {cells.map((cl, i) => <i class="su__cell" data-i={i} style={cl.style}></i>)}
         </div>
+        <!-- night: her running lights, outside her night grade (placed and moved with her by the script) -->
+        <div class="su__lights" data-su-lights>
+          <i class="su__nl su__nl--port"></i><i class="su__nl su__nl--stbd"></i><i class="su__nl su__nl--mast"></i>
+          <i class="su__nl su__nl--fore"></i><i class="su__nl su__nl--stern"></i><i class="su__nl su__nl--bridge"></i>
+        </div>
       </div>
+      <i class="su__nightv" aria-hidden="true"></i>
 
       <p class="su__cue" aria-hidden="true"><span class="su__led"></span><span data-su-cue>Load list · pick a box to look inside</span></p>
       <!-- round 5: the invitation on the hero box, and the journey's heading as a caption in the hand-in (both repeat
@@ -226,7 +234,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
        In screens (100svh each): a rest with the invitation; two boxes opened and shut again by the scroll itself
        (ceramic, then food: the client's own trades), the stowing, then the hand-in, where the stowed ship glides and
        scales to exactly where the journey's ship is in its first frame. Then WIN px where both frames are pinned and
-       the journey fades in over this one (drone.ts holds its t = 0 for those px). Without a journey to hand to, the
+       this one fades out over the journey's (drone.ts holds its t = 0 for those px). Without a journey to hand to, the
        last phase is round 4's sail-off. */
     const LEN = 4.15, WIN = 480;                                       // round 3d: 240 -> 480, a slower dissolve
     /* round 7 pacing for fast scrollers: the story never runs faster than PACE screens a second (a fling plays at story
@@ -271,6 +279,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       handin = motion && !journey.classList.contains('is-failed') && getComputedStyle(jsticky).position === 'sticky';
       root.classList.toggle('is-handin', handin);
       journey.classList.toggle('is-handin', handin);
+      journey.classList.toggle('is-under', handin);                  // round 7: its frame waits under this stage (CSS)
       root.style.setProperty('--su-win', handin ? `${WIN}px` : '0px');
       jbody.dataset.lead = handin ? String(WIN) : '';
       jbody.style.setProperty('--jlead', handin ? `${WIN}px` : '0px');
@@ -336,10 +345,9 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     let relC = { x: 0, y: 0 }, RELIEF4 = 0;                            // the journey's frame centre (stage px); a tug's lean
     let sceneWH = { w: 0, h: 0 };                                      // the journey's scene box (its night vignette)
     // the journey's night grade (drone.config NIGHT_FILTER), g of the way there
-    const NF = Object.fromEntries([...DC.NIGHT_FILTER.matchAll(/([a-z-]+)\(([-\d.]+)/g)].map((x) => [x[1], +x[2]]));
-    const nightAt = (g: number) => `brightness(${(1 + ((NF.brightness ?? 1) - 1) * g).toFixed(3)}) saturate(${(1 + ((NF.saturate ?? 1) - 1) * g).toFixed(3)}) contrast(${(1 + ((NF.contrast ?? 1) - 1) * g).toFixed(3)}) hue-rotate(${((NF['hue-rotate'] ?? 0) * g).toFixed(2)}deg)`;
-    let shipF = '';
-    const suList = $('.su__list');
+    /* night (dark theme): the sea, her hull and each box once it is stowed take the journey's NIGHT_FILTER (CSS,
+       --jnight) from the first frame; her running lights and a vignette on her are drawn ungraded over them */
+    const lights = $('[data-su-lights]'), nightV = $('.su__nightv');
     const lifeSeed = (id: string) => ACTORS.filter((a) => (SPR.items as Record<string, unknown>)[a.sprite]).findIndex((a) => a.sprite === id) * 1.7;
     const mk = (cls: string, css: string, tag = 'i') => { const e = document.createElement(tag); e.className = cls; e.style.cssText = css; return e; };
     const buildPort = () => {
@@ -451,10 +459,6 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       // journey has it), and its vignette round the box comes up over the berth (drone.ts: work, focus)
       const night = document.documentElement.dataset.theme === 'dark';
       port.focus.style.visibility = on && night ? 'visible' : 'hidden';
-      // round 3f: and at night she takes the journey's night grade as the port comes in (the journey grades the whole
-      // frame, her included: without it she dimmed at the hand-off)
-      const g = on && night ? smooth((berth - 0.1) / 0.7) : 0, gf = g > 0.002 ? nightAt(g) : '';
-      if (gf !== shipF) { ship.style.filter = gf; suList.style.filter = gf; shipF = gf; }   // her hull and the boxes on her deck
       if (on && geo[HERO] && (port.work || port.vign)) {
         const o = geo[HERO], [hx, hy] = onShip(mv.k * o.rx, mv.k * o.ry);
         if (port.work) {
@@ -505,6 +509,8 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       place();
       boxes.forEach((b) => { b.style.transform = ''; });
       ship.style.transform = '';
+      lights.style.cssText = `left:${ship.offsetLeft}px;top:${ship.offsetTop}px;width:${ship.offsetWidth}px;height:${ship.offsetHeight}px`;
+      nightV.style.width = `${(stage.clientWidth / 2).toFixed(1)}px`; nightV.style.height = `${(stage.clientHeight / 2).toFixed(1)}px`;
       const st = stage.getBoundingClientRect(), sr = ship.getBoundingClientRect();
       geo = cells.map((c, i) => {
         const d = c.getBoundingClientRect(), s = boxes[i].getBoundingClientRect();
@@ -564,6 +570,16 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
         ? `translate3d(${(mv.dx + ox).toFixed(1)}px,${(mv.dy + oy).toFixed(1)}px,0) rotate(${mv.r.toFixed(3)}deg) translate(${(-ox).toFixed(1)}px,${(-oy).toFixed(1)}px) scale(${mv.k.toFixed(5)})`
         : `translate3d(${mv.dx.toFixed(1)}px,${mv.dy.toFixed(1)}px,0) scale(${mv.k.toFixed(5)})`;
       berthing(onShip);
+      // night: her running lights ride with her and go out as she is made fast (the journey's berthed ship shows
+      // none); the vignette on her comes up once the yard has handed over and gives way to the journey's own (on your
+      // box) through the berth
+      lights.style.transform = ship.style.transform;
+      lights.style.opacity = (1 - smooth((berth - 0.55) / 0.4)).toFixed(3);
+      {
+        const [vx, vy] = onShip(ox, oy), W2 = stage.clientWidth, H2 = stage.clientHeight;
+        nightV.style.transform = `translate3d(${(vx - W2).toFixed(1)}px,${(vy - H2).toFixed(1)}px,0) scale(4)`;
+        nightV.style.opacity = (smooth((u - 0.04) / 0.3) * (1 - smooth((berth - 0.2) / 0.7))).toFixed(3);
+      }
       if (root.classList.contains('is-sail') !== g > 0) { root.classList.toggle('is-sail', g > 0); $('.su__list').inert = g > 0; }
       // the boxes: each from its slot to its cell on deck (wherever the ship now is), roof on as it goes
       const q = motion ? (v - STOW[0]) / (STOW[1] - STOW[0]) : 2;
@@ -628,7 +644,16 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       else { show(want, true); hold = { i: want, b: wb, until: performance.now() + OPEN + DWELL }; }
       invite();
     };
-    root.addEventListener('click', (e) => { if (e.isTrusted) { took = true; setTimeout(invite, 0); } }, true);
+    /* the demo ending with one of its boxes up hands that box to the visitor: from then on it goes back as theirs does
+       (scroll on, click off, Esc), never left open with nothing to shut it, and so too after Back from its "Ask about"
+       link. A click on its own slot keeps it the same way (the slot's handler, below). */
+    const keep = () => { if (open >= 0 && byDemo) { byDemo = false; hold = null; y0 = scrollY; } };
+    root.addEventListener('click', (e) => {
+      if (!e.isTrusted) return;
+      took = true;
+      if (open >= 0 && !tks[open].contains(e.target as Node)) keep();
+      setTimeout(invite, 0);
+    }, true);
 
     /* ---------------------------------------------------------------- the sea: its own renderer (src/scripts/lab/sea.ts)
        The water flows past her (the camera drifts with her, so she is under way even while she holds still on
@@ -688,6 +713,22 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       wake.src = `/images/lab/wake-${phone.matches ? 1024 : 1536}.webp`;
     }
 
+    /* ---------------------------------------------------------------- the hand-in dissolve
+       round 7 (the blink): the journey's frame used to stay hidden until the dissolve and then fade in over this stage.
+       The browser only rasterises a layer once it is visible, so the first frames of the fade had to paint the whole
+       journey at once (measured: 250-650 ms frozen at the start of the fade, then a jump). Now its frame waits under
+       this stage, drawn and up to date from the berth on (.journey.is-under, CSS), and this stage fades out over it at
+       the story's pace. Same picture (A over B fading out == B over A fading in), nothing cold at the hand-in. */
+    let fadeO = -1;
+    const fadeOut = () => {
+      const o = hand ? 1 - smooth(((u - LEN) * unit) / WIN) : 1, k = o > 0.999 ? 1 : o < 0.002 ? 0 : +o.toFixed(3);
+      if (k === fadeO) return;
+      fadeO = k;
+      stage.style.opacity = k === 1 ? '' : String(k);
+      stage.style.visibility = k === 0 ? 'hidden' : '';             // gone: stops compositing
+      root.classList.toggle('is-out', k < 1);                        // fading: clicks go to the journey
+    };
+
     /* ---------------------------------------------------------------- the lift: state */
     const cams = bxs.map((b) => b.querySelector<HTMLElement>('.bx__cam')!);
     const heads = bxs.map((b) => b.querySelector<HTMLElement>('.bx__t')!);
@@ -727,12 +768,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
         render();
         if (portOn && life) life(0, wallNow, lifeCtx);
         demo();
-        // the journey's frame fades in with the scroll (drone.ts); held back to the story's pace when it lags
-        if (jsticky) {
-          const raw = smooth(((uT - LEN) * unit) / WIN), paced = smooth(((u - LEN) * unit) / WIN);
-          const f = hand && raw > 0.001 ? Math.min(1, paced / raw) : 1, fs = f < 0.999 ? `opacity(${f.toFixed(3)})` : '';
-          if (jsticky.style.filter !== fs) jsticky.style.filter = fs;
-        }
+        fadeOut();
         drift += dt * 80 * speed;                                     // world px: the water streams past her
         drawSea(now / 1000);
         if (open >= 0) {                                             // open, the whole box floats a little: box and goods as one
@@ -776,7 +812,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     (window as unknown as { __stow?: () => object }).__stow = () => {
       buildPort();
       uT = Math.max(0, Math.min(LEN + WIN / unit, (stageTop - track.getBoundingClientRect().top) / unit)); u = uT;
-      wallNow = performance.now() / 1000; last = -1; render(); if (portOn && life) life(0, wallNow, lifeCtx); demo(); drawSea(wallNow);
+      wallNow = performance.now() / 1000; last = -1; render(); if (portOn && life) life(0, wallNow, lifeCtx); demo(); drawSea(wallNow); fadeOut();
       return { u, open, byDemo, took, handin, hand, mv, shipBox, berth, pcam };
     };
     /* ---------------------------------------------------------------- the lift: a picked box comes off as a 3D container */
@@ -1011,10 +1047,11 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     stage.addEventListener('touchend', (e) => {
       if (!sOk || open < 0) return;
       sOk = false;
-      took = true;
       const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-      if (Math.abs(dx) > 50 && Math.abs(dx) > 1.4 * Math.abs(dy)) browse((open + (dx < 0 ? 1 : N - 1)) % N, dx < 0 ? 1 : -1);
-      else if (!sIn && dy > 60 && dy > 1.4 * Math.abs(dx)) hide();
+      if (Math.abs(dx) > 50 && Math.abs(dx) > 1.4 * Math.abs(dy)) { took = true; browse((open + (dx < 0 ? 1 : N - 1)) % N, dx < 0 ? 1 : -1); }
+      else if (!sIn && dy > 60 && dy > 1.4 * Math.abs(dx)) { took = true; hide(); }
+      // anything else is the page scrolling under a finger (the demo carries on and shuts its box) or a tap (its click
+      // follows and ends the demo above)
     }, { passive: true });
     /* scrolling on puts it back, so the page never feels stuck (unpinned, the stage scrolls with the page: only after
        half a screen, so the box can first be scrolled fully into view). Not a demo box: the scroll itself shuts those. */
@@ -1050,7 +1087,33 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
   :global(.su.is-gl) .su__gl { opacity: 1; }
   /* the band's night gives way to daylight water over the first fifth of the stage */
   .su__sea::after { content: ''; position: absolute; inset: 0; background: linear-gradient(var(--band), rgb(14 22 40 / 0.5) 12%, rgb(14 22 40 / 0.12) 30%, rgb(14 22 40 / 0) 46%); }
-  :global([data-theme='dark']) .su__sea { filter: brightness(0.52) saturate(0.85); }
+  /* night: the journey's own grade (drone.config NIGHT_FILTER, --jnight from Journey.astro) on the sea, her hull and
+     every stowed box, from the first frame, so the berth ends on the journey's night frame. PartnersVisit reads the
+     computed filters of .su__sea/.su__gl and [data-su-ship] for its last frame: keep the grade there. */
+  :global([data-theme='dark']) .su__sea, :global([data-theme='dark']) .su__ship { filter: var(--jnight, brightness(0.42) saturate(0.75) contrast(1.08) hue-rotate(-12deg)); }
+  /* the boxes still in the load list stay readable (a lighter grade); stowed, they take hers */
+  :global([data-theme='dark']) .su__box { filter: brightness(0.74) saturate(0.85) hue-rotate(-6deg); transition: filter 0.6s, box-shadow 0.4s; }
+  :global([data-theme='dark']) .su__tk.is-away .su__box { filter: var(--jnight, brightness(0.42) saturate(0.75) contrast(1.08) hue-rotate(-12deg)); }
+  :global([data-theme='dark']) .su__tk:not(.is-away):is(:hover, :focus-visible) .su__box { filter: brightness(0.95) saturate(0.95); }
+  /* her running lights (night only): red to port, green to starboard at the bridge wings, white masthead, forward
+     and stern lights, the bridge windows lit; a little of each light on the water beside her. Shares of ship-1416. */
+  .su__lights { position: absolute; display: none; transform-origin: 0 0; will-change: transform; pointer-events: none; }
+  :global(html.motion[data-theme='dark']) .su__lights { display: block; }
+  .su__nl { position: absolute; width: 0.42%; aspect-ratio: 1; border-radius: 50%; translate: -50% -50%; background: #fffbea; box-shadow: 0 0 2px 1px rgb(255 248 225 / 0.9), 0 0 9px 3px rgb(255 238 200 / 0.45); }
+  .su__nl--port { left: 13.4%; top: 9%; background: #ffd6cf; box-shadow: 0 0 2px 1px rgb(255 70 55 / 0.95), 0 0 10px 4px rgb(255 50 40 / 0.55); }
+  .su__nl--stbd { left: 13.4%; top: 91%; background: #d9ffe6; box-shadow: 0 0 2px 1px rgb(50 255 140 / 0.95), 0 0 10px 4px rgb(30 230 120 / 0.5); }
+  .su__nl--port::after, .su__nl--stbd::after { content: ''; position: absolute; left: 50%; width: 1600%; height: 900%; translate: -50% 0; border-radius: 50%; }
+  .su__nl--port::after { bottom: 60%; background: radial-gradient(closest-side, rgb(255 60 45 / 0.22), rgb(255 60 45 / 0)); }
+  .su__nl--stbd::after { top: 60%; background: radial-gradient(closest-side, rgb(40 240 130 / 0.2), rgb(40 240 130 / 0)); }
+  .su__nl--mast { left: 10.2%; top: 50%; }
+  .su__nl--fore { left: 96.2%; top: 50%; }
+  .su__nl--stern { left: 0.5%; top: 50%; }
+  .su__nl--bridge { left: 10%; top: 62.6%; width: 3.3%; aspect-ratio: auto; height: 3.8%; translate: 0 0; border-radius: 1px; background: rgb(255 214 150 / 0.55); box-shadow: 0 0 6px 2px rgb(255 200 120 / 0.35); }
+  /* night: everything away from her a little darker (the journey's .jfocus, centred on her; it hands over to the
+     journey's own, on your box, through the berth). Sized and moved by the script. */
+  .su__nightv { position: absolute; left: 0; top: 0; z-index: 1; display: none; opacity: 0; pointer-events: none; transform-origin: 0 0; will-change: transform, opacity;
+    background: radial-gradient(circle closest-side, rgb(3 9 8 / 0) 26%, rgb(3 9 8 / 0.3) 58%, rgb(3 9 8 / 0.55) 100%); }
+  :global(html.motion[data-theme='dark']) .su__nightv { display: block; }
 
   /* ---------------------------------------------------------------- the load list: painted slots, each a button */
   .su__list { --cols: 2; --rows: 8;
@@ -1127,6 +1190,11 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
   .su__jh { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; text-wrap: balance; }
   /* the berth (hand-in): the journey's port, land only, under the ship; its cranes over her; the tugs on the water */
   .su :global(.su__port), .su :global(.su__tugs) { position: absolute; left: 0; top: 0; width: 0; height: 0; transform-origin: 0 0; pointer-events: none; visibility: hidden; }
+  /* round 7, the hand-in: the journey's frame waits under this stage, drawn (drone.ts would keep it hidden until the
+     dissolve, so its first frame had to be painted mid-fade: the blink), and this stage fades out over it */
+  :global(html.motion) :global(.su.is-handin) .su__stage { z-index: 1; }
+  :global(html.motion .journey.is-under .journey__sticky) { z-index: 0; opacity: 1 !important; visibility: visible !important; }
+  :global(.su.is-out) .su__stage { pointer-events: none; }
   .su :global(.su__port) { z-index: 0; will-change: transform; }
   .su :global(.su__port--top) { z-index: 2; }
   .su :global(.su__tugs) { z-index: 1; visibility: visible; }
@@ -1275,6 +1343,10 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
   .f__in--end::before { inset: auto; left: 50%; top: 50%; width: var(--B); height: var(--H); background-image: url(/images/lab/interior/front.webp); transform: translate(-50%, -50%) rotate(-90deg); }
   .bx__e--r .f__in--end::before { background-image: url(/images/lab/interior/doors.webp); transform: translate(-50%, -50%) rotate(90deg); }
   .bx.is-light .f__in::before { filter: var(--tint) brightness(1.02) saturate(0.92); }
+  /* night: the lifted box is lit by the drone, a little dimmer than by day (a filter on the 3D box itself would flatten
+     it, so its painted faces take it) */
+  :global([data-theme='dark']) .bx .f__in::before, :global([data-theme='dark'] .su.is-js) .f__out { filter: var(--tint) brightness(0.72) saturate(0.88); }
+  :global([data-theme='dark'] .su.is-js) .bx__ph img { filter: brightness(0.72) saturate(0.88) drop-shadow(calc(var(--L) * 0.005) calc(var(--L) * 0.008) calc(var(--L) * 0.006) rgb(35 16 0 / 0.42)); }
   /* the floor keeps its children in 3D: no overflow clip and no isolation here (either would flatten the goods on to it).
      Unpainted plywood, never tinted. */
   :global(.su.is-js) .f__in--floor { overflow: visible; isolation: auto; padding: 0; transform-style: preserve-3d; box-shadow: inset 0 0 0 2px rgb(0 0 0 / 0.45), inset 0 0 calc(var(--L) * 0.04) rgb(40 20 0 / 0.5);

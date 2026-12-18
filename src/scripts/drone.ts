@@ -8,6 +8,7 @@
 import * as C from '../data/drone.config';
 import type { DroneSea } from './seadrone';
 import { createLife } from './dronelife';
+import { TRUCK_LIGHTS, TRUCK_LIGHTS_BG } from './trucklights';
 import { TAIL, ZOOM, DRIVE_T, DRIVE, STRIP, ROAD_START, ROAD_COPIES, ROAD_SUN, roadFrame, journeyCam } from './handoff';
 import { createSky } from './dronesky';
 
@@ -316,9 +317,14 @@ export function initDrone() {
     for (const l of C.LAMPS) if (l.wall) objs.appendChild(el('i', 'jwallpack', `left:${l.x - 5}px;top:${C.GEN.dock.edgeY - 84}px;${box(10, 3)}`));
     const beams = el('i', 'jbeams', box(C.HEADLIGHTS.len, C.HEADLIGHTS.wid));
     lampCam.appendChild(beams);
-    /* night focus: a cool work light on your container (the crane's, then the trailer's), and a soft darkening of the
-       frame away from it, so the eye finds the action among the lamps */
-    const WORK = { w: 230, h: 130 };
+    // the lorry's own lights at night: tail, side marker and cab clearance lights (trucklights.ts, shared with services)
+    const TL = TRUCK_LIGHTS;
+    const tlights = el('i', 'jtruckl', `${box(TL.w + 2 * TL.pad, TL.h + 2 * TL.pad)};background:${TRUCK_LIGHTS_BG}`);
+    lampCam.appendChild(tlights);
+    /* night focus: the crane's floodlight on your container while it is handled under the crane (a soft-edged
+       rectangle of cool light, not a halo; it stays at the crane when the truck pulls away), and a soft darkening of
+       the frame away from the action, so the eye finds it among the lamps */
+    const WORK = { w: 190, h: 70 };
     const work = el('i', 'jwork', box(WORK.w, WORK.h));
     lampCam.appendChild(work);
     const focus = el('div', 'jfocus');
@@ -481,8 +487,9 @@ export function initDrone() {
       }
       // night focus follows the container; it gives way in the tail, where the services road takes over
       const night = html.dataset.theme === 'dark';
-      put(work, at(s.cx - WORK.w / 2, s.cy - WORK.h / 2));
-      { const wo = night ? (1 - open).toFixed(3) : ''; if (work.style.opacity !== wo) work.style.opacity = wo; }
+      const handled = 1 - smooth((Math.abs(s.cx - C.CRANE_X) - 30) / 150);         // under the crane's lights
+      put(work, at(C.CRANE_X - WORK.w / 2, s.cy - WORK.h / 2));
+      { const wo = night ? ((1 - open) * handled).toFixed(3) : ''; if (work.style.opacity !== wo) work.style.opacity = wo; }
       op(focus, night ? 1 - open : 0);
       if (night) put(focus, `translate3d(${f2(tx + s.cx * z - W)}px,${f2(ty + s.cy * z - H)}px,0) scale(4)`);
       // shadows fall on whatever is below: the ship's container tiers, the trailer deck or the quay
@@ -512,6 +519,7 @@ export function initDrone() {
 
       // headlights (night only, CSS hides them by day)
       put(beams, at(kx + P.truck.front.x, ky + P.truck.front.y - C.HEADLIGHTS.wid / 2));
+      put(tlights, at(kx + tdx - TL.pad, ky + tdy - TL.pad));
 
       // street lights: the top of the post and the luminaire lean out from the frame centre like everything tall
       {

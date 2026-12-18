@@ -1,0 +1,221 @@
+---
+/*
+  Hero lab, variant 4: "Shutter" (the speed story).
+  A 30-second exposure at blue hour on the road outside Chattogram port: cranes and stacks behind the fence, and the
+  trucks gone to light, streaks of white, amber and red running out of the frame. On load the exposure "opens": the
+  empty road fills with trails from left to right, and then light keeps pulsing along them, outbound, like traffic
+  leaving the gate. Scroll faster and the traffic runs faster. The headline is the claim: fast enough to blur.
+  Art (one Codex image, art-src/lab/hero/shutter.png), split three ways so the trails can live:
+    shutter-base     the photograph with the trails painted out (a vertical minimum filter across the road band)
+    shutter-trails   only the light (photograph minus base, black elsewhere), added back with plus-lighter
+    shutter-pulse-*  white comets on black, one per lane, tileable: multiplied with the trails they become brighter
+                     packets of the trails' own colours, slid along with a transform (compositor only)
+  Modes: html.motion runs the reveal and the pulses; without motion it is the still photograph.
+  Figures are illustrative or from Helen's own records (demo); all need Helen's OK.
+*/
+import anekStd from '@fontsource-variable/anek-latin/files/anek-latin-latin-standard-normal.woff2?url';
+const arrow = '<svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 10h13M11 4.5 16.5 10 11 15.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const down = '<svg viewBox="0 0 20 20" width="16" height="16" aria-hidden="true"><path d="M10 3v13M4.5 11 10 16.5 15.5 11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const I = '/images/lab/hero/';
+const face = `@font-face{font-family:'Anek Lab';font-style:normal;font-display:swap;font-weight:100 800;font-stretch:75% 125%;src:url(${anekStd}) format('woff2-variations');}`;
+---
+<style is:inline set:html={face}></style>
+<section class="st" id="top" aria-labelledby="st-title" data-pause>
+  <div class="st__pin">
+    <div class="st__scene" aria-hidden="true">
+      <div class="st__box">
+        <picture>
+          <source type="image/avif" srcset={`${I}shutter-base-768.avif 768w, ${I}shutter-base-1024.avif 1024w, ${I}shutter-base-1536.avif 1536w`} sizes="(max-width: 699px) 220vw, 100vw" />
+          <img class="st__img" src={`${I}shutter-base-1536.webp`} srcset={`${I}shutter-base-768.webp 768w, ${I}shutter-base-1024.webp 1024w, ${I}shutter-base-1536.webp 1536w`} sizes="(max-width: 699px) 220vw, 100vw" alt="" width="1536" height="1024" fetchpriority="high" decoding="async" />
+        </picture>
+        <div class="st__expo">
+          <img class="st__img" src={`${I}shutter-trails-1536.webp`} srcset={`${I}shutter-trails-768.webp 768w, ${I}shutter-trails-1536.webp 1536w`} sizes="(max-width: 699px) 220vw, 100vw" alt="" width="1536" height="1024" decoding="async" />
+          <div class="st__flow st__add">
+            <img class="st__img" src={`${I}shutter-trails-1536.webp`} srcset={`${I}shutter-trails-768.webp 768w, ${I}shutter-trails-1536.webp 1536w`} sizes="(max-width: 699px) 220vw, 100vw" alt="" width="1536" height="1024" decoding="async" />
+            <div class="st__pulse st__pulse--a"></div>
+          </div>
+          <div class="st__flow st__add">
+            <img class="st__img" src={`${I}shutter-trails-1536.webp`} srcset={`${I}shutter-trails-768.webp 768w, ${I}shutter-trails-1536.webp 1536w`} sizes="(max-width: 699px) 220vw, 100vw" alt="" width="1536" height="1024" decoding="async" />
+            <div class="st__pulse st__pulse--b"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="st__veil" aria-hidden="true"></div>
+
+    <div class="st__body">
+      <p class="st__eyebrow"><span class="st__rec" aria-hidden="true"></span>Chattogram port road · 18:42 · a 30-second exposure</p>
+      <h1 id="st-title" class="st__title">Fast enough <span class="st__line">to <span class="st__blur" data-t="blur.">blur.</span></span></h1>
+      <p class="st__lede">One of Bangladesh’s largest C&amp;F agents. Your container cleared and out of the gate in 3–4 days, on a fixed fee we quote before your ship berths.</p>
+      <div class="st__cta">
+        <a class="btn btn--signal st__go" href="/contact/">Get a fixed quote <Fragment set:html={arrow} /></a>
+        <a class="st__follow" href="#journey"><Fragment set:html={down} /> Follow a container</a>
+      </div>
+    </div>
+
+    <div class="st__exif">
+      <dl class="st__stats">
+        <div><dt>Port to your gate</dt><dd>3–4<small> days</small></dd></div>
+        <div><dt>Our fee</dt><dd>Fixed<small>, up front</small></dd></div>
+        <div><dt>Bills of entry a year</dt><dd>2,000<small>+</small></dd></div>
+      </dl>
+      <p class="st__meta" aria-hidden="true"><span>ƒ/11</span><span>30 s</span><span>ISO 100</span><span class="confirm">demo</span></p>
+    </div>
+  </div>
+</section>
+
+<script>
+  import { motion } from './scrub';
+  const root = document.querySelector<HTMLElement>('.st');
+  if (root) {
+    const scene = root.querySelector<HTMLElement>('.st__scene')!;
+    const box = root.querySelector<HTMLElement>('.st__box')!;
+    root.style.setProperty('--above', `${Math.max(0, Math.round(root.getBoundingClientRect().top + scrollY))}px`);
+    // the photograph's cover box: every layer shares it, so the trails stay on the road at any screen shape
+    const R = 1536 / 1024;
+    const layout = () => {
+      const W = scene.clientWidth, H = scene.clientHeight, phone = W < 700;
+      let bw = W, bh = W / R;
+      if (bh < H) { bh = H; bw = H * R; }
+      const ox = phone ? 0.74 : 0.5, oy = phone ? 0.5 : 0.42;
+      box.style.cssText = `width:${bw}px;height:${bh}px;left:${(W - bw) * ox}px;top:${(H - bh) * oy}px`;
+    };
+    layout();
+    new ResizeObserver(layout).observe(scene);
+    new IntersectionObserver((es) => root.classList.toggle('is-off', !es[0].isIntersecting)).observe(root);
+
+    if (motion()) {
+      // scroll faster and the traffic runs faster: scroll speed sets the pulses' playback rate, easing back to 1
+      const pulses = [...root.querySelectorAll<HTMLElement>('.st__pulse')];
+      let rate = 1, target = 1, lastY = scrollY, lastT = performance.now(), raf = 0;
+      const tick = () => {
+        raf = 0;
+        rate += (target - rate) * 0.12;
+        target += (1 - target) * 0.06;
+        pulses.forEach((p) => p.getAnimations().forEach((a) => (a.playbackRate = rate)));
+        if (Math.abs(rate - 1) > 0.01 || Math.abs(target - 1) > 0.01) raf = requestAnimationFrame(tick);
+      };
+      addEventListener('scroll', () => {
+        const now = performance.now(), dt = Math.max(16, now - lastT);
+        const v = Math.abs(scrollY - lastY) / dt; // px per ms
+        lastY = scrollY; lastT = now;
+        if (root.classList.contains('is-off')) return;
+        target = Math.max(target, Math.min(6, 1 + v * 2.2));
+        if (!raf) raf = requestAnimationFrame(tick);
+      }, { passive: true });
+    }
+  }
+</script>
+
+<style>
+  .st {
+    --accent: #F7B544;
+    --fg: var(--on-dark);
+    --fg-2: #CAD3DE;
+    position: relative; z-index: 1; color: var(--fg); background: #0C1A33;
+  }
+  .st__pin {
+    /* --above: whatever sits above the hero at load (the prototype's draft-copy banner), so the hero fills the rest */
+    position: relative; height: max(40rem, calc(100svh - var(--above, 0px))); overflow: clip;
+    display: grid; grid-template-rows: auto 1fr auto;
+    padding-inline: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
+    /* the bottom clears the proof strip's curved top, which rises --hull into the hero */
+    padding-block: calc(var(--header-h) + clamp(1.5rem, 4vh, 3.5rem)) calc(clamp(0.75rem, 2vh, 1.5rem) + var(--hull, 3rem));
+  }
+  .st__scene { position: absolute; inset: 0; overflow: hidden; }
+  .st__box { position: absolute; inset: 0; }
+  .st__box picture, .st__img { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  /* light adds: the trails, and the pulses (trails x comets) added to them, go on top of the trail-less photograph.
+     The blend sits on .st__expo itself, because its clip-path makes it a group of its own. */
+  .st__expo, .st__add { position: absolute; inset: 0; mix-blend-mode: screen; mix-blend-mode: plus-lighter; }
+  .st__flow { overflow: hidden; isolation: isolate; filter: brightness(1.35); }
+  /* with motion the still trails sit a little lower, so the moving packets of light read clearly over them */
+  :global(html.motion) .st__expo > .st__img { opacity: 0.8; }
+  .st__flow + .st__flow { filter: brightness(1.2) blur(2.5px); }
+  .st__pulse {
+    position: absolute; top: 0; left: 0; width: 200%; height: 100%;
+    background: url('/images/lab/hero/shutter-pulse-a.webp') repeat-x 0 0 / 50% 100%;
+    mix-blend-mode: multiply; will-change: transform;
+  }
+  .st__pulse--b { background-image: url('/images/lab/hero/shutter-pulse-b.webp'); width: 300%; background-size: 33.3334% 100%; }
+  :global(html:not(.motion)) .st__flow { display: none; }
+  :global(html.motion) .st__pulse--a { animation: st-flow-a 2.9s linear infinite; }
+  :global(html.motion) .st__pulse--b { animation: st-flow-b 4.6s linear infinite; }
+  .st:global(.is-off) .st__pulse { animation-play-state: paused; }
+  @keyframes st-flow-a { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+  @keyframes st-flow-b { from { transform: translateX(-66.6667%); } to { transform: translateX(-33.3333%); } }
+  /* the exposure opens: trails sweep in from the left on load */
+  :global(html.motion) .st__expo { animation: st-expo 1.9s cubic-bezier(.55, .05, .25, 1) 0.25s both; }
+  @keyframes st-expo { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
+
+  .st__veil {
+    position: absolute; inset: 0; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgb(6 12 28 / 0.55) 0%, rgb(6 12 28 / 0.1) 14%, transparent 22%),
+      linear-gradient(100deg, rgb(6 12 28 / 0.5) 0%, rgb(6 12 28 / 0.2) 38%, transparent 55%),
+      linear-gradient(0deg, rgb(4 8 16 / 0.78) 0%, rgb(4 8 16 / 0.3) 14%, transparent 22%);
+  }
+
+  .st__body { position: relative; z-index: 1; display: grid; gap: 1rem; justify-items: start; max-width: 44rem; align-self: start; }
+  .st__eyebrow { display: flex; align-items: center; gap: 0.6rem; font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--fg-2); }
+  .st__rec { width: 8px; height: 8px; border-radius: 50%; background: #FF4D3D; box-shadow: 0 0 10px #FF4D3D; }
+  :global(html.motion) .st__rec { animation: st-rec 1.6s ease-in-out infinite; }
+  .st:global(.is-off) .st__rec { animation-play-state: paused; }
+  @keyframes st-rec { 50% { opacity: 0.25; } }
+  .st__title {
+    font-family: 'Anek Lab', var(--font-sans); font-stretch: 80%; font-weight: 600;
+    font-size: clamp(3.1rem, 1.1rem + 5.9vw, 7rem); line-height: 0.88; letter-spacing: -0.035em;
+    text-shadow: 0 2px 40px rgb(0 0 0 / 0.35);
+  }
+  .st__line { display: block; }
+  /* "blur.": the word leaves a motion-blur streak behind it, the way a truck does in the photograph */
+  .st__blur { position: relative; display: inline-block; color: var(--accent); isolation: isolate; }
+  .st__blur::before {
+    content: attr(data-t); position: absolute; left: 0; top: 0; z-index: -1; color: var(--accent);
+    transform-origin: 100% 50%; transform: scaleX(1.55); filter: blur(7px); opacity: 0.45;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%);
+  }
+  :global(html.motion) .st__blur { animation: st-zoom 1.25s cubic-bezier(.16, 1, .3, 1) 0.5s both; }
+  :global(html.motion) .st__blur::before { animation: st-streak 1.6s cubic-bezier(.16, 1, .3, 1) 0.5s both; }
+  @keyframes st-zoom { from { transform: translateX(-1.6em); font-stretch: 125%; opacity: 0; } 30% { opacity: 1; } }
+  @keyframes st-streak { from { transform: scaleX(4); opacity: 0.8; } }
+  .st__lede { font-size: clamp(1rem, 0.95rem + 0.3vw, 1.15rem); line-height: 1.45; color: var(--fg-2); max-width: 31rem; }
+  .st__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem 1.4rem; }
+  .st__go { min-height: 3.2rem; padding-inline: 1.3rem 1.15rem; gap: 0.6rem; font-size: 1.02rem; }
+  .st__go:hover { background: var(--on-dark); border-color: var(--on-dark); color: var(--ink-fixed); }
+  .st__follow { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--fg); font-weight: 500; text-decoration: none; padding-block: 0.55rem; border-bottom: 1px solid rgb(245 242 234 / 0.4); }
+  .st__follow:hover { color: var(--accent); border-color: var(--accent); }
+  .st :focus-visible { outline-color: var(--accent); }
+
+  /* the bottom strip, like a camera's readout */
+  .st__exif { position: relative; z-index: 1; grid-row: 3; display: flex; align-items: end; justify-content: space-between; gap: 2rem; padding-top: 1rem; border-top: 1px solid rgb(245 242 234 / 0.22); }
+  .st__stats { display: flex; gap: clamp(1.5rem, 4vw, 4.5rem); margin: 0; }
+  .st__stats div { display: grid; gap: 0.15rem; }
+  .st__stats dt { order: 2; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.07em; text-transform: uppercase; color: var(--fg-2); }
+  .st__stats dd { order: 1; margin: 0; font-family: 'Anek Lab', var(--font-sans); font-stretch: 80%; font-size: clamp(1.9rem, 1.2rem + 1.9vw, 3.1rem); font-weight: 600; line-height: 0.95; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+  .st__stats small { font-size: 0.55em; font-weight: 500; color: var(--fg-2); letter-spacing: -0.01em; }
+  .st__meta { display: flex; gap: 1rem; align-items: center; font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.06em; color: var(--fg-2); white-space: nowrap; }
+  .st .confirm { color: var(--fg-2); border-color: rgb(245 242 234 / 0.5); }
+
+  @media (max-width: 699px) {
+    .st__pin { padding-top: calc(var(--header-h) + 1rem); }
+    .st__exif { padding-top: 0.75rem; }
+    .st__eyebrow { font-size: 0.62rem; }
+    .st__title { font-size: clamp(2.7rem, 13vw, 3.6rem); }
+    .st__lede { font-size: 0.96rem; }
+    .st__go { flex: 1 1 auto; justify-content: center; }
+    .st__exif { display: block; }
+    .st__stats { justify-content: space-between; gap: 0.8rem; }
+    .st__stats dd { font-size: 1.65rem; }
+    .st__stats dt { font-size: 0.56rem; letter-spacing: 0.04em; }
+    .st__meta { display: none; }
+    .st__veil { background: linear-gradient(180deg, rgb(6 12 28 / 0.6) 0%, rgb(6 12 28 / 0.35) 45%, transparent 60%), linear-gradient(0deg, rgb(4 8 16 / 0.85) 0%, rgb(4 8 16 / 0.3) 16%, transparent 24%); }
+  }
+
+  :global(html.motion) .st__body > *:not(.st__title), :global(html.motion) .st__exif { animation: st-up 0.9s var(--ease) both; }
+  :global(html.motion) .st__body > :nth-child(3) { animation-delay: 0.2s; }
+  :global(html.motion) .st__body > :nth-child(4) { animation-delay: 0.3s; }
+  :global(html.motion) .st__exif { animation-delay: 1.4s; }
+  :global(html.motion) .st__title { animation: st-up 0.9s var(--ease) 0.08s both; }
+  @keyframes st-up { from { opacity: 0; transform: translateY(16px); } }
+</style>

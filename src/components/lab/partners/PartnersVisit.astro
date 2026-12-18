@@ -101,6 +101,17 @@ const named = clients.filter((c) => !c.more);
        the yard's spacing. In the flight it slides apart into her bays (ship-1416: bays centred on BAYX, rows on
        ROWY, a box 110 x 22 px) and becomes her deck cargo; the top tier wears the colours of her own boxes, grey on
        the sixteen product slots. */
+    /* round 3h: her running lights at night, StowUnfold's .su__nl (positions as shares of the ship-1416 box; halos in
+       its layout px); RUN: the two patches they are painted on, in sprite px [x0, y0, x1, y1] */
+    type NL = { x: number; y: number; w?: number; h?: number; bg: string; sh: [number, number, string][]; pool?: [string, number, 1 | -1] };
+    const NL_W: [number, number, string][] = [[2, 1, 'rgba(255,248,225,0.9)'], [9, 3, 'rgba(255,238,200,0.45)']];
+    const NLS: NL[] = [
+      { x: 0.134, y: 0.09, bg: '#ffd6cf', sh: [[2, 1, 'rgba(255,70,55,0.95)'], [10, 4, 'rgba(255,50,40,0.55)']], pool: ['255,60,45', 0.22, -1] },
+      { x: 0.134, y: 0.91, bg: '#d9ffe6', sh: [[2, 1, 'rgba(50,255,140,0.95)'], [10, 4, 'rgba(30,230,120,0.5)']], pool: ['40,240,130', 0.2, 1] },
+      { x: 0.102, y: 0.5, bg: '#fffbea', sh: NL_W }, { x: 0.962, y: 0.5, bg: '#fffbea', sh: NL_W }, { x: 0.005, y: 0.5, bg: '#fffbea', sh: NL_W },
+      { x: 0.1, y: 0.626, w: 0.033, h: 0.038, bg: 'rgba(255,214,150,0.55)', sh: [[6, 2, 'rgba(255,200,120,0.35)']] },
+    ];
+    const RUN = { a: [-48, -56, 248, 306], f: [1312, 75, 1412, 175] } as const;
     const SK = L / 110, BAYX = [283, 435, 587, 739, 891, 1043], ROWY = (r: number) => 39.5 + 24.2 * r;
     const CJ = 3;                                  // the far block's columns CJ..CJ+7 on the quay side, bays 1-6
     const CL = { cx: -LY / 2, cz: -(Z2 + (CJ + 3.5) * CP) - W / 2, w: 6 * PITCH - G, tiers: 3 };
@@ -242,7 +253,9 @@ const named = clients.filter((c) => !c.more);
     }
     /* trucks (the journey's tractor and chassis, front to the right), some with a box on */
     const TRK = { w: 401, h: 81 };
+    const trucks: [number, number, 1 | -1][] = [];
     const truck = (x: number, z: number, dir: 1 | -1, load: string | null) => {
+      trucks.push([x, z, dir]);
       const o: V3 = dir > 0 ? [x - TRK.w / 2, -1.2, z - TRK.h / 2] : [x + TRK.w / 2, -1.2, z + TRK.h / 2];
       quad('truck', o, [dir * TRK.w, 0, 0], [0, 0, dir * TRK.h], 1, [1, 1], true);
       if (load) {
@@ -299,12 +312,67 @@ const named = clients.filter((c) => !c.more);
     const OX0 = -5800, OX1 = 3400, OZ0 = ZQ, OZ1 = ZFAR + 500;
     quad('shade', [OX0, -0.6, OZ0], [OX1 - OX0, 0, 0], [0, 0, OZ1 - OZ0], 1, [1, 1], true);
     quad('sea', [-12000, YW, ZQ - 9000], [22000, 0, 0], [0, 0, 9000], 1, [22000 / 4800, 9000 / 3200]);
+
+    /* ================================================================ night (dark theme): the yard under its lamps
+       Every lamp lights a pool on one light map over the ground (the shader samples it at each surface's x, z: walls
+       and roofs near a lamp are lit as the ground under it is); the lamps themselves glow. Geometry with an 'n-'
+       texture is drawn only at night, and nothing here draws from the layout's random streams (the yard stays as it is).
+       x along the aisle, z across it; the cross roads run along z at x = A/2 and -LY - A/2 (and past the
+       neighbouring blocks), the second aisles along x at z = +-(Z2 - AISLE2 / 2). */
+    type Lamp = { x: number; z: number; r: number; i: number; col: RGB; y: number; g: number };
+    const WARM: RGB = [1, 0.84, 0.6], COOL: RGB = [0.92, 0.96, 1];
+    const LAMPS: Lamp[] = [];
+    const MAST = 720;                                                      // high masts, 30 m
+    const roadZ = Z2 - AISLE2 / 2;
+    for (const x of [A / 2, -LY - A / 2, LY + A + A / 2, -2 * LY - A - A / 2]) for (const z of [-2100, -1300, -400, 400, 1300, 2100]) LAMPS.push({ x, z, r: 1150, i: 0.52, col: WARM, y: -MAST, g: 120 });
+    for (const x of [-LY / 2, LY / 2 + A, -1.5 * LY - A]) { for (const z of [roadZ, -roadZ]) LAMPS.push({ x, z, r: 1150, i: 0.52, col: WARM, y: -MAST, g: 120 }); LAMPS.push({ x, z: -2300, r: 1150, i: 0.52, col: WARM, y: -MAST, g: 120 }); }
+    for (let x = GX0 + 620; x < GX1; x += 840) LAMPS.push({ x, z: ZQ + 70, r: 340, i: 0.42, col: WARM, y: -190, g: 26 });   // the quay's lamp posts
+    const CRANES = [-430, -1330, -2240, 760, -3260];
+    for (const xc of CRANES) {                                             // the quay cranes' work lights: the apron and the berth
+      LAMPS.push({ x: xc, z: zTop - 0.32 * STS.h, r: 640, i: 0.75, col: COOL, y: -566, g: 0 });
+      LAMPS.push({ x: xc, z: zTop - 0.8 * STS.h, r: 560, i: 0.5, col: COOL, y: STS.y - 6, g: 0 });
+    }
+    const RTG: [number, number][] = [[bayX1(3) + L / 2, 1290], [bayX1(7) + L / 2, -1180], [bayX1(5, -(LY + A)) + L / 2, 1500], [bayX1(2, -(LY + A)) + L / 2, -1300], [bayX1(1, LY + A) + L / 2, 1100], [bayX1(6, LY + A) + L / 2, -1600]];
+    for (const [x, z] of RTG) LAMPS.push({ x, z, r: 400, i: 0.6, col: COOL, y: -HT - 116, g: 40 });
+    // the masts and lamp posts themselves (dark steel), and every lamp's glow, seen from any side and from above
+    const pole = (x: number, z: number, h: number, w: number) => {
+      const s2 = w / 2, cs = (k: number): RGBA => [0.36 * k, 0.37 * k, 0.4 * k, 1];
+      quad('n-pole', [x - s2, -h, z + s2], [w, 0, 0], [0, h, 0], 1, [1, 1], false, cs(LUX.pz));
+      quad('n-pole', [x + s2, -h, z - s2], [-w, 0, 0], [0, h, 0], 1, [1, 1], false, cs(LUX.nz));
+      quad('n-pole', [x + s2, -h, z + s2], [0, 0, -w], [0, h, 0], 1, [1, 1], false, cs(LUX.px));
+      quad('n-pole', [x - s2, -h, z - s2], [0, 0, w], [0, h, 0], 1, [1, 1], false, cs(LUX.nx));
+    };
+    const glowAt = (x: number, y: number, z: number, g: number, col: RGB) => {
+      const c: RGBA = [col[0], col[1], col[2], 1];
+      quad('n-glow', [x - g, y, z - g], [2 * g, 0, 0], [0, 0, 2 * g], 1, [1, 1], true, c);
+      quad('n-glow', [x - g, y - g, z], [2 * g, 0, 0], [0, 2 * g, 0], 1, [1, 1], true, c);
+      quad('n-glow', [x, y - g, z - g], [0, 0, 2 * g], [0, 2 * g, 0], 1, [1, 1], true, c);
+    };
+    for (const lp of LAMPS) {
+      if (lp.y === -MAST) { pole(lp.x, lp.z, MAST, 12); quad('n-pole', [lp.x - 30, -MAST - 8, lp.z - 30], [60, 0, 0], [0, 0, 60], 1, [1, 1], false, [0.3, 0.31, 0.33, 1]); }
+      else if (lp.y === -190) pole(lp.x, lp.z, 190, 8);
+      if (lp.g) glowAt(lp.x, lp.y + (lp.y === -MAST ? -16 : 0), lp.z, lp.g, lp.col);   // a mast's lamps ring its head: the glow round it
+    }
+    for (const xc of CRANES) {                                             // floodlights along the cranes' legs and booms
+      for (const fz of [0.143, 0.5]) for (const fx of [0.059, 0.956]) glowAt(xc - STS.w / 2 + fx * STS.w, -566, zTop - fz * STS.h, 34, COOL);
+      for (const fz of [0.62, 0.78, 0.93]) glowAt(xc, STS.y - 8, zTop - fz * STS.h, 46, COOL);
+    }
+    // the trucks' headlights on the ground ahead of them
+    for (const [x, z, dir] of trucks) {
+      const fx = x + (dir * TRK.w) / 2;
+      quad('n-beam', dir > 0 ? [fx, -0.5, z - 90] : [fx, -0.5, z + 90], [dir * 420, 0, 0], [0, 0, dir * 180], 1, [1, 1], true, [1, 0.92, 0.75, 1]);
+      glowAt(fx, -46, z + 24, 9, WARM); glowAt(fx, -46, z - 24, 9, WARM);
+    }
+
     /* the ship on the open sea, her deck cells on the load's: drawn only once the yard dissolves */
     grp = 'B';
     const SEAB = SHIP.y + 40;
     quad('sea', [SHIP.cx - 12000, SEAB, SHIP.cz - 9000], [24000, 0, 0], [0, 0, 18000], 1, [24000 / 4800, 18000 / 3200]);
     quad('wake', [SHIP.cx - SHIP.w / 2 - 0.9922 * SHIP.w, SEAB - 2, SHIP.cz - SHIP.h / 2 - 3.374 * SHIP.h], [2.1496 * SHIP.w, 0, 0], [0, 0, 7.733 * SHIP.h], 1, [1, 1], true);
     quad('ship', [SHIP.cx - SHIP.w / 2, SHIP.y, SHIP.cz - SHIP.h / 2], [SHIP.w, 0, 0], [0, 0, SHIP.h], 1, [1, 1], true);
+    // night: her running lights, as StowUnfold draws them over her (.su__lights): two patches in her plane, aft
+    // (stern, masthead, sidelights and their pools, bridge windows) and forward (the bow light), in sprite pixels
+    for (const [key, r] of Object.entries(RUN)) quad(`n-run-${key}`, [SHIP.cx - SHIP.w / 2 + r[0] * SK, SHIP.y - 0.5, SHIP.cz - SHIP.h / 2 + r[1] * SK], [(r[2] - r[0]) * SK, 0, 0], [0, 0, (r[3] - r[1]) * SK], 1, [1, 1], true);
     grp = 'A';
 
     /* ================================================================ textures */
@@ -469,6 +537,76 @@ const named = clients.filter((c) => !c.more);
       return c;
     };
 
+    /* night: every lamp's pool on one map over the whole area (lit colour per texel, added) */
+    const LX0 = -7600, LX1 = 5200, LZ0 = -5200, LZ1 = 4600;
+    const luxTex = () => {
+      const cw = 1024, ch = 1024, c = mkCanvas(cw, ch), ctx = c.getContext('2d')!, sx = cw / (LX1 - LX0), sz = ch / (LZ1 - LZ0);
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, cw, ch);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const lp of LAMPS) {
+        const [r, g, b] = lp.col.map((v) => Math.round(v * 255)), gr = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+        for (const [t, k] of [[0, 1], [0.18, 0.82], [0.42, 0.36], [0.68, 0.08], [1, 0]]) gr.addColorStop(t, `rgba(${r},${g},${b},${(lp.i * k).toFixed(3)})`);
+        ctx.save(); ctx.translate((lp.x - LX0) * sx, (lp.z - LZ0) * sz); ctx.scale(lp.r * sx, lp.r * sz);
+        ctx.fillStyle = gr; ctx.fillRect(-1, -1, 2, 2); ctx.restore();
+      }
+      return c;
+    };
+    const glowTex = () => flatTex((ctx, w, h) => {
+      const g = ctx.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      for (const [t, a] of [[0, 1], [0.08, 0.95], [0.18, 0.5], [0.4, 0.16], [0.7, 0.04], [1, 0]]) g.addColorStop(t, `rgba(255,255,255,${a})`);
+      ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+    }, 128, 128);
+    const beamTex = () => {
+      const w = 256, h = 128, cone = mkCanvas(w, h), k = cone.getContext('2d')!;
+      const g = k.createRadialGradient(0, h / 2, 0, 0, h / 2, w);
+      for (const [t, a] of [[0, 0.62], [0.35, 0.3], [0.7, 0.1], [1, 0]]) g.addColorStop(t, `rgba(255,255,255,${a})`);
+      k.fillStyle = g; k.beginPath(); k.moveTo(0, h / 2 - 6); k.lineTo(w, 8); k.lineTo(w, h - 8); k.lineTo(0, h / 2 + 6); k.closePath(); k.fill();
+      return flatTex((ctx) => { ctx.filter = 'blur(7px)'; ctx.drawImage(cone, 0, 0); }, w, h);
+    };
+
+    /* paint the running lights in one patch as the browser paints .su__nl: per light its box-shadows (bottom one first,
+       a Gaussian of sigma blur/2, the shape grown by the spread, none under the box), its fill, then its pool on the
+       water (::after, a radial ellipse 16 x 9 dots); lw: the ship's layout width there (the halos are in its px) */
+    const runTex = (r: readonly number[], k: number, lw: number) => {
+      const W = Math.round((r[2] - r[0]) * k), Ht = Math.round((r[3] - r[1]) * k);
+      const cv = mkCanvas(W, Ht), ctx = cv.getContext('2d')!, tmp = mkCanvas(W, Ht), tc = tmp.getContext('2d')!;
+      const pxL = (k * 1416) / lw, dw = 0.0042 * 1416 * k, OFF = W + Ht + 4000;
+      const path = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rr: number) => {
+        rr = Math.min(rr, w / 2, h / 2); c.beginPath(); c.moveTo(x + rr, y);
+        c.arcTo(x + w, y, x + w, y + h, rr); c.arcTo(x + w, y + h, x, y + h, rr); c.arcTo(x, y + h, x, y, rr); c.arcTo(x, y, x + w, y, rr); c.closePath();
+      };
+      for (const n of NLS) {
+        const cx = (n.x * 1416 - r[0]) * k, cy = (n.y * 250 - r[1]) * k;
+        const bw = n.w ? n.w * 1416 * k : dw, bh = n.h ? n.h * 250 * k : dw, bx = n.w ? cx : cx - bw / 2, by = n.w ? cy : cy - bh / 2, rad = n.w ? pxL : dw / 2;
+        const reach = 40 * pxL + 10 * dw;
+        if (bx + bw < -reach || bx > W + reach || by + bh < -reach || by > Ht + reach) continue;
+        tc.clearRect(0, 0, W, Ht);
+        for (const [bl, sp, col] of [...n.sh].reverse()) {
+          tc.save(); tc.shadowColor = col; tc.shadowBlur = bl * pxL; tc.shadowOffsetX = OFF; tc.fillStyle = '#000';
+          path(tc, bx - sp * pxL - OFF, by - sp * pxL, bw + 2 * sp * pxL, bh + 2 * sp * pxL, rad + sp * pxL); tc.fill(); tc.restore();
+        }
+        tc.globalCompositeOperation = 'destination-out'; path(tc, bx, by, bw, bh, rad); tc.fill();
+        tc.globalCompositeOperation = 'source-over'; tc.fillStyle = n.bg; path(tc, bx, by, bw, bh, rad); tc.fill();
+        if (n.pool) {
+          const [rgb, a, dir] = n.pool, ph = 9 * dw;
+          tc.save(); tc.translate(cx, dir < 0 ? cy - 0.1 * dw - ph / 2 : cy + 0.1 * dw + ph / 2); tc.scale(8 * dw, ph / 2);
+          const g = tc.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
+          tc.fillStyle = g; tc.beginPath(); tc.arc(0, 0, 1, 0, 2 * Math.PI); tc.fill(); tc.restore();
+        }
+        ctx.drawImage(tmp, 0, 0);
+      }
+      return cv;
+    };
+    let runLW = 0;
+    const uploadRun = (lw: number) => {
+      runLW = lw;
+      for (const [key, r] of Object.entries(RUN)) {
+        const old = texs.get(`n-run-${key}`); if (old) gl.deleteTexture(old);
+        upload(`n-run-${key}`, runTex(r, 3, lw), false, undefined, key === 'a' ? [1024, 1024] : [256, 256]);
+      }
+    };
+    const suLW = () => document.querySelector<HTMLElement>('[data-su-ship]')?.offsetWidth || 1248;
+
     const buildTextures = async () => {
       const T = '/images/lab/tint/';
       const jobs: Promise<void>[] = [];
@@ -504,6 +642,11 @@ const named = clients.filter((c) => !c.more);
         upload('ship', c, false, undefined, [cw, ch]);
       })());
       upload('white', flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
+      upload('n-pole', flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
+      upload('n-glow', glowTex(), false, undefined, [128, 128]);
+      upload('n-beam', beamTex(), false, undefined, [256, 128]);
+      uploadRun(suLW());
+      upload('n-lux', luxTex(), false, undefined, [1024, 1024]);
       upload('shade', shadeTex(), false, undefined, [2048, 1024]);
       upload('grime', grimeTex(), false, undefined, [256, 2048]);
       // the clients' boxes (and the road paint) need the site's fonts
@@ -517,15 +660,32 @@ const named = clients.filter((c) => !c.more);
         upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end'));
       }));
       await Promise.all(jobs);
+      // the light map stays on unit 1 for every draw
+      gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texs.get('n-lux')!); gl.activeTexture(gl.TEXTURE0);
+      gl.uniform4f(uLB, LX0, LZ0, 1 / (LX1 - LX0), 1 / (LZ1 - LZ0));
     };
 
     /* ================================================================ GL */
     // k flattens the load onto her deck (ky): her boxes settle into the sprite's own as the drone climbs away.
     // lum dims the yard round the load; e lights a partner's box; sat weathers the yard's paint
-    const VS = `attribute vec3 p;attribute vec2 t;attribute vec4 c;uniform mat4 M;uniform float k;uniform float ky;varying vec2 vt;varying vec4 vc;varying float vd;
-void main(){vec4 q=M*vec4(p.x,ky+(p.y-ky)*k,p.z,1.);gl_Position=q;vt=t;vc=c;vd=q.w;}`;
-    const FS = `precision mediump float;varying vec2 vt;varying vec4 vc;varying float vd;uniform sampler2D s;uniform vec3 F;uniform float fd;uniform float cut;uniform float a;uniform float lum;uniform float e;uniform float sat;
-void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,sat);c=c*lum*(1.+.42*e)+e*vec3(.14,.09,.03);float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`;
+    const VS = `attribute vec3 p;attribute vec2 t;attribute vec4 c;uniform mat4 M;uniform float k;uniform float ky;varying vec2 vt;varying vec4 vc;varying float vd;varying vec3 vw;
+void main(){vw=vec3(p.x,ky+(p.y-ky)*k,p.z);vec4 q=M*vec4(vw,1.);gl_Position=q;vt=t;vc=c;vd=q.w;}`;
+    // night: nt lights a surface by the moon (a navy ambient) and the lamps (the light map lx at its x, z; LB its
+    // bounds), the drone's own light (DL: x, z, 1/radius, strength) and, on a partner's box, its own lamp (pe).
+    // Then a grade (GA, contrast GC, GH: a CSS filter chain as matrices), so the ship frame can match StowUnfold's.
+    const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+varying vec2 vt;varying vec4 vc;varying float vd;varying vec3 vw;uniform sampler2D s;uniform sampler2D lx;uniform vec3 F;uniform float fd;uniform float cut;uniform float a;uniform float lum;uniform float e;uniform float sat;
+uniform float nt;uniform vec4 LB;uniform vec4 DL;uniform float pe;uniform mat3 GA;uniform float GC;uniform mat3 GH;
+void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,sat);
+if(nt>0.){vec3 Lm=texture2D(lx,(vw.xz-LB.xy)*LB.zw).rgb*mix(1.,.42,smoothstep(-430.,-560.,vw.y));vec2 dd=(vw.xz-DL.xy)*DL.z;
+vec3 lit=vec3(.045,.06,.105)+Lm*1.7+DL.w*exp(-dot(dd,dd))*vec3(.9,.94,1.)+pe*vec3(1.,.86,.62);c=mix(c,c*lit,nt);}
+c=c*lum*(1.+.42*e)+e*vec3(.14,.09,.03);
+c=clamp(GA*c,0.,1.);c=clamp((c-.5)*GC+.5,0.,1.);c=GH*c;
+float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`;
     const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
     const prog = gl.createProgram()!;
     gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
@@ -534,8 +694,33 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
     const aP = gl.getAttribLocation(prog, 'p'), aT = gl.getAttribLocation(prog, 't'), aC = gl.getAttribLocation(prog, 'c');
     const U = (n: string) => gl.getUniformLocation(prog, n);
     const uM = U('M'), uF = U('F'), uFd = U('fd'), uCut = U('cut'), uA = U('a'), uK = U('k'), uKY = U('ky'), uLum = U('lum'), uE = U('e'), uSat = U('sat');
+    const uNt = U('nt'), uLB = U('LB'), uDL = U('DL'), uPe = U('pe'), uGA = U('GA'), uGC = U('GC'), uGH = U('GH');
+    gl.uniform1i(U('s'), 0); gl.uniform1i(U('lx'), 1);
+    /* a grade: a CSS filter chain (brightness, saturate, contrast, hue-rotate, in that order) */
+    type Grade = { b: number; s: number; c: number; h: number };
+    const NOGRADE: Grade = { b: 1, s: 1, c: 1, h: 0 };
+    const gradeOf = (f: string, g: Grade = { ...NOGRADE }) => {
+      for (const m of (f || '').matchAll(/(brightness|saturate|contrast|hue-rotate)\(([-\d.]+)(%|deg|rad|turn)?\)/g)) {
+        let v = parseFloat(m[2]); if (m[3] === '%') v /= 100;
+        if (m[1] === 'hue-rotate') g.h += m[3] === 'rad' ? (v * 180) / Math.PI : m[3] === 'turn' ? v * 360 : v;
+        else if (m[1] === 'brightness') g.b *= v; else if (m[1] === 'saturate') g.s *= v; else g.c *= v;
+      }
+      return g;
+    };
+    const mixGrade = (a: Grade, b: Grade, t: number): Grade => ({ b: lerp(a.b, b.b, t), s: lerp(a.s, b.s, t), c: lerp(a.c, b.c, t), h: lerp(a.h, b.h, t) });
+    // column-major for uniformMatrix3fv: brightness then saturate (the CSS matrix), and the CSS hue-rotate matrix
+    const setGrade = (g: Grade) => {
+      const v = g.s, b = g.b;
+      const S = [0.213 + 0.787 * v, 0.715 - 0.715 * v, 0.072 - 0.072 * v, 0.213 - 0.213 * v, 0.715 + 0.285 * v, 0.072 - 0.072 * v, 0.213 - 0.213 * v, 0.715 - 0.715 * v, 0.072 + 0.928 * v];
+      gl.uniformMatrix3fv(uGA, false, new Float32Array([S[0] * b, S[3] * b, S[6] * b, S[1] * b, S[4] * b, S[7] * b, S[2] * b, S[5] * b, S[8] * b]));
+      gl.uniform1f(uGC, g.c);
+      const c = Math.cos((g.h * Math.PI) / 180), s2 = Math.sin((g.h * Math.PI) / 180);
+      const R = [0.213 + c * 0.787 - s2 * 0.213, 0.715 - c * 0.715 - s2 * 0.715, 0.072 - c * 0.072 + s2 * 0.928, 0.213 - c * 0.213 + s2 * 0.143, 0.715 + c * 0.285 + s2 * 0.14, 0.072 - c * 0.072 - s2 * 0.283, 0.213 - c * 0.213 - s2 * 0.787, 0.715 - c * 0.715 + s2 * 0.715, 0.072 + c * 0.928 + s2 * 0.072];
+      gl.uniformMatrix3fv(uGH, false, new Float32Array([R[0], R[3], R[6], R[1], R[4], R[7], R[2], R[5], R[8]]));
+    };
+    setGrade(NOGRADE);
     // one interleaved buffer: p(3) t(2) c(4), two triangles per quad; opaque batches first
-    type Draw = { grp: Grp; tex: string; first: number; count: number; blend: boolean; who: number; yard: boolean };
+    type Draw = { grp: Grp; tex: string; first: number; count: number; blend: boolean; who: number; yard: boolean; night: boolean; emit: boolean; run: boolean };
     const draws: Draw[] = [];
     const encode = (quads: Quad[], out: Float32Array, n: number) => {
       for (const { o, u, v, c, r, c2 } of quads) {
@@ -555,7 +740,7 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
         const first = n / 9;
         n = encode(quads, all, n);
         const m = tex.match(/^c-\w+-(\d+)$/);
-        draws.push({ grp: g, tex, first, count: n / 9 - first, blend, who: m ? +m[1] : -1, yard: /^(side|end|roof)-/.test(tex) });
+        draws.push({ grp: g, tex, first, count: n / 9 - first, blend, who: m ? +m[1] : -1, yard: /^(side|end|roof)-/.test(tex), night: tex.startsWith('n-'), emit: tex === 'n-glow' || tex === 'n-beam' || tex.startsWith('n-run'), run: tex.startsWith('n-run') });
       }
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -589,6 +774,12 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
     const persp = (P: number, w: number, h: number, n = 20, f = 80000) => { const fy = (2 * P) / h, fx = (2 * P) / w; return new Float32Array([fx, 0, 0, 0, 0, -fy, 0, 0, 0, 0, (f + n) / (n - f), -1, 0, 0, (2 * f * n) / (n - f), 0]); };
 
     let P = 900, sw = 1, sh2 = 1, dpr = 1, fog: [number, number, number] = [0.9, 0.78, 0.68], ready = false;
+    // night: the haze as the night sky has it at the waterline; the drone's light (x, z, strength); the grades
+    let fogN: [number, number, number] = [0.07, 0.085, 0.12], droneL: [number, number, number] = [0, 0, 0];
+    const NIGHT_SKY = 'brightness(0.22) saturate(0.45) hue-rotate(190deg)';             // = the .vz__sky rule (CSS)
+    const html = document.documentElement;
+    let night = html.dataset.theme === 'dark', gSea: Grade = NOGRADE, gShip: Grade = NOGRADE, lastGrade: Grade | null = null;
+    let gRun: Grade = NOGRADE, runA = 0;                                                   // her running lights: their grade and opacity on the page
     type Cam = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; zoom?: number };
     /* the morph: m dissolves the yard (A) into the ship on the sea (B) behind the load; s slides the load into her
        bays; k flattens it onto her deck, c fades it into the sprite's own boxes; dim darkens the yard round it */
@@ -598,14 +789,22 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
     const glow = new Float32Array(clients.length);                                        // how lit each partner's boxes are
     let MVP: M4 = new Float32Array(16), aisle = 0;                                       // aisle: how much the yard's own boxes step back
     const pass = (g: Grp, blend: boolean, alpha: number, mx: Mix) => {
-      gl.uniform1f(uA, alpha);
+      // night: the yard (and the load while it is still in the yard) under its lamps; the ship's world graded as
+      // StowUnfold grades its sea and its ship; her load takes her grade as it slides into her bays
+      const gC = night && g === 'C' ? mixGrade(NOGRADE, gShip, mx.s) : null;
       gl.uniform1f(uK, g === 'C' ? mx.k : 1); gl.uniform1f(uKY, g === 'C' ? SHIP.y : 0);
       gl.uniform1f(uCut, blend ? 0.004 : 0.5);
       const lum = g === 'A' ? 1 - mx.dim : 1;
       const sat = g === 'B' ? 1 : SAT;
       for (const d of draws) {
-        if (d.grp !== g || d.blend !== blend) continue;
+        if (d.grp !== g || d.blend !== blend || (d.night && !night)) continue;
         const t = texs.get(d.tex); if (!t) continue;
+        if (d.run && runA < 0.002) continue;
+        gl.uniform1f(uA, night && d.tex === 'shade' ? alpha * 0.45 : d.run ? alpha * runA : alpha);   // no sun at night: only the contact shade
+        gl.uniform1f(uNt, night && !d.emit ? (g === 'A' ? 1 : g === 'C' ? 1 - mx.s : 0) : 0);
+        gl.uniform1f(uPe, night && d.who >= 0 ? 0.6 : 0);
+        const gr = !night ? NOGRADE : d.run ? gRun : g === 'B' ? (d.tex === 'ship' ? gShip : gSea) : gC ?? NOGRADE;
+        if (gr !== lastGrade) { setGrade(gr); lastGrade = gr; }
         gl.uniform1f(uLum, lum - (g === 'A' && d.yard ? aisle : 0));
         gl.uniform1f(uE, d.who >= 0 ? glow[d.who] : 0);
         gl.uniform1f(uSat, d.who >= 0 ? 1 : sat);
@@ -622,7 +821,8 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
       const nearP = 20 + Math.max(0, 0.5 * (-c.y - 1100) - 20) * smooth((c.pitch - 80) / 10);
       MVP = mul(persp(P * (c.zoom ?? 1), sw, sh2, nearP), view);
       gl.uniformMatrix4fv(uM, false, MVP);
-      gl.uniform3fv(uF, fog);
+      gl.uniform3fv(uF, night ? fogN : fog);
+      gl.uniform4f(uDL, droneL[0], droneL[1], 1 / 460, night ? droneL[2] : 0);
       // haze over distance, only while the horizon is in view
       gl.uniform1f(uFd, 0.00042 * (1 - smooth((c.pitch - 15) / 40)));
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
@@ -685,6 +885,7 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
        after this one, so its state (is-pin) is read at measure time. */
     const su = motion ? document.querySelector<HTMLElement>('[data-su]') : null;
     const suTrack = su?.querySelector<HTMLElement>('.su__track') ?? null, suStage = su?.querySelector<HTMLElement>('.su__stage') ?? null;
+    const suLights = su?.querySelector<HTMLElement>('[data-su-lights]') ?? null;
     const suShip = su?.querySelector<HTMLElement>('[data-su-ship]') ?? null, suSection = su?.closest<HTMLElement>('section') ?? null;
     let target = { x: 0, y: 0, w: 1, h: 1 }, handin = false;
     type Key = { q: number; x: number; z: number; alt: number };
@@ -720,8 +921,26 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
       const hh = xs[i + 1] - xs[i], t = (q - xs[i]) / hh, t2 = t * t, t3 = t2 * t;
       return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * hh * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * hh * m[i + 1];
     };
+    /* night: StowUnfold's sea and ship, as they are graded on the page (every CSS filter from the element up to its
+       section): the flight's last frame takes the same grade, so the hand-in does not change her colour */
+    let suRead = 0;
+    const chainGrade = (el: Element | null) => {
+      let g: Grade = { ...NOGRADE };
+      for (let e = el; e && su && su.contains(e); e = e.parentElement) g = gradeOf(getComputedStyle(e).filter, g);
+      return g;
+    };
+    const readSu = () => {
+      suRead = performance.now();
+      if (!night || !su) { gSea = gShip = gRun = NOGRADE; runA = 0; return; }
+      gSea = chainGrade(su.querySelector('.su__gl') ?? su.querySelector('.su__sea')); gShip = chainGrade(suShip);
+      // her running lights, if StowUnfold shows them: drawn as they are there (their own grade and opacity)
+      const lc = suLights ? getComputedStyle(suLights) : null;
+      runA = lc && lc.display !== 'none' && lc.visibility !== 'hidden' ? parseFloat(lc.opacity) || 0 : 0; gRun = chainGrade(suLights);
+    };
     const pinWH = pinEls.map(() => [0, 0]);
     const measure = () => {
+      readSu();
+      if (texs.has('n-run-a') && Math.abs(suLW() - runLW) > 2) uploadRun(suLW());          // her halos are in her layout px
       sw = stage.clientWidth; sh2 = stage.clientHeight;
       dpr = Math.min(2, devicePixelRatio || 1);
       canvas.width = Math.round(sw * dpr); canvas.height = Math.round(sh2 * dpr);
@@ -769,6 +988,11 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
         const row = Math.round(28 * (HORIZON - 0.05)), d = ctx.getImageData(0, row, 64, 1).data;
         let r = 0, g = 0, b = 0; for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
         fog = [r / 64 / 255, g / 64 / 255, b / 64 / 255];
+        // and at night, through the sky's own night filter
+        ctx.filter = NIGHT_SKY; ctx.clearRect(0, 0, 64, 28); ctx.drawImage(sky, 0, 0, 64, 28); ctx.filter = 'none';
+        const n = ctx.getImageData(0, row, 64, 1).data;
+        r = 0; g = 0; b = 0; for (let i = 0; i < n.length; i += 4) { r += n[i]; g += n[i + 1]; b += n[i + 2]; }
+        fogN = [r / 64 / 255, g / 64 / 255, b / 64 / 255];
       } catch { /* keep the default */ }
     };
 
@@ -816,7 +1040,7 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
     };
     const frame = () => {
       raf = 0;
-      if (!motion) { render(still); return; }
+      if (!motion) { droneL = [still.x - 440, still.z, 0.5]; render(still); return; }
       q += (qT - q) * 0.14;
       if (Math.abs(qT - q) < 0.0004) q = qT;
       hv = performance.now() / 1000;
@@ -832,6 +1056,8 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
         if (f > (best[String(s.side)]?.[1] ?? 0)) best[String(s.side)] = [s, f];
       }
       aisle = 0.15 * gA;
+      droneL = [c.x - 440, c.z, 0.5 * (1 - smooth(span(q, Q.rise[0], Q.rise[0] + 0.08)))];
+      if (night && q > 0.8 && performance.now() - suRead > 300) readSu();
       render(c, mx);
       const tagIn = smooth(span(q, 0.05, 0.075));                                         // once the heading has gone
       const r0 = tagOn(tags[0], best['1']?.[0] ?? null, (best['1']?.[1] ?? 0) * tagIn);
@@ -863,6 +1089,7 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
     const kick = () => { if (motion) readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
 
     if (motion) root.classList.add('is-live');
+    new MutationObserver(() => { const n = html.dataset.theme === 'dark'; if (n !== night) { night = n; readSu(); kick(); } }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
     new IntersectionObserver((es) => { inView = es[0].isIntersecting; if (inView) kick(); }).observe(track);
     measure();
     // a page opened (or restored) part-way down starts where it is, not with a flight to catch up on
@@ -885,7 +1112,7 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
     requestAnimationFrame(() => { measure(); kick(); });
     // review hooks: one camera (and mix) drawn as is; the state
     (window as unknown as { __vzShow: unknown }).__vzShow = (c: Cam, mx?: Mix) => { if (mx && Math.abs(mx.s - loadS) > 1e-4) setLoad(mx.s); render(c, mx); };
-    (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, target, handin, ready, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0) });
+    (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, target, handin, ready, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0), night, gSea, gShip, gRun, runA, runLW, lamps: LAMPS.length });
   }
 </script>
 
@@ -898,12 +1125,18 @@ void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(
   .vz.is-live.is-out { background: transparent; }
   .vz.is-live .vz__track { height: calc(100dvh - var(--header-h) + 600svh + 150px); }
   .vz.is-live .vz__stage { position: sticky; top: var(--header-h); height: calc(100dvh - var(--header-h)); }
-  .vz.is-out .vz__stage { pointer-events: none; }
+  /* handing over, the whole section lets clicks through: its empty track still lies over the products stage for the
+     first part of that pinned stretch (the ceramic box the scroll opens there, the load list) */
+  .vz.is-out, .vz.is-out .vz__stage { pointer-events: none; }
 
   .vz__skyrig { position: absolute; inset: 0; z-index: 0; transform-origin: 50% 50%; pointer-events: none; display: none; }
   .vz.is-gl .vz__skyrig { display: block; }
   .vz__sky { position: absolute; left: 0; top: 0; width: 140%; height: auto; max-width: none; transform-origin: 0 0; }
   .vz__haze { position: absolute; left: -20%; right: -20%; top: -18vh; height: 36vh; background: linear-gradient(180deg, transparent, rgb(236 200 166 / 0.42) 47%, rgb(228 196 168 / 0.36) 53%, transparent); }
+  /* night (dark theme): the sky photo turned to night over the harbour (the haze colour in the GL follows it) */
+  :global([data-theme='dark']) .vz__sky { filter: brightness(0.22) saturate(0.45) hue-rotate(190deg); }   /* = NIGHT_SKY in the script */
+  :global([data-theme='dark']) .vz__haze { background: linear-gradient(180deg, transparent, rgb(255 196 140 / 0.09) 47%, rgb(150 170 210 / 0.08) 53%, transparent); }
+  :global([data-theme='dark']) .vz__still { filter: brightness(0.45) saturate(0.75) contrast(1.08) hue-rotate(-12deg); }
   .vz__gl { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s; }
   .vz.is-ready .vz__gl { opacity: 1; }
   /* no WebGL / no JS: the site's yard photo */
