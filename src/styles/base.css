@@ -295,3 +295,21 @@ main > .hull:last-child { --hull-b: 0px; }
 @media (min-width: 700px) {
   html.motion .route { display: block; position: relative; height: 0; z-index: 2; pointer-events: none; }
 }
+
+/* Lighter effects (PERFORMANCE-options.md, B5): on phones, and on any screen once the frame watch (Base.astro) finds it
+   struggling (html.lowfps), no frosted glass. A blurred plate re-blurs the moving scene behind it every frame, the
+   costliest thing a weak graphics chip does here. The plates' tints are made denser instead, so the words read as well. */
+@media (max-width: 699.98px) {
+  html.motion *, html.motion *::before, html.motion *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  html.motion .dk__hud { background: rgb(4 16 20 / 0.74) !important; }
+  html.motion .dk__tag, html.motion .dk__note span, html.motion .dk__edge span { background: rgb(4 18 22 / 0.84) !important; }
+  html.motion .dk__ticker { background: rgb(4 16 20 / 0.82) !important; }
+  html.motion .dk__alt { background: rgb(4 16 20 / 0.72) !important; }
+  html.motion .jloading { background: rgb(9 20 17 / 0.82) !important; }
+  html.motion .vz__read { background: rgb(8 14 28 / 0.86) !important; }
+  html.motion .vz__trust { background: linear-gradient(135deg, rgb(8 14 28 / 0.88), rgb(8 14 28 / 0.74)) !important; }
+  html.motion .vz__name { background: linear-gradient(135deg, rgb(10 16 30 / 0.94), rgb(10 16 30 / 0.86)) !important; }
+}
+html.lowfps *, html.lowfps *::before, html.lowfps *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* lite mode's hero is its first photograph (dock-ui.ts liteStill): the lock-on brackets and tag belong to the landing */
+html.lite .dk__lock { display: none !important; }

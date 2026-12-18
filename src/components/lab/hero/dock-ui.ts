@@ -22,6 +22,9 @@ import { loadNear, type Near } from './berth';
 import { landingPhoto } from './landing-photo';
 import { smooth, clamp, mix, motion } from './scrub';
 import { glide } from './glide';
+// lite mode (Base.astro: a weak phone or a slow connection) shows the first photograph, not the landing, which needs all
+// four photographs (about 0.7 MB more); reduced motion keeps the landing
+const liteStill = (): 'start' | 'end' => (document.documentElement.classList.contains('lite') ? 'start' : 'end');
 
 const D2R = Math.PI / 180;
 /* where things are, in image px of their photograph (L0 = world px): the first take (8 and 9) */
@@ -146,7 +149,7 @@ export function initTouchdown(root: HTMLElement) {
       if (near && (pa < 1 || !posed)) { near.draw(ctx, cam, dpr, o); posed = true; }
       land?.draw(ctx, cam, dpr, o.night, pa);
     },
-    turn: { desktop: 0, phone: -90 }, span: 0.86, focus: { x: 0.5, y: 0.46 }, focusPhone: { x: 0.5, y: 0.37 }, still: 'end',
+    turn: { desktop: 0, phone: -90 }, span: 0.86, focus: { x: 0.5, y: 0.46 }, focusPhone: { x: 0.5, y: 0.37 }, still: liteStill(),
     onFrame(cam, d, p) {
       hudDraw(cam);
       // altimeter: log scale from the top of the climb (4,000 m) to 100 m at the bottom
@@ -213,7 +216,7 @@ export function initSurvey(root: HTMLElement) {
   addEventListener('resize', () => { measured = false; });
   const hitsBody = (l: number, t: number, r: number, b: number) => l < box.r && r > box.l && t < box.b && b > box.t;
   initDock(root, {
-    turn: { desktop: 0, phone: -90 }, span: 0.86, focus: { x: 0.5, y: 0.46 }, focusPhone: { x: 0.5, y: 0.37 }, still: 'end',
+    turn: { desktop: 0, phone: -90 }, span: 0.86, focus: { x: 0.5, y: 0.46 }, focusPhone: { x: 0.5, y: 0.37 }, still: liteStill(),
     onFrame(cam, d, p) {
       hudDraw(cam);
       if (!measured) measure();

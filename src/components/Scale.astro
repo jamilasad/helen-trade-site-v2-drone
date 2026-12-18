@@ -47,6 +47,7 @@ const parts = mix.map((m, i) => {
 </div>
 
 <script>
+  import { dprFor } from '../scripts/dpr';
   const root = document.querySelector<HTMLElement>('[data-scale]');
   if (root) {
     const parts = JSON.parse(root.dataset.scale!) as { k: string; c: string; v: number }[];
@@ -64,7 +65,7 @@ const parts = mix.map((m, i) => {
       cols = w < 560 ? 25 : w < 900 ? 40 : 50;
       rows = Math.ceil(total / cols);
       cw = w / cols; ch = cw * 0.46;
-      dpr = Math.min(2, devicePixelRatio || 1);
+      dpr = dprFor(w < 700);
       cv.width = Math.round(w * dpr); cv.height = Math.round(rows * ch * dpr);
       cv.style.height = `${rows * ch}px`;
       drawn = -1; draw();

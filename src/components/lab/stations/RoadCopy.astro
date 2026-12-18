@@ -45,6 +45,8 @@ const truck = gen.parts.truck, cont = gen.parts.container;
   .rc__strip--up { top: -1537px; transform: scaleY(-1); }
   .rc__strip--up2 { top: -2561px; }
   .rc__strip--blur { background: url(/images/lab/stations/road-blur.webp) 0 0 / 1520px 1024px repeat-x; opacity: 0; }
+  /* on the home page the road's pictures wait until the stations section is near (engine.ts lazyNear sets .is-near) */
+  :global(.rl:not(.is-near)) .rc__strip, :global(.rl:not(.is-near)) .rc__sh { background-image: none; }
   :global([data-theme='dark']) .rc__strip { filter: var(--jnight, brightness(0.45) saturate(0.75)); }
   .rc__rig { position: absolute; left: 0; top: 0; }
   .rc__truck, .rc__box { position: absolute; display: block; max-width: none; }

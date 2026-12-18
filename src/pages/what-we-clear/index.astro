@@ -1,0 +1,67 @@
+---
+/*
+  The full cargo list (round 8, option A). The home page shows three boxes you can open (StowUnfold show=…); every
+  category is here, each with its box seen from above (Cargo.astro, the same cut-outs), what is inside, the papers it
+  needs on top of the usual set, and a way to ask. Same data as the home page (data/site.ts categories).
+*/
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import Cargo from '../../components/lab/products/Cargo.astro';
+import { categories } from '../../data/site';
+const n2 = (n: number) => String(n).padStart(2, '0');
+---
+<Base title="What we clear" description="The cargo we clear at Chattogram and Dhaka, from machinery and chemicals to textiles, food and medical instruments, with the papers each needs.">
+  <PageHero
+    eyebrow="What we clear"
+    title="If it can legally come in, we have probably cleared it."
+    lede="The cargo we clear every week, from factory machinery to medical instruments. For each: what usually travels in the box, and the papers it needs on top of the usual set. Not on the list? Ask the desk."
+    crumbs={[{ href: '/what-we-clear/', label: 'What we clear' }]}
+    image="guide-port-yard"
+    imageAlt="Containers stacked in a port yard"
+  />
+
+  <section class="section">
+    <div class="wrap">
+      <ul class="cl">
+        {categories.map((c, i) => (
+          <li class="cl__item reveal" id={c.id}>
+            <article class="cl__card" style={`--tint:${c.tint}`}>
+              <div class="cl__box" aria-hidden="true"><Cargo id={c.id} sizes="(min-width: 1200px) 380px, (min-width: 760px) 46vw, 92vw" /></div>
+              <div class="cl__body">
+                <p class="cl__k"><span>{n2(i + 1)}</span><span>HS {c.hs}</span></p>
+                <h2 class="cl__t">{c.name}</h2>
+                <p class="cl__d">{c.blurb}</p>
+                <p class="cl__lab">Inside</p>
+                <ul class="cl__list">{c.products.map((p) => <li>{p}</li>)}</ul>
+                <p class="cl__lab">Papers on top of the usual set <span class="confirm">draft</span></p>
+                <ul class="cl__docs">{c.docs.map((d) => <li>{d}</li>)}</ul>
+                <a class="link-arrow cl__go" href={`/contact/?cargo=${c.id}`}>Ask about {c.name.toLowerCase()}</a>
+              </div>
+            </article>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>
+
+<style>
+  .cl { list-style: none; margin: 0; padding: 0; display: grid; gap: 1.5rem; }
+  @media (min-width: 760px) { .cl { grid-template-columns: repeat(2, 1fr); } }
+  @media (min-width: 1200px) { .cl { grid-template-columns: repeat(3, 1fr); } }
+  .cl__item { scroll-margin-top: calc(var(--header-h) + 1rem); }
+  .cl__card { display: grid; grid-template-rows: auto 1fr; height: 100%; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--paper); }
+  /* the box from above on the sea, as on the home page's load list */
+  .cl__box { padding: 1.6rem 1.4rem; background: linear-gradient(160deg, #0f4a5c, #0a3442); border-bottom: 1px solid var(--line); }
+  .cl__box :global(.cg), .cl__box :global(.ld) { width: 100%; }
+  .cl__body { display: grid; gap: 0.55rem; align-content: start; padding: 1.4rem 1.5rem 1.6rem; }
+  .cl__k { display: flex; gap: 1rem; margin: 0; font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.06em; color: var(--primary); font-weight: 600; }
+  .cl__t { font-size: var(--step-2); margin: 0; }
+  .cl__d { margin: 0; color: var(--ink-2); }
+  .cl__lab { margin: 0.5rem 0 0; font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-2); }
+  .cl__list, .cl__docs { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.2rem; color: var(--ink); font-size: var(--step--1); }
+  .cl__go { margin-top: 0.6rem; justify-self: start; }
+</style>

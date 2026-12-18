@@ -41,11 +41,11 @@ import RouteLine from '../components/RouteLine.astro';
        the partners' boxes, up over the terminal and down onto one ship's load, which becomes the products section's
        ship. Replaces the Clients.astro logo board (kept, unused). Logos are demo only, pending permission. -->
   <PartnersVisit />
-  <!-- What we clear (products lab round 5): sixteen example boxes stowed on the journey's ship, which then glides
+  <!-- What we clear (products lab round 5; round 8: three boxes on show, the rest stowed and on /what-we-clear/): example boxes stowed on the journey's ship, which then glides
        straight into the journey's first frame (<Journey handin />). PartnersVisit pulls this section up under itself
        (inline margin-top) so its flight ends on this ship. -->
   <section class="products" id="what-we-clear" aria-labelledby="su-title">
-    <StowUnfold />
+    <StowUnfold show={['ceramic', 'textiles', 'chemicals']} />
   </section>
   <Journey handin />
   <Services />
@@ -63,10 +63,11 @@ import RouteLine from '../components/RouteLine.astro';
   /* Very fast scrolls can outrun Chrome's painting: the part of the page coming in at the bottom edge is shown in the
      page background colour (cream) until it is painted, a pale band that rises and sinks again over the dark scroll
      scenes. While those scenes (proof strip to client words) fill the screen with room to spare, the page background
-     is dark, so that band is dark too. Nothing else changes: every section there paints its own background. */
+     is dark, so that band is dark too. Nothing else changes: every section there paints its own background.
+     Only with motion: the still versions (lite, reduced motion) of some of these sections sit on the page background. */
   const from = document.querySelector<HTMLElement>('.proof'), to = document.querySelector<HTMLElement>('#about');
-  if (from && to) {
-    const html = document.documentElement;
+  const html = document.documentElement;
+  if (from && to && html.classList.contains('motion')) {
     let raf = 0;
     const check = () => {
       raf = 0;

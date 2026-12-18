@@ -54,11 +54,22 @@ const fullTitle = title.includes('Helen Trade') ? title : `${title} · Helen Tra
     </script>
     <script is:inline>
       // Mode classes (plan 6.1): cinema = motion + desktop; motion only = phones/low memory; none = static.
+      // lite = static as well, chosen for a weak phone or a slow connection (PERFORMANCE-options.md, B1): 2 GB of memory
+      // or less (Chrome rounds 3 GB down to 2), a touch device with 4 processor cores or fewer, a 2G/3G connection, or an
+      // earlier page of this visit that scrolled too slowly (the frame watch below). ?lite and ?full force either for
+      // this visit.
       (function () {
-        var d = document.documentElement, n = navigator;
+        var d = document.documentElement, n = navigator, c = n.connection || {}, k = 'helen-lite', s = {};
+        try { s = sessionStorage; } catch (e) {}
         var rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var sd = n.connection && n.connection.saveData;
-        if (rm || sd) return;
+        var f = /[?&]lite\b/.test(location.search) ? '1' : /[?&]full\b/.test(location.search) ? '0' : null;
+        try { if (f) s.setItem(k, f); } catch (e) {}
+        var st = s.getItem ? s.getItem(k) : null;
+        var mem = n.deviceMemory, cores = n.hardwareConcurrency || 8;
+        var weak = mem !== undefined && (mem <= 2 || (cores <= 4 && matchMedia('(pointer: coarse)').matches));
+        var lite = st === '1' || (st !== '0' && (weak || /2g|3g/.test(c.effectiveType || '')));
+        if (rm || c.saveData) return;
+        if (lite) { d.classList.add('lite'); return; }
         d.classList.add('motion');
         if (innerWidth >= 900 && (n.deviceMemory === undefined || n.deviceMemory >= 4)) d.classList.add('cinema');
       })();
@@ -124,6 +135,34 @@ const fullTitle = title.includes('Helen Trade') ? title : `${title} · Helen Tra
           if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
         }), { rootMargin: '0px 0px -10% 0px' });
         document.querySelectorAll('.reveal').forEach((el) => { el.classList.add('reveal--js'); io.observe(el); });
+      }
+      // Frame watch (PERFORMANCE-options.md, B1, the safety net): over the first ~150 frames (or 3 s) of scrolling, if a quarter of
+      // them take longer than 40 ms or a fifth are dropped frames (over 50 ms), the phone can't keep up. The page lightens
+      // itself at once (html.lowfps: canvases at 1x, no frosted glass) and later pages of this visit open lite. A steady
+      // 30 frames a second (power-saving modes) is fine and left alone. Off with ?full.
+      let forced: string | null = null;
+      try { forced = sessionStorage.getItem('helen-lite'); } catch {}
+      if (document.documentElement.classList.contains('motion') && forced !== '0') {
+        let moved = -1e9, prev = 0, spent = 0;
+        const gaps: number[] = [];
+        const onMove = () => { moved = performance.now(); };
+        addEventListener('scroll', onMove, { passive: true });
+        const watch = (t: number) => {
+          if (prev && t - moved < 200 && t - prev < 1000) { gaps.push(t - prev); spent += t - prev; }
+          prev = t;
+          if (gaps.length < 150 && !(spent > 3000 && gaps.length >= 30)) { requestAnimationFrame(watch); return; }
+          removeEventListener('scroll', onMove);
+          const sorted = [...gaps].sort((x, y) => x - y), p75 = sorted[Math.floor(sorted.length * 0.75)];
+          const dropped = gaps.filter((g) => g > 50).length / gaps.length;
+          (window as unknown as { __frames?: object }).__frames = { p75, dropped };
+          if (p75 > 40 || dropped > 0.2) {
+            document.documentElement.classList.add('lowfps');
+            try { sessionStorage.setItem('helen-lite', '1'); } catch {}
+            dispatchEvent(new Event('helen-lowfps'));
+            dispatchEvent(new Event('resize'));
+          }
+        };
+        requestAnimationFrame(watch);
       }
     </script>
   </body>

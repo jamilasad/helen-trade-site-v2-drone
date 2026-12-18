@@ -7,11 +7,11 @@
   top-down art. The camera starts low in an aisle between the stacks, where the partners' boxes stand with their marks
   painted on; as the drone passes each one it is lit and its name comes up in focus brackets. The drone climbs, turns
   and looks straight down on the whole area (a longer lens, as a real aerial shot), where a pin with each partner's
-  mark stands on one of their boxes out in the blocks. It comes down onto a ship's load stacked in one block (the rest
-  of the yard dims), closes in; there the yard dissolves into her deck and the open sea while the boxes slide apart
-  into her bays, and the drone climbs away from the ship (scripts/lab_shiphd.py, three times the resolution), framing
-  her exactly where the products section (StowUnfold) has her at rest. The products section is pulled up under this
-  one by WIN px and this stage fades out over it, so the ship simply carries on: products, the berth, the journey.
+  mark stands on one of their boxes out in the blocks. Round 8: it comes down onto one block (the rest of the yard
+  dims) where the boxes on show in the products section (StowUnfold) stand a tier higher, packed as yard boxes stand,
+  in the tiles' own grid and colours, and ends straight above them at the height that makes each exactly its tile.
+  The products section is pulled up under this one by WIN px and this stage fades out over it: the yard turns to sea
+  round the boxes, which then ease apart into their slots and open while the ship sails in (StowUnfold).
   World: px, 24 px = 1 m. x along the aisle (the camera flies toward -x), y down, z across (the quay is at -z).
   Reduced motion: one still view, not pinned. No WebGL or no JS: the site's yard photo under the heading.
 */
@@ -25,12 +25,12 @@ const named = clients.filter((c) => !c.more);
   <div class="vz__track">
     <div class="vz__stage">
       <div class="vz__skyrig" aria-hidden="true">
-        <img class="vz__sky" src="/images/band-quay-wide-1920.webp" width="1920" height="823" alt="" decoding="async" />
+        <img class="vz__sky" src="/images/band-quay-wide-1920.webp" width="1920" height="823" alt="" loading="lazy" decoding="async" />
         <i class="vz__haze"></i>
       </div>
       <img class="vz__still" src="/images/guide-port-yard-1280.webp" srcset="/images/guide-port-yard-960.webp 960w, /images/guide-port-yard-1280.webp 1280w" sizes="100vw" width="1280" height="853" alt="" loading="lazy" decoding="async" />
       <canvas class="vz__gl" aria-hidden="true"></canvas>
-      <div class="vz__pins" aria-hidden="true">{named.map((c) => <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" decoding="async" /></span>)}</div>
+      <div class="vz__pins" aria-hidden="true">{named.map((c) => <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span>)}</div>
       {[0, 1].map(() => (
         <div class="vz__tag" data-vz-tag aria-hidden="true"><i class="vz__br"></i><i class="vz__lead"></i><p class="vz__name"><span class="vz__nk" data-k></span><strong data-n></strong></p></div>
       ))}
@@ -47,6 +47,8 @@ const named = clients.filter((c) => !c.more);
 </section>
 
 <script>
+  import { dprFor } from '../../../scripts/dpr';
+  import { near as whenNear, breathe } from '../../../scripts/near';
   type Client = { name: string; logo: string; ink: string; tint: string; more: boolean };
   type V3 = [number, number, number];
   type RGB = [number, number, number];
@@ -54,7 +56,10 @@ const named = clients.filter((c) => !c.more);
   const root = document.querySelector<HTMLElement>('[data-vz]');
   const motion = document.documentElement.classList.contains('motion') && !matchMedia('(prefers-reduced-motion: reduce)').matches;
   const canvas = root?.querySelector<HTMLCanvasElement>('.vz__gl');
-  const gl = canvas?.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: true }) ?? null;
+  // lite mode (weak phone or slow connection, Base.astro): the photograph and the list instead of the 3D yard, whose
+  // textures are about a megabyte and the heaviest set-up on the page
+  const lite = document.documentElement.classList.contains('lite');
+  const gl = lite ? null : canvas?.getContext('webgl', { alpha: true, premultipliedAlpha: false, antialias: true }) ?? null;
 
   if (root && canvas && gl) {
     root.classList.add('is-gl');
@@ -97,25 +102,11 @@ const named = clients.filter((c) => !c.more);
     const SUN = { x: 0.32, z: -0.78 };
     const SAT = 0.8;                               // the yard's paint, a little weathered (the partners' marks keep theirs)
 
-    /* a ship's load in the far block on the quay side: two tiers short of her deck count, six bays by eight rows, at
-       the yard's spacing. In the flight it slides apart into her bays (ship-1416: bays centred on BAYX, rows on
-       ROWY, a box 110 x 22 px) and becomes her deck cargo; the top tier wears the colours of her own boxes, grey on
-       the sixteen product slots. */
-    /* round 3h: her running lights at night, StowUnfold's .su__nl (positions as shares of the ship-1416 box; halos in
-       its layout px); RUN: the two patches they are painted on, in sprite px [x0, y0, x1, y1] */
-    type NL = { x: number; y: number; w?: number; h?: number; bg: string; sh: [number, number, string][]; pool?: [string, number, 1 | -1] };
-    const NL_W: [number, number, string][] = [[2, 1, 'rgba(255,248,225,0.9)'], [9, 3, 'rgba(255,238,200,0.45)']];
-    const NLS: NL[] = [
-      { x: 0.134, y: 0.09, bg: '#ffd6cf', sh: [[2, 1, 'rgba(255,70,55,0.95)'], [10, 4, 'rgba(255,50,40,0.55)']], pool: ['255,60,45', 0.22, -1] },
-      { x: 0.134, y: 0.91, bg: '#d9ffe6', sh: [[2, 1, 'rgba(50,255,140,0.95)'], [10, 4, 'rgba(30,230,120,0.5)']], pool: ['40,240,130', 0.2, 1] },
-      { x: 0.102, y: 0.5, bg: '#fffbea', sh: NL_W }, { x: 0.962, y: 0.5, bg: '#fffbea', sh: NL_W }, { x: 0.005, y: 0.5, bg: '#fffbea', sh: NL_W },
-      { x: 0.1, y: 0.626, w: 0.033, h: 0.038, bg: 'rgba(255,214,150,0.55)', sh: [[6, 2, 'rgba(255,200,120,0.35)']] },
-    ];
-    const RUN = { a: [-48, -56, 248, 306], f: [1312, 75, 1412, 175] } as const;
-    const SK = L / 110, BAYX = [283, 435, 587, 739, 891, 1043], ROWY = (r: number) => 39.5 + 24.2 * r;
-    const CJ = 3;                                  // the far block's columns CJ..CJ+7 on the quay side, bays 1-6
+    /* the block the drone comes down on, in the far blocks on the quay side: columns CJ..CJ+7, bays 1-6, three tiers,
+       the top one in the colours of a ship's deck cargo (DECK). PLANE: the roofs of the products' boxes on top of it */
+    const CJ = 3;
     const CL = { cx: -LY / 2, cz: -(Z2 + (CJ + 3.5) * CP) - W / 2, w: 6 * PITCH - G, tiers: 3 };
-    const SHIP = { w: 1416 * SK, h: 250 * SK, cx: CL.cx + 45 * SK, cz: CL.cz + 0.75 * SK, y: -CL.tiers * H };
+    const PLANE = -(CL.tiers + 1) * H;
     const DECK = [
       ['white', 'olive', 'teal', 'grey', 'white', 'red'], ['teal', 'grey', 'white', 'red', 'navy', 'white'],
       ['grey', 'red', 'navy', 'white', 'olive', 'teal'], ['navy', 'white', 'olive', 'teal', 'grey', 'grey'],
@@ -124,9 +115,9 @@ const named = clients.filter((c) => !c.more);
     ];
 
     /* quads, batched by group and texture: origin, width edge, height edge (the texture's x and y), colour, uv rect.
-       Groups: A the yard, B the ship on the open sea, C the ship's load (it belongs to both). */
+       Groups: A the yard, C the products' boxes (never dimmed, laid out again at measure time). */
     type Quad = { o: V3; u: V3; v: V3; c: RGBA; r: [number, number]; c2?: RGBA };
-    type Grp = 'A' | 'B' | 'C';
+    type Grp = 'A' | 'C';
     type Batch = { grp: Grp; tex: string; quads: Quad[]; blend: boolean };
     let batches = new Map<string, Batch>();
     let grp: Grp = 'A';
@@ -269,24 +260,35 @@ const named = clients.filter((c) => !c.more);
     truck(-1480, lane(-1, 1), 1, 'white'); truck(-3900, lane(-1, 0), -1, 'green');
     truck(-1330, ZQ + 330, -1, 'teal'); truck(-430, ZQ + 470, 1, null); truck(-2240, ZQ + 330, 1, 'grey'); truck(-2760, ZQ + 470, -1, 'brown');
 
-    /* the ship's load (group C): built at a spread s from the yard's spacing (0) to her bays (1); rebuilt in place
-       while it slides */
+    /* the block (yard, group A) */
     const LOAD = [...Array(48)].map((_, i) => {
-      const b = Math.floor(i / 8), r = i % 8, slot = b >= 1 && b <= 4 && r <= 3;
-      return [...Array(CL.tiers)].map((__, t) => (t === CL.tiers - 1 ? (slot ? 'grey' : DECK[r][b]) : tint()));
+      const b = Math.floor(i / 8), r = i % 8;
+      return [...Array(CL.tiers)].map((__, t) => (t === CL.tiers - 1 ? DECK[r][b] : tint()));
     });
     const yardCell = (b: number, r: number): [number, number] => [bayX1(b + 1), -(Z2 + (CJ + 7 - r) * CP) - W];
-    const shipCell = (b: number, r: number): [number, number] => [SHIP.cx - SHIP.w / 2 + (BAYX[b] - 55) * SK, SHIP.cz - SHIP.h / 2 + (ROWY(r) - 11) * SK];
-    const buildLoad = (s: number) => {
+    for (let b = 0; b < 6; b++) for (let r = 0; r < 8; r++) {
+      const [x1, z1] = yardCell(b, r), tn = LOAD[b * 8 + r];
+      for (let t = 0; t < CL.tiers; t++) box(x1, z1, t, 1, `side-${tn[t]}`, `end-${tn[t]}`, t === CL.tiers - 1 ? `roof-${tn[t]}` : null);
+      feet.push([x1, z1, L, W, CL.tiers * H]);
+    }
+    /* round 8: the boxes on show in the products section (StowUnfold's tiles), group C: a tier higher on the block,
+       packed as yard boxes stand (bays G apart, rows 8 px), in the tiles' grid (columns left to right, rows top to
+       bottom) and their colours (each roof's grade as the page paints it, at draw time). PB: their cells (x1, z1), laid
+       out again to the tiles' grid at measure time (layout) */
+    const suTiles = motion ? [...document.querySelectorAll<HTMLElement>('[data-su] .su__tk')] : [];
+    const PN = Math.min(suTiles.length, 48);
+    const cellsFor = (cols: number[], rows: number[]): [number, number][] => {
+      const C = Math.min(6, Math.max(0, ...cols) + 1), R = Math.min(8, Math.max(0, ...rows) + 1);
+      const b0 = Math.floor((6 - C) / 2), r0 = Math.floor((8 - R) / 2);
+      return cols.map((c, i) => yardCell(b0 + C - 1 - Math.min(c, C - 1), r0 + Math.min(rows[i], R - 1)));
+    };
+    let PB = cellsFor([...Array(PN)].map((_, i) => i % 6), [...Array(PN)].map((_, i) => Math.floor(i / 6)));
+    const buildProducts = () => {
       grp = 'C';
-      for (let b = 0; b < 6; b++) for (let r = 0; r < 8; r++) {
-        const [ax, az] = yardCell(b, r), [bx, bz] = shipCell(b, r), tn = LOAD[b * 8 + r];
-        for (let t = 0; t < CL.tiers; t++) box(lerp(ax, bx, s), lerp(az, bz, s), t, 1, `side-${tn[t]}`, `end-${tn[t]}`, t === CL.tiers - 1 ? `roof-${tn[t]}` : null);
-      }
+      PB.forEach(([x1, z1], i) => box(x1, z1, CL.tiers, 1, `p-side-${i}`, `p-end-${i}`, `p-roof-${i}`));
       grp = 'A';
     };
-    buildLoad(0);
-    for (let b = 0; b < 6; b++) for (let r = 0; r < 8; r++) { const [x1, z1] = yardCell(b, r); feet.push([x1, z1, L, W, CL.tiers * H]); }
+    buildProducts();
 
     /* the ground, lane lines, rails, the quay edge and wall, the shadows, the water */
     const GX0 = -7400, GX1 = 5000, GZ1 = ZFAR + 2600;
@@ -364,15 +366,6 @@ const named = clients.filter((c) => !c.more);
       glowAt(fx, -46, z + 24, 9, WARM); glowAt(fx, -46, z - 24, 9, WARM);
     }
 
-    /* the ship on the open sea, her deck cells on the load's: drawn only once the yard dissolves */
-    grp = 'B';
-    const SEAB = SHIP.y + 40;
-    quad('sea', [SHIP.cx - 12000, SEAB, SHIP.cz - 9000], [24000, 0, 0], [0, 0, 18000], 1, [24000 / 4800, 18000 / 3200]);
-    quad('wake', [SHIP.cx - SHIP.w / 2 - 0.9922 * SHIP.w, SEAB - 2, SHIP.cz - SHIP.h / 2 - 3.374 * SHIP.h], [2.1496 * SHIP.w, 0, 0], [0, 0, 7.733 * SHIP.h], 1, [1, 1], true);
-    quad('ship', [SHIP.cx - SHIP.w / 2, SHIP.y, SHIP.cz - SHIP.h / 2], [SHIP.w, 0, 0], [0, 0, SHIP.h], 1, [1, 1], true);
-    // night: her running lights, as StowUnfold draws them over her (.su__lights): two patches in her plane, aft
-    // (stern, masthead, sidelights and their pools, bridge windows) and forward (the bow light), in sprite pixels
-    for (const [key, r] of Object.entries(RUN)) quad(`n-run-${key}`, [SHIP.cx - SHIP.w / 2 + r[0] * SK, SHIP.y - 0.5, SHIP.cz - SHIP.h / 2 + r[1] * SK], [(r[2] - r[0]) * SK, 0, 0], [0, 0, (r[3] - r[1]) * SK], 1, [1, 1], true);
     grp = 'A';
 
     /* ================================================================ textures */
@@ -564,88 +557,42 @@ const named = clients.filter((c) => !c.more);
       return flatTex((ctx) => { ctx.filter = 'blur(7px)'; ctx.drawImage(cone, 0, 0); }, w, h);
     };
 
-    /* paint the running lights in one patch as the browser paints .su__nl: per light its box-shadows (bottom one first,
-       a Gaussian of sigma blur/2, the shape grown by the spread, none under the box), its fill, then its pool on the
-       water (::after, a radial ellipse 16 x 9 dots); lw: the ship's layout width there (the halos are in its px) */
-    const runTex = (r: readonly number[], k: number, lw: number) => {
-      const W = Math.round((r[2] - r[0]) * k), Ht = Math.round((r[3] - r[1]) * k);
-      const cv = mkCanvas(W, Ht), ctx = cv.getContext('2d')!, tmp = mkCanvas(W, Ht), tc = tmp.getContext('2d')!;
-      const pxL = (k * 1416) / lw, dw = 0.0042 * 1416 * k, OFF = W + Ht + 4000;
-      const path = (c: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, rr: number) => {
-        rr = Math.min(rr, w / 2, h / 2); c.beginPath(); c.moveTo(x + rr, y);
-        c.arcTo(x + w, y, x + w, y + h, rr); c.arcTo(x + w, y + h, x, y + h, rr); c.arcTo(x, y + h, x, y, rr); c.arcTo(x, y, x + w, y, rr); c.closePath();
-      };
-      for (const n of NLS) {
-        const cx = (n.x * 1416 - r[0]) * k, cy = (n.y * 250 - r[1]) * k;
-        const bw = n.w ? n.w * 1416 * k : dw, bh = n.h ? n.h * 250 * k : dw, bx = n.w ? cx : cx - bw / 2, by = n.w ? cy : cy - bh / 2, rad = n.w ? pxL : dw / 2;
-        const reach = 40 * pxL + 10 * dw;
-        if (bx + bw < -reach || bx > W + reach || by + bh < -reach || by > Ht + reach) continue;
-        tc.clearRect(0, 0, W, Ht);
-        for (const [bl, sp, col] of [...n.sh].reverse()) {
-          tc.save(); tc.shadowColor = col; tc.shadowBlur = bl * pxL; tc.shadowOffsetX = OFF; tc.fillStyle = '#000';
-          path(tc, bx - sp * pxL - OFF, by - sp * pxL, bw + 2 * sp * pxL, bh + 2 * sp * pxL, rad + sp * pxL); tc.fill(); tc.restore();
-        }
-        tc.globalCompositeOperation = 'destination-out'; path(tc, bx, by, bw, bh, rad); tc.fill();
-        tc.globalCompositeOperation = 'source-over'; tc.fillStyle = n.bg; path(tc, bx, by, bw, bh, rad); tc.fill();
-        if (n.pool) {
-          const [rgb, a, dir] = n.pool, ph = 9 * dw;
-          tc.save(); tc.translate(cx, dir < 0 ? cy - 0.1 * dw - ph / 2 : cy + 0.1 * dw + ph / 2); tc.scale(8 * dw, ph / 2);
-          const g = tc.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, `rgba(${rgb},${a})`); g.addColorStop(1, `rgba(${rgb},0)`);
-          tc.fillStyle = g; tc.beginPath(); tc.arc(0, 0, 1, 0, 2 * Math.PI); tc.fill(); tc.restore();
-        }
-        ctx.drawImage(tmp, 0, 0);
+
+    /* a picture through a CSS filter chain exactly as the browser applies it to the tiles: each function in turn, in
+       sRGB, clamped after each (hue-rotate, saturate, brightness, contrast: the tints in data/site.ts) */
+    const tinted = (src: HTMLImageElement, crop: Crop, w: number, h: number, chain: string) => {
+      const cv = mkCanvas(w, h), ctx = cv.getContext('2d', { willReadFrequently: true })!;
+      drawCrop(ctx, src, crop, w, h);
+      const fns = [...(chain || '').matchAll(/(hue-rotate|saturate|brightness|contrast)\(([-\d.]+)(deg|%)?\)/g)].map((m) => {
+        const v = parseFloat(m[2]) / (m[3] === '%' ? 100 : 1);
+        if (m[1] === 'brightness') return [v, 0, 0, 0, v, 0, 0, 0, v, 0];
+        if (m[1] === 'contrast') return [v, 0, 0, 0, v, 0, 0, 0, v, 0.5 - 0.5 * v];
+        if (m[1] === 'saturate') return [0.213 + 0.787 * v, 0.715 - 0.715 * v, 0.072 - 0.072 * v, 0.213 - 0.213 * v, 0.715 + 0.285 * v, 0.072 - 0.072 * v, 0.213 - 0.213 * v, 0.715 - 0.715 * v, 0.072 + 0.928 * v, 0];
+        const c = Math.cos((v * Math.PI) / 180), sn = Math.sin((v * Math.PI) / 180);
+        return [0.213 + c * 0.787 - sn * 0.213, 0.715 - c * 0.715 - sn * 0.715, 0.072 - c * 0.072 + sn * 0.928, 0.213 - c * 0.213 + sn * 0.143, 0.715 + c * 0.285 + sn * 0.14, 0.072 - c * 0.072 - sn * 0.283, 0.213 - c * 0.213 - sn * 0.787, 0.715 - c * 0.715 + sn * 0.715, 0.072 + c * 0.928 + sn * 0.072, 0];
+      });
+      if (!fns.length) return cv;
+      const im = ctx.getImageData(0, 0, w, h), d = im.data, k = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+      for (let i = 0; i < d.length; i += 4) {
+        let r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+        for (const M of fns) { const r2 = k(M[0] * r + M[1] * g + M[2] * b + M[9]), g2 = k(M[3] * r + M[4] * g + M[5] * b + M[9]); b = k(M[6] * r + M[7] * g + M[8] * b + M[9]); r = r2; g = g2; }
+        d[i] = r * 255; d[i + 1] = g * 255; d[i + 2] = b * 255;
       }
+      ctx.putImageData(im, 0, 0);
       return cv;
     };
-    let runLW = 0;
-    const uploadRun = (lw: number) => {
-      runLW = lw;
-      for (const [key, r] of Object.entries(RUN)) {
-        const old = texs.get(`n-run-${key}`); if (old) gl.deleteTexture(old);
-        upload(`n-run-${key}`, runTex(r, 3, lw), false, undefined, key === 'a' ? [1024, 1024] : [256, 256]);
-      }
-    };
-    const suLW = () => document.querySelector<HTMLElement>('[data-su-ship]')?.offsetWidth || 1248;
-
     const buildTextures = async () => {
       const T = '/images/lab/tint/';
       const jobs: Promise<void>[] = [];
       // walls and ends repeat (a stack of one colour repeats its box up the face); roofs do not
       for (const n of TINTS) for (const p of ['side', 'end', 'roof']) jobs.push(load(`${T}${p}-${n}.webp`).then((im) => upload(`${p}-${n}`, im, p !== 'roof', CROP[p])));
       jobs.push(load('/images/lab/yard-floor-1024.webp').then((im) => upload('floor', im, true)));
-      // the plate is not seamless: mirror-repeat it, as the journey's sea does (src/scripts/lab/sea.ts)
-      jobs.push(load('/images/lab/sea-1536.webp').then((im) => upload('sea', im, 'mirror')));
-      // the wake twice as sharp (scripts/lab_wakehd.py) where the screen and the GPU allow
-      jobs.push((async () => {
-        const big = MAXT >= 4096 && innerWidth >= 700;
-        let im: HTMLImageElement;
-        try { im = await load(big ? '/images/lab/wake-3072.webp' : '/images/lab/wake-2048.webp'); } catch { im = await load('/images/lab/wake-1536.webp'); }
-        upload('wake', im, false, undefined, big && im.width > 2048 ? [4096, 2048] : [2048, 1024]);
-      })());
       jobs.push(load('/images/drone/crane-544.webp').then((im) => upload('crane', im, false, undefined, [512, 1024])));
       jobs.push(load('/images/drone/truck-660.webp').then((im) => upload('truck', im, false, undefined, [512, 128])));
-      // the ship as StowUnfold has her at rest, three times sharper (scripts/lab_shiphd.py) where the screen and the
-      // GPU allow, with the sixteen empty deck cells as grey boxes, like the load's
-      jobs.push((async () => {
-        const big = MAXT >= 4096 && innerWidth >= 700;
-        let im: HTMLImageElement, hd = true;
-        try { im = await load(big ? '/images/lab/ship-4248.webp' : '/images/lab/ship-2832.webp'); } catch { im = await load('/images/drone/ship-1416.webp'); hd = false; }
-        const cw = hd && big ? 4096 : 2048, ch = cw / 4, c = mkCanvas(cw, ch), ctx = c.getContext('2d')!;
-        ctx.drawImage(im, 0, 0, cw, ch);
-        const roof = await load(`${T}roof-grey.webp`);
-        for (let i = 0; i < 16; i++) {
-          const x = ((BAYX[1 + (i % 4)] - 55) / 1416) * cw, y = ((ROWY(Math.floor(i / 4)) - 11) / 250) * ch, w = (110 / 1416) * cw, h = (22 / 250) * ch;
-          drawCrop(ctx, roof, CROP.roof, w, h, x, y);
-          ctx.fillStyle = 'rgba(28,34,40,.2)'; ctx.fillRect(x, y, w, h);
-          ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = cw / 1400; ctx.strokeRect(x, y, w, h);
-        }
-        upload('ship', c, false, undefined, [cw, ch]);
-      })());
       upload('white', flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
       upload('n-pole', flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
       upload('n-glow', glowTex(), false, undefined, [128, 128]);
       upload('n-beam', beamTex(), false, undefined, [256, 128]);
-      uploadRun(suLW());
       upload('n-lux', luxTex(), false, undefined, [1024, 1024]);
       upload('shade', shadeTex(), false, undefined, [2048, 1024]);
       upload('grime', grimeTex(), false, undefined, [256, 2048]);
@@ -653,12 +600,25 @@ const named = clients.filter((c) => !c.more);
       await document.fonts?.ready;
       upload('road', roadTex(), false, undefined, [512, 2048]);
       const [bSide, bEnd, bRoof] = await Promise.all([load('/images/container-side-800.webp'), load('/images/container-end-320.webp'), load('/images/drone/container-600.webp')]);
-      jobs.push(...clients.map(async (c, i) => {
-        const logo = c.logo ? await loadLogo(c.logo).catch(() => null) : null;
-        upload(`c-side-${i}`, paint(bSide, CROP.side, c, logo, 1024, 256, 'side'));
-        upload(`c-roof-${i}`, paint(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof'));
-        upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end'));
-      }));
+      // the products' boxes: the tiles' own pictures (the roof whole, as .su__roof shows it) in each tile's tint, one
+      // box at a time with a breath between (the page's night grade on top is applied at draw time)
+      jobs.push((async () => {
+        for (let i = 0; i < PN; i++) {
+          const tn = suTiles[i].style.getPropertyValue('--tint').trim();
+          upload(`p-roof-${i}`, tinted(bRoof, [0, 0, 1, 1], 1024, 256, tn)); await breathe();
+          upload(`p-side-${i}`, tinted(bSide, CROP.side, 1024, 256, tn)); upload(`p-end-${i}`, tinted(bEnd, CROP.end, 256, 256, tn)); await breathe();
+        }
+      })());
+      // painted one box face at a time with a breath between (each is a pixel filter pass): no long task mid-scroll
+      const logos = clients.map((c) => (c.logo ? loadLogo(c.logo).catch(() => null) : Promise.resolve(null)));
+      jobs.push((async () => {
+        for (let i = 0; i < clients.length; i++) {
+          const c = clients[i], logo = await logos[i];
+          upload(`c-side-${i}`, paint(bSide, CROP.side, c, logo, 1024, 256, 'side')); await breathe();
+          upload(`c-roof-${i}`, paint(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); await breathe();
+          upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end')); await breathe();
+        }
+      })());
       await Promise.all(jobs);
       // the light map stays on unit 1 for every draw
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texs.get('n-lux')!); gl.activeTexture(gl.TEXTURE0);
@@ -666,13 +626,12 @@ const named = clients.filter((c) => !c.more);
     };
 
     /* ================================================================ GL */
-    // k flattens the load onto her deck (ky): her boxes settle into the sprite's own as the drone climbs away.
-    // lum dims the yard round the load; e lights a partner's box; sat weathers the yard's paint
+    // k, ky: no longer used (round 8: 1, 0). lum dims the yard round the load; e lights a partner's box; sat weathers the yard's paint
     const VS = `attribute vec3 p;attribute vec2 t;attribute vec4 c;uniform mat4 M;uniform float k;uniform float ky;varying vec2 vt;varying vec4 vc;varying float vd;varying vec3 vw;
 void main(){vw=vec3(p.x,ky+(p.y-ky)*k,p.z);vec4 q=M*vec4(vw,1.);gl_Position=q;vt=t;vc=c;vd=q.w;}`;
     // night: nt lights a surface by the moon (a navy ambient) and the lamps (the light map lx at its x, z; LB its
     // bounds), the drone's own light (DL: x, z, 1/radius, strength) and, on a partner's box, its own lamp (pe).
-    // Then a grade (GA, contrast GC, GH: a CSS filter chain as matrices), so the ship frame can match StowUnfold's.
+    // Then a grade (GA, contrast GC, GH: a CSS filter chain as matrices): the products' boxes as the page paints their tiles.
     const FS = `#ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -707,7 +666,6 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       }
       return g;
     };
-    const mixGrade = (a: Grade, b: Grade, t: number): Grade => ({ b: lerp(a.b, b.b, t), s: lerp(a.s, b.s, t), c: lerp(a.c, b.c, t), h: lerp(a.h, b.h, t) });
     // column-major for uniformMatrix3fv: brightness then saturate (the CSS matrix), and the CSS hue-rotate matrix
     const setGrade = (g: Grade) => {
       const v = g.s, b = g.b;
@@ -720,7 +678,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     };
     setGrade(NOGRADE);
     // one interleaved buffer: p(3) t(2) c(4), two triangles per quad; opaque batches first
-    type Draw = { grp: Grp; tex: string; first: number; count: number; blend: boolean; who: number; yard: boolean; night: boolean; emit: boolean; run: boolean };
+    type Draw = { grp: Grp; tex: string; first: number; count: number; blend: boolean; who: number; pi: number; yard: boolean; night: boolean; emit: boolean };
     const draws: Draw[] = [];
     const encode = (quads: Quad[], out: Float32Array, n: number) => {
       for (const { o, u, v, c, r, c2 } of quads) {
@@ -739,8 +697,8 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       for (const { grp: g, tex, quads, blend } of order) {
         const first = n / 9;
         n = encode(quads, all, n);
-        const m = tex.match(/^c-\w+-(\d+)$/);
-        draws.push({ grp: g, tex, first, count: n / 9 - first, blend, who: m ? +m[1] : -1, yard: /^(side|end|roof)-/.test(tex), night: tex.startsWith('n-'), emit: tex === 'n-glow' || tex === 'n-beam' || tex.startsWith('n-run'), run: tex.startsWith('n-run') });
+        const m = tex.match(/^c-\w+-(\d+)$/), pm = tex.match(/^p-\w+-(\d+)$/);
+        draws.push({ grp: g, tex, first, count: n / 9 - first, blend, who: m ? +m[1] : -1, pi: pm ? +pm[1] : -1, yard: /^(side|end|roof)-/.test(tex), night: tex.startsWith('n-'), emit: tex === 'n-glow' || tex === 'n-beam' });
       }
       const buf = gl.createBuffer();
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
@@ -749,18 +707,21 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       gl.enableVertexAttribArray(aT); gl.vertexAttribPointer(aT, 2, gl.FLOAT, false, 36, 12);
       gl.enableVertexAttribArray(aC); gl.vertexAttribPointer(aC, 4, gl.FLOAT, false, 36, 20);
     }
-    /* the load sliding into her bays: rebuild its quads and write them over their own range of the buffer */
-    let loadS = 0;
-    const setLoad = (s: number) => {
+    /* the products' boxes laid out again (layout): rebuild their quads and write them over their own range of the buffer */
+    const pbKey = () => PB.map((c) => c.join(',')).join(';');
+    let pbDone = pbKey();
+    const setProducts = () => {
+      if (pbKey() === pbDone) return;
+      pbDone = pbKey();
       const keep = batches; batches = new Map();
-      buildLoad(s);
+      buildProducts();
       for (const d of draws) {
         if (d.grp !== 'C') continue;
         const b = batches.get(`C|${d.tex}`)!, arr = new Float32Array(b.quads.length * 54);
         encode(b.quads, arr, 0);
         gl.bufferSubData(gl.ARRAY_BUFFER, d.first * 36, arr);
       }
-      batches = keep; loadS = s;
+      batches = keep;
     };
 
     /* camera matrices in the CSS convention (y down, the camera looks along -z): rotateZ(roll) rotateX(-pitch) rotateY(yaw) translate(-cam) */
@@ -778,36 +739,33 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     let fogN: [number, number, number] = [0.07, 0.085, 0.12], droneL: [number, number, number] = [0, 0, 0];
     const NIGHT_SKY = 'brightness(0.22) saturate(0.45) hue-rotate(190deg)';             // = the .vz__sky rule (CSS)
     const html = document.documentElement;
-    let night = html.dataset.theme === 'dark', gSea: Grade = NOGRADE, gShip: Grade = NOGRADE, lastGrade: Grade | null = null;
-    let gRun: Grade = NOGRADE, runA = 0;                                                   // her running lights: their grade and opacity on the page
+    let night = html.dataset.theme === 'dark', lastGrade: Grade | null = null;
+    // the products' boxes: each one's grade (its tile's roof on the page) and, at night, how far into the drone's light
+    let pGrade: Grade[] = [], pLit = 0;
     type Cam = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; zoom?: number };
-    /* the morph: m dissolves the yard (A) into the ship on the sea (B) behind the load; s slides the load into her
-       bays; k flattens it onto her deck, c fades it into the sprite's own boxes; dim darkens the yard round it */
-    type Mix = { m: number; k: number; c: number; s: number; dim: number };
-    const SOLID: Mix = { m: 0, k: 1, c: 1, s: 0, dim: 0 };
+    /* dim darkens the yard round the products' boxes */
+    type Mix = { dim: number };
+    const SOLID: Mix = { dim: 0 };
     const HORIZON = 0.8;                                                                  // the waterline in the sky photo
     const glow = new Float32Array(clients.length);                                        // how lit each partner's boxes are
     let MVP: M4 = new Float32Array(16), aisle = 0;                                       // aisle: how much the yard's own boxes step back
     const pass = (g: Grp, blend: boolean, alpha: number, mx: Mix) => {
-      // night: the yard (and the load while it is still in the yard) under its lamps; the ship's world graded as
-      // StowUnfold grades its sea and its ship; her load takes her grade as it slides into her bays
-      const gC = night && g === 'C' ? mixGrade(NOGRADE, gShip, mx.s) : null;
-      gl.uniform1f(uK, g === 'C' ? mx.k : 1); gl.uniform1f(uKY, g === 'C' ? SHIP.y : 0);
+      // night: the yard under its lamps. The products' boxes: as the page paints their tiles (their grade, not
+      // weathered); at night they come into the drone's light as it comes down, so its last frame is the tiles' own
+      gl.uniform1f(uK, 1); gl.uniform1f(uKY, 0);
       gl.uniform1f(uCut, blend ? 0.004 : 0.5);
       const lum = g === 'A' ? 1 - mx.dim : 1;
-      const sat = g === 'B' ? 1 : SAT;
       for (const d of draws) {
         if (d.grp !== g || d.blend !== blend || (d.night && !night)) continue;
         const t = texs.get(d.tex); if (!t) continue;
-        if (d.run && runA < 0.002) continue;
-        gl.uniform1f(uA, night && d.tex === 'shade' ? alpha * 0.45 : d.run ? alpha * runA : alpha);   // no sun at night: only the contact shade
-        gl.uniform1f(uNt, night && !d.emit ? (g === 'A' ? 1 : g === 'C' ? 1 - mx.s : 0) : 0);
+        gl.uniform1f(uA, night && d.tex === 'shade' ? alpha * 0.45 : alpha);   // no sun at night: only the contact shade
+        gl.uniform1f(uNt, night && !d.emit ? (d.pi >= 0 ? 1 - pLit : 1) : 0);
         gl.uniform1f(uPe, night && d.who >= 0 ? 0.6 : 0);
-        const gr = !night ? NOGRADE : d.run ? gRun : g === 'B' ? (d.tex === 'ship' ? gShip : gSea) : gC ?? NOGRADE;
+        const gr = d.pi >= 0 ? pGrade[d.pi] ?? NOGRADE : NOGRADE;
         if (gr !== lastGrade) { setGrade(gr); lastGrade = gr; }
         gl.uniform1f(uLum, lum - (g === 'A' && d.yard ? aisle : 0));
         gl.uniform1f(uE, d.who >= 0 ? glow[d.who] : 0);
-        gl.uniform1f(uSat, d.who >= 0 ? 1 : sat);
+        gl.uniform1f(uSat, d.who >= 0 || d.pi >= 0 ? 1 : SAT);
         gl.bindTexture(gl.TEXTURE_2D, t);
         gl.drawArrays(gl.TRIANGLES, d.first, d.count);
       }
@@ -827,24 +785,9 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       gl.uniform1f(uFd, 0.00042 * (1 - smooth((c.pitch - 15) / 40)));
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      // the ship's world underneath, then a fresh depth buffer for the yard
-      if (mx.m > 0) { pass('B', false, 1, mx); gl.depthMask(false); pass('B', true, 1, mx); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT); }
-      const aY = 1 - mx.m, aC = mx.c;
-      if ((aY > 0 && aY < 1) || (aC > 0 && aC < 1)) {
-        // fading solid geometry: lay down depth first, then colour only the nearest surface, so no box shows through another
-        gl.colorMask(false, false, false, false);
-        if (aY > 0) pass('A', false, 1, mx);
-        if (aC > 0) pass('C', false, 1, mx);
-        gl.colorMask(true, true, true, true); gl.depthMask(false); gl.depthFunc(gl.EQUAL);
-        if (aY > 0) pass('A', false, aY, mx);
-        if (aC > 0) pass('C', false, aC, mx);
-        gl.depthFunc(gl.LEQUAL);
-      } else {
-        if (aY > 0) pass('A', false, 1, mx);
-        if (aC > 0) pass('C', false, 1, mx);
-        gl.depthMask(false);
-      }
-      if (aY > 0) pass('A', true, aY, mx);
+      pass('A', false, 1, mx); pass('C', false, 1, mx);
+      gl.depthMask(false);
+      pass('A', true, 1, mx);
       gl.depthMask(true);
       // the sky is at infinity: it only turns with the camera; its waterline sits on the horizon
       const show = 1 - smooth((c.pitch - 28) / 30);
@@ -868,45 +811,71 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     /* ================================================================ the flight */
     const LEN = 6, WIN = 150;                                                             // screens of flight; px of hand-in
     // the glide down the aisle and the climb; after the climb the camera follows one smooth curve (KEY: the whole
-    // area, the load, close on it, the ship) and the yard turns into the ship at the closest point
-    const Q = { glide: [0.04, 0.4], rise: [0.4, 0.56], top: 0.56, drift: 0.61, focus: 0.7, close: 0.78, end: 0.96 };
+    // area, the block, down onto the products' boxes) and holds there for the hand-in
+    const Q = { glide: [0.04, 0.4], rise: [0.4, 0.56], top: 0.56, drift: 0.61, focus: 0.74, end: 0.96 };
     const GL0 = { x0: 760, x1: -1750, h0: 122, h1: 150, p0: 3, p1: 9 };
-    const mixAt = (q: number): Mix => ({
-      m: smooth((q - Q.close + 0.026) / 0.052), k: 1 - smooth((q - Q.close - 0.02) / 0.1), c: 1 - smooth((q - Q.close - 0.08) / 0.07),
-      s: smooth((q - Q.close + 0.012) / 0.044), dim: 0.45 * smooth(span(q, Q.drift + 0.01, Q.focus - 0.01)),
-    });
-    /* from the air, a longer lens (a real aerial shot: the stacks barely lean); back to the usual one before the ship */
+    const mixAt = (q: number): Mix => ({ dim: 0.45 * smooth(span(q, Q.drift + 0.01, Q.focus - 0.01)) });
+    /* from the air, a longer lens (a real aerial shot: the stacks barely lean), kept to the end: the boxes' walls
+       barely show when the flat tiles take over */
     const ZM = 2.1;
-    const zoomAt = (q: number) => 1 + (ZM - 1) * smooth(span(q, Q.rise[0] + 0.8 * (Q.rise[1] - Q.rise[0]), Q.top + 0.004)) * (1 - smooth(span(q, Q.focus - 0.01, Q.close - 0.01)));
-    const dolly = (alt: number, zm: number) => -SHIP.y + (alt + SHIP.y) * zm;             // the same view of her deck plane, zm times as far
+    const zoomAt = (q: number) => 1 + (ZM - 1) * smooth(span(q, Q.rise[0] + 0.8 * (Q.rise[1] - Q.rise[0]), Q.top + 0.004));
+    const dolly = (alt: number, zm: number) => -PLANE + (alt + PLANE) * zm;               // the same view of the boxes' roofs, zm times as far
 
     /* the hand-in: the products section after this one (StowUnfold), pulled up so its stage pins WIN px before this
-       one lets go; this stage then fades out over it. The flight ends exactly on its ship. StowUnfold's script runs
-       after this one, so its state (is-pin) is read at measure time. */
+       one lets go; this stage then fades out over it. The flight ends straight above the products' boxes, each exactly
+       on its tile (layout). StowUnfold's script runs after this one, so its state (is-pin) is read at measure time. */
     const su = motion ? document.querySelector<HTMLElement>('[data-su]') : null;
     const suTrack = su?.querySelector<HTMLElement>('.su__track') ?? null, suStage = su?.querySelector<HTMLElement>('.su__stage') ?? null;
-    const suLights = su?.querySelector<HTMLElement>('[data-su-lights]') ?? null;
-    const suShip = su?.querySelector<HTMLElement>('[data-su-ship]') ?? null, suSection = su?.closest<HTMLElement>('section') ?? null;
-    let target = { x: 0, y: 0, w: 1, h: 1 }, handin = false;
+    const suSection = su?.closest<HTMLElement>('section') ?? null;
+    const suSlots = su ? [...su.querySelectorAll<HTMLElement>('.su__slot')] : [], suRoofs = su ? [...su.querySelectorAll<HTMLElement>('.su__roof')] : [];
+    let handin = false;
     type Key = { q: number; x: number; z: number; alt: number };
+    type SRect = { x: number; y: number; w: number; h: number };
     let KEY: Key[] = [], TOP = { x: -LY / 2, z: 0, alt: 1750 };
-    /* the end of the flight: straight down on the ship, at the height that makes her exactly the target's size */
-    const finalCam = (): Cam => {
-      const s = target.w / SHIP.w, h = P / s;
-      return { x: SHIP.cx - (target.x + target.w / 2 - sw / 2) / s, y: SHIP.y - h, z: SHIP.cz - (target.y + target.h / 2 - sh2 / 2) / s, pitch: 90, yaw: 0, roll: 0 };
+    let END = { x: CL.cx, z: CL.cz, alt: 2000, s: 1 }, GC = { x: CL.cx, z: CL.cz };
+    // a grid's column (or row) index for each position: positions closer than tol are one column
+    const gridOf = (v: number[], tol: number) => {
+      const u: number[] = [];
+      for (const x of [...v].sort((a, b) => a - b)) if (!u.length || x - u[u.length - 1] > tol) u.push(x);
+      return v.map((x) => { let k = 0; while (k + 1 < u.length && x > u[k + 1] - tol) k++; return k; });
+    };
+    /* the products' boxes in the tiles' grid, and the end of the flight: straight down on them, at the height that
+       makes each box exactly its tile's width, the group's middle on the tiles'. Each tile is told where it stands at
+       first (data-yx, data-yy: from its slot, css px), packed as its box stands in the yard; StowUnfold eases them
+       apart. rs: the tiles' slots in the products stage (null: no hand-in, the boxes framed in the middle) */
+    const layout = (rs: SRect[] | null) => {
+      if (!PN) { const s = (0.92 * sw) / CL.w; END = { x: CL.cx, z: CL.cz, alt: -PLANE + P / s, s }; GC = { x: CL.cx, z: CL.cz }; return; }
+      const fit = !!rs && rs.length === PN;
+      if (fit) PB = cellsFor(gridOf(rs!.map((r) => r.x), rs![0].w / 2), gridOf(rs!.map((r) => r.y), rs![0].h / 2));
+      setProducts();
+      const xs = PB.map((c) => c[0]), zs = PB.map((c) => c[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs) + L, z0 = Math.min(...zs), z1 = Math.max(...zs) + W;
+      GC = { x: (x0 + x1) / 2, z: (z0 + z1) / 2 };
+      let s: number, cx: number, cy: number;
+      if (fit) {
+        const r = rs!;
+        s = r[0].w / L;
+        cx = (Math.min(...r.map((t) => t.x)) + Math.max(...r.map((t) => t.x + t.w))) / 2;
+        cy = (Math.min(...r.map((t) => t.y)) + Math.max(...r.map((t) => t.y + t.h))) / 2;
+        suTiles.forEach((el, i) => {
+          el.dataset.yx = (cx + (PB[i][0] + L / 2 - GC.x) * s - (r[i].x + r[i].w / 2)).toFixed(1);
+          el.dataset.yy = (cy + (PB[i][1] + W / 2 - GC.z) * s - (r[i].y + r[i].h / 2)).toFixed(1);
+        });
+      } else { s = Math.min((0.8 * sw) / (x1 - x0), (0.5 * sh2) / (z1 - z0)); cx = sw / 2; cy = sh2 * 0.45; }
+      END = { x: GC.x - (cx - sw / 2) / s, z: GC.z - (cy - sh2 / 2) / s, alt: -PLANE + P / s, s };
     };
     const keys = () => {
       // the whole area: the yard, the apron, the quay cranes and their booms over the water, fitted to the stage
       const X0 = -LY - 150, X1 = 150, Z0 = ZQ - 950, Z1 = ZFAR + 100;
       TOP = { x: (X0 + X1) / 2, z: (Z0 + Z1) / 2, alt: P * Math.max((X1 - X0) / sw, (Z1 - Z0) / sh2) };
-      // over the load: it fills the width (or, on a phone, a little closer than the ship ends up); then close on it
-      const f = finalCam(), sEnd = target.w / SHIP.w, sFocus = Math.max((0.92 * sw) / CL.w, 1.25 * sEnd), sClose = sFocus * 1.6;
+      // over the block, the products' boxes in the middle: it fills the width (on a phone, a quarter of the end's
+      // closeness at least); then down onto them
+      const sFocus = Math.min(END.s / 1.5, Math.max((0.92 * sw) / CL.w, END.s / 4));
       KEY = [
         { q: Q.top, x: TOP.x, z: TOP.z, alt: TOP.alt },
         { q: Q.drift, x: TOP.x - 60, z: TOP.z - 90, alt: TOP.alt * 0.92 },
-        { q: Q.focus, x: CL.cx, z: CL.cz, alt: -SHIP.y + P / sFocus },
-        { q: Q.close, x: CL.cx, z: CL.cz, alt: -SHIP.y + P / sClose },
-        { q: Q.end, x: f.x, z: f.z, alt: -f.y },
+        { q: Q.focus, x: GC.x, z: GC.z, alt: -PLANE + P / sFocus },
+        { q: Q.end, x: END.x, z: END.z, alt: END.alt },
       ];
     };
     /* monotone cubic through the keys (Fritsch-Carlson): smooth, never overshoots, eases in at the first key and into
@@ -921,40 +890,35 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       const hh = xs[i + 1] - xs[i], t = (q - xs[i]) / hh, t2 = t * t, t3 = t2 * t;
       return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * hh * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * hh * m[i + 1];
     };
-    /* night: StowUnfold's sea and ship, as they are graded on the page (every CSS filter from the element up to its
-       section): the flight's last frame takes the same grade, so the hand-in does not change her colour */
+    /* the products' boxes as their tiles are graded on the page above their tint (every CSS filter from the box up to
+       the section: at night, the tile's own): the flight's last frame is the tiles' colour */
     let suRead = 0;
     const chainGrade = (el: Element | null) => {
       let g: Grade = { ...NOGRADE };
       for (let e = el; e && su && su.contains(e); e = e.parentElement) g = gradeOf(getComputedStyle(e).filter, g);
       return g;
     };
-    const readSu = () => {
-      suRead = performance.now();
-      if (!night || !su) { gSea = gShip = gRun = NOGRADE; runA = 0; return; }
-      gSea = chainGrade(su.querySelector('.su__gl') ?? su.querySelector('.su__sea')); gShip = chainGrade(suShip);
-      // her running lights, if StowUnfold shows them: drawn as they are there (their own grade and opacity)
-      const lc = suLights ? getComputedStyle(suLights) : null;
-      runA = lc && lc.display !== 'none' && lc.visibility !== 'hidden' ? parseFloat(lc.opacity) || 0 : 0; gRun = chainGrade(suLights);
-    };
+    const readSu = () => { suRead = performance.now(); pGrade = suRoofs.map((el) => chainGrade(el.parentElement)); };
     const pinWH = pinEls.map(() => [0, 0]);
     const measure = () => {
       readSu();
-      if (texs.has('n-run-a') && Math.abs(suLW() - runLW) > 2) uploadRun(suLW());          // her halos are in her layout px
       sw = stage.clientWidth; sh2 = stage.clientHeight;
-      dpr = Math.min(2, devicePixelRatio || 1);
+      dpr = dprFor(sw < 700);
       canvas.width = Math.round(sw * dpr); canvas.height = Math.round(sh2 * dpr);
       P = Math.max(0.62 * sw, 0.42 * sh2);                                              // the same horizontal field of view at every width
       handin = false;
-      if (suSection && suTrack && suStage && suShip && su!.classList.contains('is-pin')) {
+      let rs: SRect[] | null = null;
+      if (suSection && suTrack && suStage && suSlots.length && su!.classList.contains('is-pin')) {
         suSection.style.marginTop = '';
         const mt = track.getBoundingClientRect().bottom - stage.offsetHeight - WIN - suTrack.getBoundingClientRect().top;
         suSection.style.marginTop = `${mt.toFixed(1)}px`;
-        const sr = suStage.getBoundingClientRect(), r = suShip.getBoundingClientRect();
-        target = { x: r.left - sr.left, y: r.top - sr.top, w: r.width, h: r.height };
-        handin = r.width > 10;
+        const sr = suStage.getBoundingClientRect();
+        rs = suSlots.map((el) => { const r = el.getBoundingClientRect(); return { x: r.left - sr.left, y: r.top - sr.top, w: r.width, h: r.height }; });
+        handin = rs[0].w > 10;
       }
-      if (!handin) { const w = Math.min(sw * 0.86, 1248); target = { x: (sw - w) / 2, y: sh2 * 0.62, w, h: (w * 250) / 1416 }; }
+      // StowUnfold starts its tiles packed and shut only with a hand-in from here (data-yard)
+      if (su) { if (handin) su.dataset.yard = String(WIN); else { delete su.dataset.yard; for (const el of suTiles) { delete el.dataset.yx; delete el.dataset.yy; } } }
+      layout(handin ? rs : null);
       pinEls.forEach((el, k) => { pinWH[k] = [el.offsetWidth, el.offsetHeight]; });
       for (const tg of tags) tg.who = -1;
       keys();
@@ -1035,8 +999,8 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       if (qq < Q.glide[0]) return 'Block H · Chattogram · scroll to walk the yard';
       if (qq < Q.rise[0] + 0.02) return 'Block H · Chattogram · the partners’ aisle';
       if (qq < Q.drift + 0.02) return 'From the air · our partners’ boxes across the yard';
-      if (qq < Q.close) return 'One ship’s load, stacked in the yard';
-      return 'The inbound ship · the cargo we clear';
+      if (qq < Q.focus + 0.06) return 'Block H · the cargo we clear, waiting for the ship';
+      return 'What we clear · ready to open';
     };
     const frame = () => {
       raf = 0;
@@ -1045,7 +1009,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       if (Math.abs(qT - q) < 0.0004) q = qT;
       hv = performance.now() / 1000;
       const c = camAt(q), mx = mixAt(q);
-      if (Math.abs(mx.s - loadS) > 1e-4) setLoad(mx.s);
+      pLit = smooth(span(q, Q.focus, Q.end - 0.02));
       // the partners: lit as the drone passes them in the aisle; all of them, softly, from the air
       const gA = smooth(span(q, Q.glide[0], Q.glide[0] + 0.025)) * (1 - smooth(span(q, Q.rise[0], Q.rise[0] + 0.03)));
       const gT = smooth(span(q, Q.top - 0.035, Q.top - 0.005)) * (1 - smooth(span(q, Q.drift + 0.025, Q.focus - 0.03)));
@@ -1057,7 +1021,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       }
       aisle = 0.15 * gA;
       droneL = [c.x - 440, c.z, 0.5 * (1 - smooth(span(q, Q.rise[0], Q.rise[0] + 0.08)))];
-      if (night && q > 0.8 && performance.now() - suRead > 300) readSu();
+      if (q > 0.6 && performance.now() - suRead > 300) readSu();
       render(c, mx);
       const tagIn = smooth(span(q, 0.05, 0.075));                                         // once the heading has gone
       const r0 = tagOn(tags[0], best['1']?.[0] ?? null, (best['1']?.[1] ?? 0) * tagIn);
@@ -1074,7 +1038,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       trust.style.opacity = tw.toFixed(3); trust.style.visibility = tw > 0.01 ? 'visible' : 'hidden';
       head.style.opacity = (1 - smooth((q - 0.02) / 0.06)).toFixed(3);
       head.style.visibility = q > 0.08 ? 'hidden' : '';
-      // fade only once the drone is over her (a fast scroll can outrun the easing)
+      // fade only once the drone is over the boxes (a fast scroll can outrun the easing)
       stage.style.opacity = (1 - smooth(o) * smooth((q - 0.93) / 0.03)).toFixed(3);
       root.classList.toggle('is-out', o > 0.02);
       const t = label(q);
@@ -1086,14 +1050,18 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       const past = (parseFloat(getComputedStyle(stage).top) || 0) - track.getBoundingClientRect().top, len = LEN * innerHeight;
       qT = clamp(past / len); o = clamp((past - len) / WIN);
     };
-    const kick = () => { if (motion) readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
+    // asleep off screen (PERFORMANCE-options.md, B3): nothing is drawn until the track is in view again
+    const kick = () => { if (!inView) return; if (motion) readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
 
     if (motion) root.classList.add('is-live');
     new MutationObserver(() => { const n = html.dataset.theme === 'dark'; if (n !== night) { night = n; readSu(); kick(); } }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
-    new IntersectionObserver((es) => { inView = es[0].isIntersecting; if (inView) kick(); }).observe(track);
+    new IntersectionObserver((es) => {
+      inView = es[0].isIntersecting;
+      if (inView) { if (motion && ready) { readScroll(); q = qT; } kick(); }                  // back in view: where it is, no flight to catch up
+    }).observe(track);
     measure();
     // a page opened (or restored) part-way down starts where it is, not with a flight to catch up on
-    buildTextures().then(() => { if (sky.complete) sampleFog(); ready = true; root.classList.add('is-ready'); if (motion) { readScroll(); q = qT; } kick(); });
+    whenNear(track, 1).then(buildTextures).then(() => { if (sky.complete) sampleFog(); ready = true; root.classList.add('is-ready'); if (motion) { readScroll(); q = qT; } kick(); });
     sky.addEventListener('load', () => { sampleFog(); kick(); });
     addEventListener('scroll', kick, { passive: true });
     let rt = 0;
@@ -1111,8 +1079,8 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     addEventListener('load', () => { measure(); kick(); }, { once: true });
     requestAnimationFrame(() => { measure(); kick(); });
     // review hooks: one camera (and mix) drawn as is; the state
-    (window as unknown as { __vzShow: unknown }).__vzShow = (c: Cam, mx?: Mix) => { if (mx && Math.abs(mx.s - loadS) > 1e-4) setLoad(mx.s); render(c, mx); };
-    (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, target, handin, ready, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0), night, gSea, gShip, gRun, runA, runLW, lamps: LAMPS.length });
+    (window as unknown as { __vzShow: unknown }).__vzShow = (c: Cam, mx?: Mix) => render(c, mx);
+    (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, handin, ready, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0), night, pGrade, PB, END, GC, lamps: LAMPS.length });
   }
 </script>
 

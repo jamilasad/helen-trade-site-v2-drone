@@ -27,9 +27,11 @@ const END_CAM = { x: DOCK_X + 30, y: 470, v: 860 };          // the journey's fi
 const ZMAX_CINEMA = 1.35, ZMAX_PHONE = 1.15;                 // drone.config ZMAX
 const TQ0 = -1;                                              // card clock at the start: the truck stands (dwell speed 0)
 const PACE = 0.2;                                            // most of p per second (about a second for each service)
-// a brake for very fast wheels and trackpads: once the road lags LAG0 of p behind the scroll, the wheel moves the page
-// less (down to a tenth at LAG1) until it catches up. Touch, keys and the scrollbar are left alone.
-const LAG0 = 0.06, LAG1 = 0.2;
+// the last card docks at CARDS_END and holds until the stack leaves (STACK_OUT); the tail from 0.92 (the truck pulls away)
+// is fixed: the stations scene copies this road at its takeover (lab/stations/road.ts, svcAt)
+const CARDS_END = 0.8, STACK_OUT = [0.84, 0.89];
+// one gesture, one step: a wheel gesture ends after GAP ms without events; each step plays at least STEP_MIN s
+const GAP = 220, STEP_MIN = 0.9, STEP_MAX = 1.6;
 // the fastest the cards may move, in p a second, whatever the scroll does: Chrome only lets the brake hold the first
 // wheel event of a gesture, so a trackpad fling can cross the last card's whole arrival in a frame or two; at this
 // speed it still visibly slides in and docks (about a tenth of a second) instead of jumping
@@ -124,9 +126,10 @@ export function initServiceRoad() {
   };
 
   // phases (fractions of p): the drive off the factory only exists without the hand-off
+  // (the cards start just after the heading is in, so the heading is a resting state of its own: S0)
   const phases = () => handoff
-    ? { headIn: [0, 0.05], headOut: [0.1, 0.15], cards: [0, 0.92] }
-    : { headIn: [0.22, 0.28], headOut: [0.33, 0.38], cards: [0.26, 0.92] };
+    ? { headIn: [0, 0.05], headOut: [0.1, 0.15], cards: [0.08, CARDS_END], s0: 0.06 }
+    : { headIn: [0.22, 0.28], headOut: [0.33, 0.38], cards: [0.3, CARDS_END], s0: 0.3 };
   // the card clock: card i comes in over tq i - 0.8 .. i and is docked at tq = i
   const tqAt = (p: number) => { const c = phases().cards; return lerp(TQ0, N - 1, span(p, c[0], c[1])) + span(p, 0.92, 1) * 0.9; };
   const pAt = (tq: number) => { const c = phases().cards; return lerp(c[0], c[1], (tq - TQ0) / (N - 1 - TQ0)); };
@@ -174,7 +177,8 @@ export function initServiceRoad() {
     // 4. heading and counter
     op(head, smooth(span(p, ph.headIn[0], ph.headIn[1])) * (1 - smooth(span(p, ph.headOut[0], ph.headOut[1]))));
     put(head, `translate3d(0,${f2(-smooth(span(p, ph.headOut[0], ph.headOut[1])) * 30)}px,0)`);
-    op(count, smooth(span(p, ph.headOut[0], ph.headOut[1] + 0.02)) * (1 - smooth(span(p, 0.95, 1))));
+    const exit = smooth(span(p, STACK_OUT[0], STACK_OUT[1]));          // the stack leaves before the stations scene comes
+    op(count, smooth(span(p, ph.headOut[0], ph.headOut[1] + 0.02)) * (1 - exit));
 
     // 5. the stack: top left, growing down. A card comes along the roadside from the right edge at full size, lifts
     //    into its slot, and folds to its title row (and shrinks) while the next one comes.
@@ -189,13 +193,13 @@ export function initServiceRoad() {
       const f = i < N - 1 ? smooth(span(tq, i + 0.3, i + 0.8)) : 0;
       const sc = lerp(1, foldScale, f);
       const hClip = lerp(full, fold, f);
-      const x = lerp(W + 30, gutter, ux);
+      const x = lerp(W + 30, gutter, ux) - exit * (gutter + (sizes[i]?.[0] ?? W) + 40);
       const yy = lerp(roadTop - (phone ? 16 : 26) - full, y, uy);
       put(c, `translate3d(${f2(x)}px,${f2(yy)}px,0) scale(${sc.toFixed(4)})`);
       const cp = `inset(0 0 ${Math.max(0, full - hClip).toFixed(1)}px 0 round 16px)`;
       if (links[i].dataset.cp !== cp) { links[i].dataset.cp = cp; links[i].style.clipPath = cp; }
       op(bots[i], 1 - smooth(span(f, 0, 0.6)));
-      const o = smooth(span(tq, i - 0.8, i - 0.6)) * intro;
+      const o = smooth(span(tq, i - 0.8, i - 0.6)) * intro * (1 - exit);
       op(c, o);
       c.toggleAttribute('inert', o < 0.5);
       if (ux > 0.5) idx = i;
@@ -206,18 +210,9 @@ export function initServiceRoad() {
     if (end !== ended) { ended = end; root.classList.toggle('is-end', end); }
   };
 
-  const brake = (e: WheelEvent) => {
-    if (e.ctrlKey || !e.cancelable || !e.deltaY) return;
-    const lag = (target - shown) * Math.sign(e.deltaY);
-    if (lag <= LAG0 || target <= 0 || target >= 1) return;
-    e.preventDefault();
-    const d = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
-    scrollBy(0, d * (1 - 0.9 * smooth((lag - LAG0) / (LAG1 - LAG0))));
-  };
   const vio = new IntersectionObserver((es) => {
     visible = es.some((e) => e.isIntersecting);
-    if (visible) { last = performance.now(); requestAnimationFrame(frame); addEventListener('wheel', brake, { passive: false }); }
-    else removeEventListener('wheel', brake);
+    if (visible) { last = performance.now(); requestAnimationFrame(frame); }
   });
   vio.observe(sticky);
   const frame = (now: number) => {
@@ -236,41 +231,145 @@ export function initServiceRoad() {
     apply(shown, now / 1000);
     requestAnimationFrame(frame);
   };
-  /* never left half-arrived: when the page comes to rest (after a scroll of yours) with a card part way along the
-     roadside, it glides on in the direction you were going, onto that card's dock (or back to before it came), as
-     the journey's stops do. Never against your scroll, never while the page moves or under a finger. */
-  let lastY = scrollY, dir = 0, restT = 0, gliding = false, touching = false, armed = -1e9;
+
+  /* ---------------------------------------------------------------- one gesture, one step
+     The road rests in states: the heading (S0), then each service docked in turn, then the hand-over to the stations
+     scene. One wheel or trackpad gesture (its momentum included), one swipe or one key press moves one state, played at
+     the road's own pace and then held, so nothing is ever left half-arrived. Above the heading (the journey) and once the
+     stations scene has taken over, the page scrolls normally. A gesture that began outside (Chrome won't let its later
+     wheel events be held) carries on natively, and when the page comes to rest it glides on to the next state the way
+     it was going. */
   const yAt = (p: number) => {
     const lead = handoff ? WINDOW : 0;
     return scrollY + body.getBoundingClientRect().top - headerPx + lead + p * Math.max(1, range - lead);
   };
-  const rest = () => {
-    if (!dir || touching || !visible || performance.now() - armed > 3000 || target <= 0 || target >= 1) return;
-    const tq = tqAt(target);
-    for (let k = 0; k < N; k++) {
-      if (tq <= k - 0.8 + 0.01 || tq >= k - 0.005) continue;           // card k is on its way in
-      const to = dir > 0 ? pAt(k) : pAt(k - 0.8) - 0.002;
-      gliding = true;
-      scrollTo({ top: yAt(to), behavior: 'smooth' });
+  let next = root.nextElementSibling as HTMLElement | null;
+  while (next && next.tagName !== 'SECTION') next = next.nextElementSibling as HTMLElement | null;
+  const entryY = () => yAt(0) - (handoff ? WINDOW : 0);         // this frame starts fading in over the journey
+  // the stations scene has fully faded in over this road (its frame pins WINDOW px into its overlap), or the road ends
+  const exitY = () => Math.min(yAt(1), next ? scrollY + next.getBoundingClientRect().top - headerPx + WINDOW : Infinity);
+  const states = () => [phases().s0, ...cards.map((_, k) => pAt(k))].map(yAt);
+  // where one step from y goes (null: the page scrolls normally there)
+  const stepFrom = (y: number, d: number): number | null => {
+    const ys = states(), e0 = entryY(), ex = exitY();
+    if (d > 0) {
+      if (y < e0 - 2 || y >= ex - 2) return null;
+      for (const s of ys) if (s > y + 2) return s;
+      return ex;
+    }
+    if (y <= e0 + 2 || y > ex + 2) return null;
+    for (let k = ys.length - 1; k >= 0; k--) if (ys[k] < y - 2) return ys[k];
+    return e0 - 1;                                                   // back over the journey's last frame
+  };
+  let tween: { from: number; to: number; t0: number; dur: number } | null = null, queued = 0;
+  const jump = (y: number) => scrollTo({ top: y, behavior: 'instant' as ScrollBehavior });
+  const tick = (now: number) => {
+    if (!tween) return;
+    const u = clamp((now - tween.t0) / tween.dur), e = u < 0.5 ? 4 * u * u * u : 1 - (-2 * u + 2) ** 3 / 2;
+    jump(tween.from + (tween.to - tween.from) * e);
+    if (u < 1) { requestAnimationFrame(tick); return; }
+    tween = null;
+    if (queued) { const d = queued; queued = 0; step(d); }
+  };
+  const glideTo = (to: number) => {
+    const from = scrollY;
+    if (Math.abs(to - from) < 1) return;
+    const dp = Math.abs(to - from) / Math.max(1, range);
+    tween = { from, to, t0: performance.now(), dur: 1000 * clamp(dp / PACE, STEP_MIN, STEP_MAX) };
+    requestAnimationFrame(tick);
+  };
+  const step = (d: number) => {
+    if (tween) { queued = d; return; }
+    const to = stepFrom(scrollY, d);
+    if (to !== null) glideTo(to);
+  };
+
+  // wheel and trackpad: the first event of a gesture decides; the rest of it (momentum too) is held, so it is one step
+  // A trackpad swipe speeds up while the fingers move (deltas rising), then coasts (momentum, deltas falling) for a second
+  // or two. All of that is one gesture. A new one is: a pause (GAP), a change of direction, or a fresh push while the old
+  // one coasts, i.e. the deltas had fallen below half their peak and then jump back up well clear of that low.
+  let gLast = 0, gDir = 0, gSum = 0, gOwn = false, gPeak = 0, gLow = 0, gT0 = 0;
+  addEventListener('wheel', (e) => {
+    if (e.ctrlKey || !e.deltaY) return;
+    const now = performance.now(), d = Math.sign(e.deltaY);
+    const abs = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
+    // a new gesture: a pause, a change of direction, or a fresh push while the last one's momentum dies away
+    const coasting = gLow < gPeak * 0.45;
+    const fresh = now - gLast > GAP || d !== gDir || (coasting && now - gT0 > 350 && abs > gLow * 2.5 + 8 && abs > 16);
+    gLast = now; gDir = d;
+    if (fresh) { gSum = 0; gOwn = false; gPeak = gLow = abs; gT0 = now; }
+    else if (abs > gPeak && !coasting) gPeak = gLow = abs;           // still speeding up
+    else gLow = Math.min(gLow, abs);
+    if (!e.cancelable || (!visible && !tween && !gOwn)) return;
+    if (gOwn) {                                                     // this gesture already made its step
+      e.preventDefault();
+      if (fresh && tween) queued = d;
       return;
     }
+    if (stepFrom(scrollY, d) === null && !tween) return;
+    e.preventDefault();
+    gSum += abs;
+    if (gSum < 10) return;                                          // a graze of the trackpad is not a step
+    gOwn = true;
+    step(d);
+  }, { passive: false });
+
+  // keys: down, page down and space step on; up, page up and shift-space step back
+  addEventListener('keydown', (e) => {
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    const t = e.target as HTMLElement | null;
+    if (t?.closest?.('input, textarea, select, [contenteditable], button, summary')) return;
+    const d = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) ? 1
+      : e.key === 'ArrowUp' || e.key === 'PageUp' || (e.key === ' ' && e.shiftKey) ? -1 : 0;
+    if (!d || (!visible && !tween) || (stepFrom(scrollY, d) === null && !tween)) return;
+    e.preventDefault();
+    step(d);
+  });
+
+  // touch: one swipe, one step (it steps as soon as the finger has clearly moved, and the page holds still under it)
+  let tY = 0, tOn = false, tOwn = false, touching = false;
+  addEventListener('touchstart', (e) => {
+    touching = true; armed = performance.now();
+    tOn = e.touches.length === 1 && (visible || !!tween); tOwn = false;
+    if (tOn) tY = e.touches[0].clientY;
+  }, { passive: true });
+  addEventListener('touchmove', (e) => {
+    if (!tOn) return;
+    if (e.touches.length !== 1) { tOn = false; return; }
+    const dy = tY - e.touches[0].clientY, d = Math.sign(dy);
+    if (!d) return;
+    if (!tOwn && stepFrom(scrollY, d) === null && !tween) { tOn = false; return; }   // the page scrolls normally
+    if (e.cancelable) e.preventDefault();
+    if (!tOwn && Math.abs(dy) > 24) { tOwn = true; step(d); }
+  }, { passive: false });
+  for (const ev of ['touchend', 'touchcancel'] as const) addEventListener(ev, () => {
+    touching = false; tOn = false; armed = performance.now(); clearTimeout(restT); restT = window.setTimeout(rest, 160);
+  }, { passive: true });
+
+  /* never left between states: when the page comes to rest inside the road after a native scroll (a gesture that began
+     outside, the scrollbar, a key the browser handled), it glides on the way it was going to the next state */
+  let lastY = scrollY, dir = 0, restT = 0, armed = -1e9;
+  const rest = () => {
+    if (tween || touching || !dir || performance.now() - armed > 3000) return;
+    const y = scrollY, ys = states();
+    if (y <= entryY() + 2 || y >= exitY() - 2 || ys.some((s) => Math.abs(s - y) <= 3)) return;
+    const to = stepFrom(y, dir);
+    if (to !== null) glideTo(to);
   };
   addEventListener('scroll', () => {
     const y = scrollY;
     if (Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY);
     lastY = y;
     clearTimeout(restT);
-    if (gliding) { restT = window.setTimeout(() => { gliding = false; }, 160); return; }
-    restT = window.setTimeout(rest, 160);
+    if (!tween) restT = window.setTimeout(rest, 160);
   }, { passive: true });
-  const yours = () => { gliding = false; armed = performance.now(); };
+  const yours = () => { armed = performance.now(); };
   for (const ev of ['wheel', 'keydown', 'pointerdown'] as const) addEventListener(ev, yours, { passive: true });
-  addEventListener('touchstart', () => { yours(); touching = true; }, { passive: true });
-  for (const ev of ['touchend', 'touchcancel'] as const) addEventListener(ev, () => { touching = false; armed = performance.now(); clearTimeout(restT); restT = window.setTimeout(rest, 160); }, { passive: true });
 
   measure(); onScroll(); shown = target;
   apply(shown, performance.now() / 1000);
   // review: window.__svr(p) jumps straight to p
+  (window as unknown as { __svrSteps?: () => object }).__svrSteps = () => ({ e0: entryY(), ex: exitY(), ys: states(), y: scrollY, p: target });
   (window as unknown as { __svr?: (p: number) => void }).__svr = (pp: number) => {
     target = shown = clamp(pp); carry.dz = carry.dx = carry.dy = 0; apply(shown, performance.now() / 1000);
   };

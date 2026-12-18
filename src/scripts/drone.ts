@@ -6,6 +6,7 @@
   Nothing loads until the section is one viewport away.
 */
 import * as C from '../data/drone.config';
+import { dprFor, onLowFps } from './dpr';
 import type { DroneSea } from './seadrone';
 import { createLife } from './dronelife';
 import { TRUCK_LIGHTS, TRUCK_LIGHTS_BG } from './trucklights';
@@ -172,7 +173,13 @@ export function initDrone() {
     }
   };
   const idle = (f: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 1500));
-  if (document.readyState === 'complete') idle(warm); else addEventListener('load', () => idle(warm), { once: true });
+  // (PERFORMANCE-options.md, A1: no longer with the page itself, but once the visitor is within five screens of it)
+  const nearIO = new IntersectionObserver((es) => {
+    if (!es.some((e) => e.isIntersecting)) return;
+    nearIO.disconnect();
+    if (document.readyState === 'complete') idle(warm); else addEventListener('load', () => idle(warm), { once: true });
+  }, { rootMargin: '500% 0px' });
+  nearIO.observe(root);
   const io = new IntersectionObserver((es) => {
     if (es.some((e) => e.isIntersecting) && !started) { started = true; io.disconnect(); start().catch(fail); }
   }, { rootMargin: C.PRELOAD_MARGIN });
@@ -350,7 +357,7 @@ export function initDrone() {
       // above the panel (Hrest) until the tail slides the panel away
       const pn = root!.querySelector<HTMLElement>('.jpanel');
       Hrest = cinema || !pn ? H : clamp(pn.offsetTop - scene.offsetTop, 60, H);
-      if (gl) gl.resize(W, H, Math.min(devicePixelRatio || 1, C.GL_DPR_MAX));
+      if (gl) gl.resize(W, H, dprFor(W < 700, C.GL_DPR_MAX));
       // drawn at a quarter of the size it covers (2W x 2H) and scaled up: a smooth gradient, a small texture
       focus.style.width = `${(W / 2).toFixed(1)}px`; focus.style.height = `${(H / 2).toFixed(1)}px`;
     };
@@ -375,6 +382,7 @@ export function initDrone() {
     const band = { top: 0, bottom: 0 };
     let cardSize: number[][] = [];
     const ro = new ResizeObserver(() => { measure(); metrics(); onScroll(); });
+    onLowFps(() => { measure(); onScroll(); });
     ro.observe(scene); ro.observe(body);
     if (cinema) cards.forEach((c) => ro.observe(c));   // card sizes change once the web fonts arrive
     let visible = true;

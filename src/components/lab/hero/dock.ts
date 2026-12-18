@@ -25,6 +25,7 @@
   a theme switch the old scene holds until the new one has arrived.
 */
 import { run, motion, clamp, smooth, mix } from './scrub';
+import { dprFor } from '../../../scripts/dpr';
 
 const D2R = Math.PI / 180;
 
@@ -248,7 +249,7 @@ export function initDock(root: HTMLElement, opts: DockOpts) {
   const resize = () => {
     W = canvas.clientWidth; H = canvas.clientHeight;
     phone = W < 700;
-    dpr = Math.min(devicePixelRatio || 1, 2);
+    dpr = dprFor(phone);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   };
@@ -488,16 +489,30 @@ export function initDock(root: HTMLElement, opts: DockOpts) {
   const ready = () => { isReady = true; root.classList.add('is-ready'); redraw(); opts.onReady?.(); };
   // the closer photographs, for the current light; a newer call (a theme switch) makes an older one's arrivals stale
   let gen = 0;
+  let moved = false;
+  const firstMove = new Promise<void>((ok) => {
+    const go = () => { moved = true; ['scroll', 'touchstart', 'keydown', 'wheel'].forEach((e) => removeEventListener(e, go)); ok(); };
+    ['scroll', 'touchstart', 'keydown', 'wheel'].forEach((e) => addEventListener(e, go, { passive: true }));
+    if (scrollY > 0) go();
+  });
   const loadMore = (into: (HTMLCanvasElement | null)[]) => {
     const g = ++gen;
     return LAY.slice(1, last + 1).map((L, j) => {
-      const im = load(srcOf(L));
+      // the closest photograph is only seen at the end of the descent: it waits for the first scroll, touch or key
+      // (PERFORMANCE-options.md, A1), so a visitor who only reads the first screen doesn't download it
+      const im = j + 1 >= 3 && !moved && !endStill ? null : load(srcOf(L));
+      if (!im) return firstMove.then(() => { if (g === gen) return loadOne(L, j, g, into); });
+      return settle(im, j, g, into);
+    });
+  };
+  const loadOne = (L: Layer, j: number, g: number, into: (HTMLCanvasElement | null)[]) => settle(load(srcOf(L)), j, g, into);
+  const settle = (im: Img, j: number, g: number, into: (HTMLCanvasElement | null)[]) => {
+      const L = LAY[j + 1];
       return im.decode().then(() => {
         if (g !== gen) return;
         (hold ? into : feath)[j + 1] = feathered(im, im.naturalWidth || L.w, im.naturalHeight || L.h, L.feather);   // late arrivals go straight in
         if (isReady && !hold) redraw();
       }).catch(() => {});
-    });
   };
   (l0ok() ? Promise.resolve() : l0.decode().catch(() => {})).then(() => {
     if (!endStill) ready();

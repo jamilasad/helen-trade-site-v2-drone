@@ -64,12 +64,22 @@ const card = (q: P3) => [`width:calc(var(--L) * ${q.w})`, `height:calc(var(--L) 
   q.k && q.o ? `transform-origin:calc(var(--L) * ${q.o[0]}) calc(var(--L) * ${q.o[1]});transform:skewY(${((Math.atan(q.k) * 180) / Math.PI).toFixed(3)}deg)` : ''].join(';');
 /* how high each load stands, as a share of the wall (only for the stacked plan cut-out, the fallback without a photo) */
 const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, metals: 0.5, bags: 0.6, glass: 0.74, paper: 0.7, textiles: 0.66 };
+/* round 8 (option A): `show` picks the boxes on show, in that order; the rest of the categories ride on deck from the
+   start as ordinary stowed boxes (their own cells and colours, so the ship is as loaded as before) and are listed on
+   /what-we-clear/. Without it, all sixteen are on show (the lab pages). k: the category's index (its cell, its number) */
+interface Props { show?: string[] }
+const { show } = Astro.props;
+const items = (show ? show.map((id) => categories.find((c) => c.id === id)!).filter(Boolean) : categories).map((c) => ({ c, k: categories.indexOf(c) }));
+const fill = categories.map((c, k) => ({ c, k })).filter(({ c }) => !items.some((it) => it.c === c));
+const few = items.length < categories.length;
 ---
-<div class="su" data-su>
+<div class:list={['su', { 'su--few': few }]} data-su>
   <div class="wrap su__head">
     <p class="eyebrow">What we clear</p>
     <h2 class="su__title" id="su-title">If it can legally come in, we have probably cleared it. Lift any box and look inside.</h2>
-    <p class="su__lede">A few of the cargoes we clear every week, on their way to Chattogram. Pick any box: what is inside, and the papers it needs. Not on the list? <a href="/contact/">Ask the desk</a>.</p>
+    {few
+      ? <p class="su__lede">A few of the cargoes we clear every week, on their way to Chattogram. Pick a box: what is inside, and the papers it needs. The rest of the load, from machinery to medical instruments, is on the <a href="/what-we-clear/">full cargo list</a>.</p>
+      : <p class="su__lede">A few of the cargoes we clear every week, on their way to Chattogram. Pick any box: what is inside, and the papers it needs. Not on the list? <a href="/contact/">Ask the desk</a>.</p>}
   </div>
 
   <div class="su__track">
@@ -79,24 +89,26 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       </div>
 
       <ul class="su__list" aria-label="Cargo we clear">
-        {categories.map((c, i) => (
+        {items.map(({ c, k }, i) => (
           <li>
             <button class="su__tk" type="button" aria-expanded="false" aria-controls={`su-bx-${c.id}`} style={`--tint:${c.tint}`} data-i={i} data-id={c.id}>
               <span class="su__slot">
-                <span class="su__where">Stowed · bay {n2(cells[i].bay)} · row {n2(cells[i].row)}</span>
+                <span class="su__where">Stowed · bay {n2(cells[k].bay)} · row {n2(cells[k].row)}</span>
                 <span class="su__box" aria-hidden="true"><Cargo id={c.id} /><i class="su__roof"></i></span>
               </span>
               <span class="su__cap"><span class="su__nm">{c.name}</span><span class="su__hs">HS {c.hs}</span></span>
             </button>
           </li>
         ))}
+        {few && <li class="su__more"><a class="su__all" href="/what-we-clear/">Explore all cargo <span aria-hidden="true">→</span></a></li>}
       </ul>
 
       <div class="su__water" aria-hidden="true">
         <div class="su__ship" data-su-ship>
           <i class="su__wake"></i>
-          <img class="su__hull" src="/images/drone/ship-1416.webp" width="1416" height="250" alt="" decoding="async" />
-          {cells.map((cl, i) => <i class="su__cell" data-i={i} style={cl.style}></i>)}
+          <img class="su__hull" src="/images/drone/ship-1416.webp" width="1416" height="250" alt="" loading="lazy" decoding="async" />
+          {items.map(({ k }, i) => <i class="su__cell" data-i={i} style={cells[k].style}></i>)}
+          {fill.map(({ c, k }) => <i class="su-jroof su__fill" style={`${cells[k].style};--tint:${c.tint}`}></i>)}
         </div>
         <!-- night: her running lights, outside her night grade (placed and moved with her by the script) -->
         <div class="su__lights" data-su-lights>
@@ -117,16 +129,16 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
         <i class="su__scrim" aria-hidden="true"></i>
         <div class="su__bar">
           <button class="su__btn" type="button" data-su-prev aria-label="Previous box"><span aria-hidden="true">←</span></button>
-          <span class="su__count" data-su-count aria-hidden="true">{categories[0].name}</span>
+          <span class="su__count" data-su-count aria-hidden="true">{items[0].c.name}</span>
           <button class="su__btn" type="button" data-su-next aria-label="Next box"><span aria-hidden="true">→</span></button>
           <div class="su__chips" role="group" aria-label="Jump to a box">
-            {categories.map((c, i) => <button class="su__chip" type="button" data-su-go={i} style={`--tint:${c.tint}`} aria-label={c.name} title={c.name}><i></i></button>)}
+            {items.map(({ c }, i) => <button class="su__chip" type="button" data-su-go={i} style={`--tint:${c.tint}`} aria-label={c.name} title={c.name}><i></i></button>)}
           </div>
           <button class="su__btn su__btn--x" type="button" data-su-x>Put it back <span aria-hidden="true">×</span></button>
         </div>
         <p class="su__hint" data-su-hint aria-hidden="true"></p>
         <p class="visually-hidden" aria-live="polite" data-su-live></p>
-        {categories.map((c, i) => (
+        {items.map(({ c, k }, i) => (
           <section class:list={['bx', { 'is-light': light.has(c.id), 'has-photo': !!p3(c.id) }]} id={`su-bx-${c.id}`} aria-labelledby={`su-bx-${c.id}-t`} style={`--tint:${c.tint}`} data-i={i}>
             <div class="bx__cam" aria-hidden="true"><div class="bx__at">
               <!-- what stays put: the floor with the goods, the far wall and the far end -->
@@ -164,7 +176,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
                     <div class="f bx__roof">
                       <i class="f__out f__out--top"></i>
                       <div class="f__in f__in--lid">
-                        <p class="bx__k3"><span>{boxNo(c, i)}</span><span>HS {c.hs}</span><span>Bay {n2(cells[i].bay)} · Row {n2(cells[i].row)}</span></p>
+                        <p class="bx__k3"><span>{boxNo(c, k)}</span><span>HS {c.hs}</span><span>Bay {n2(cells[k].bay)} · Row {n2(cells[k].row)}</span></p>
                         <p class="bx__t3">{c.name}</p>
                         <i class="bx__lamp"></i>
                       </div>
@@ -181,22 +193,24 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
                   </div>
                   <div class="f bx__e bx__e--l">
                     <i class="f__out f__out--end f__out--el"></i>
-                    <div class="f__in f__in--end"><b>{n2(i + 1)}</b><span>Bay {n2(cells[i].bay)}</span></div>
+                    <div class="f__in f__in--end"><b>{n2(k + 1)}</b><span>Bay {n2(cells[k].bay)}</span></div>
                     <i class="f__rim f__rim--l"></i><i class="f__rim f__rim--b"></i><i class="f__rim f__rim--t"></i>
                   </div>
                 </div>
               </div>
             </div></div>
             <div class="bx__info">
-              <p class="bx__k"><span>{boxNo(c, i)}</span><span>HS {c.hs}</span><span>Bay {n2(cells[i].bay)} · Row {n2(cells[i].row)}</span></p>
+              <p class="bx__k"><span>{boxNo(c, k)}</span><span>HS {c.hs}</span><span>Bay {n2(cells[k].bay)} · Row {n2(cells[k].row)}</span></p>
               <h3 class="bx__t" id={`su-bx-${c.id}-t`} tabindex="-1">{c.name}</h3>
               <p class="bx__d">{c.blurb}</p>
               <div class="bx__in">
                 <p class="bx__lab">Inside</p>
                 <ol class="bx__list">{c.products.map((p, j) => <li><span class="bx__n2" aria-hidden="true">{n2(j + 1)}</span><span>{p}</span></li>)}</ol>
               </div>
-              <p class="bx__lab">Papers on top of the usual set <span class="confirm">draft</span></p>
-              <ul class="bx__docs">{c.docs.map((d) => <li>{d}</li>)}</ul>
+              <div class="bx__pp">
+                <p class="bx__lab"><span>Papers<span class="bx__lx"> on top of the usual set</span></span> <span class="confirm">draft</span></p>
+                <ul class="bx__docs">{c.docs.map((d) => <li>{d}</li>)}</ul>
+              </div>
               <a class="bx__go" href={`/contact/?cargo=${c.id}`}>Ask about {c.name.toLowerCase()} <span aria-hidden="true">→</span></a>
             </div>
           </section>
@@ -208,6 +222,8 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
 
 <script>
   import { createLabSea, type LabSea } from '../../../scripts/lab/sea';
+  import { dprFor, onLowFps } from '../../../scripts/dpr';
+  import { near, breathe } from '../../../scripts/near';
   import { shipAtStart } from '../../../scripts/drone';
   import { createLife, type LifeCtx } from '../../../scripts/dronelife';
   import { ACTORS } from '../../../data/drone.life';
@@ -227,6 +243,8 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     const phone = matchMedia('(max-width: 759px)');
     root.classList.add('is-js');
     if (motion) root.classList.add('is-pin');
+    // its background pictures (the sea plate, the box interiors) wait until the visitor is two screens away (CSS)
+    near(root, 2).then(() => root.classList.add('is-near'));
     const idx = (id: string) => Math.max(0, tks.findIndex((b) => b.dataset.id === id));
     const HERO = idx('ceramic');                                       // amber, tint none: the journey's own hero box
 
@@ -247,11 +265,29 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     /* round 3d, the hand-in: the journey dissolves in over at least FADE s however fast the page goes (the wheel is held
        at the release until it has), and the brake bites much sooner there (HLAG0..HLAG1) */
     const FADE = 0.9, HLAG0 = 0.03, HLAG1 = 0.25;
-    const DEMO: [number, number, number][] = [[0.2, 0.72, HERO], [0.86, 1.38, idx('food')]];
-    const STOW = [1.5, 2.66], GLIDE = [2.78, 3.4], CAP = [2.7, 2.98];
+    // the second demo box: food (the client's own trade) when it is on show, otherwise the first other box
+    const SECOND = tks.findIndex((b) => b.dataset.id === 'food') >= 0 ? idx('food') : HERO === 0 ? Math.min(1, N - 1) : 0;
+    const DEMO: [number, number, number][] = [[0.82, 1.26, HERO], [1.36, 1.8, SECOND]];
+    const STOW = [1.9, 2.66], GLIDE = [2.78, 3.4], CAP = [2.7, 2.98];
+    /* round 8, from the yard (PartnersVisit sets data-yard: its fade's length in px; and on each tile where it stands at
+       first: data-yx, data-yy, css px from its slot): the boxes arrive shut, packed as they stood in the yard. Once the
+       yard has faded out over this stage (f0, in screens) the ship sails in under them (SAIL), they ease apart into
+       their slots (SPREAD), their roofs come off (ROOFS) and the list's slots and names come up. Without it: as before.
+       (f0 is kept to 0.1 .. 0.3, so all of it is done before the demo's first box at 0.82) */
+    const SAIL = [0, 0.6], SPREAD = [0.03, 0.43], ROOFS = [0.2, 0.5];
+    // each box's flight takes FLY of the stowing, STAG after the one before (sixteen: a quick ripple; a few: one by one)
+    const FLY = N > 4 ? 0.22 : 0.46, STAG = N > 4 ? 0.052 : N > 1 ? (1 - FLY) / (N - 1) : 0;
     /* the berth (hand-in only): two tugs come alongside, then the port slides in from the top and the ship eases
        sideways onto the quay, so the journey's first frame is already on screen when it fades in */
     const TUGS = [[2.86, 3.52], [3.08, 3.66]], BERTH = [3.2, 4.1];
+    /* round 8: the berth as a drone move rather than a sheet sliding in over the sea: the view pulls back (CAMZ at most)
+       as the quay comes into frame and closes in again as she touches, the water, the port, her and the tugs scaled
+       together about the journey's frame centre (camZ: 1 at both ends, so both hand-overs are unchanged). And the words:
+       the journey's heading here leaves as the dissolve begins (.is-capout, timed in CSS), the journey's own card, chip
+       and route bar arrive once it is half way (.is-arriving off on the journey, timed in its CSS): never both at once,
+       and each always plays out, backwards too */
+    const CAMZ = 0.16;
+    let camZ = 1;
     /* the hull inside ship-1416.webp (its alpha): stern, bow, centre line and half beam, as shares of the sprite */
     const HULL = { x0: 6 / 1416, x1: 1409 / 1416, cy: 124 / 250, half: 118 / 250 };
 
@@ -261,6 +297,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     let sailDist = 0, speed = 0.55, drift = 0, unit = 1, stageTop = 0;
     let shipBox: Box = { x: 0, y: 0, w: 1, h: 1 };                    // the moored hull, css px in the stage
     let mv = { dx: 0, dy: 0, k: 1, r: 0 };                             // the ship's move: glide (or sail), scale, heading (deg)
+    let inDx = 0, lastYard = false;                                    // round 8: her sail-in, through the water (not a camera move)
     let berth = 0;                                                     // 0 .. 1 through BERTH (hand-in only)
     let u = motion ? 0 : STOW[1] + 0.05, uT = u, last = -1;
     const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -311,6 +348,14 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
           r.className = 'su-jroof';
           r.setAttribute('aria-hidden', 'true');
           r.style.cssText = `${c.style.cssText};--tint:${tks[i].style.getPropertyValue('--tint')}`;
+          js.append(r);
+        });
+        // and the boxes that were never on show, stowed from the start
+        root.querySelectorAll<HTMLElement>('.su__fill').forEach((f) => {
+          const r = document.createElement('i');
+          r.className = 'su-jroof';
+          r.setAttribute('aria-hidden', 'true');
+          r.style.cssText = f.style.cssText;
           js.append(r);
         });
       };
@@ -453,7 +498,9 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       if (on && (!portOn || !dressed)) dressPort();                    // a fresh copy each time the port comes on
       portOn = on;
       const m = pmove();
-      const cam = `translate3d(${(pcam.tx + m.x).toFixed(1)}px,${(pcam.ty + m.y).toFixed(1)}px,0) scale(${pcam.z.toFixed(5)})`;
+      // the port layers under the drone's camera (camZ about the journey's frame centre)
+      const ptx = relC.x + (pcam.tx + m.x - relC.x) * camZ, pty = relC.y + (pcam.ty + m.y - relC.y) * camZ, pz = pcam.z * camZ;
+      const cam = `translate3d(${ptx.toFixed(1)}px,${pty.toFixed(1)}px,0) scale(${pz.toFixed(5)})`;
       for (const l of [port.land, port.top, port.life, port.lamps]) { l.style.visibility = on ? 'visible' : 'hidden'; if (on) l.style.transform = cam; }
       // night: the journey's work light sits on your box, so it rides on her deck until she is alongside (where the
       // journey has it), and its vignette round the box comes up over the berth (drone.ts: work, focus)
@@ -462,7 +509,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       if (on && geo[HERO] && (port.work || port.vign)) {
         const o = geo[HERO], [hx, hy] = onShip(mv.k * o.rx, mv.k * o.ry);
         if (port.work) {
-          const wx = (hx - pcam.tx - m.x) / pcam.z, wy = (hy - pcam.ty - m.y) / pcam.z;
+          const wx = (hx - ptx) / pz, wy = (hy - pty) / pz;
           port.work.style.transform = `translate3d(${(wx - port.work.offsetWidth / 2).toFixed(2)}px,${(wy - port.work.offsetHeight / 2).toFixed(2)}px,0)`;
         }
         if (port.vign && night) {
@@ -539,7 +586,9 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
           const Hv = cinemaJ || !pn ? sr.height : Math.max(60, Math.min(sr.height, pn.offsetTop - scene.offsetTop));
           const c = lifeCtx.cam;
           c.x = (sx + sr.width / 2 - tx) / z; c.y = (sy + Hv / 2 - ty) / z; c.alt = (Hv / z) * 0.87;
-          c.vx0 = (-tx - pcam.dx) / z; c.vx1 = (stage.clientWidth - tx) / z;
+          // (wider by what the drone's pull-back shows)
+          const xtra = (stage.clientWidth / z) * (1 / (1 - CAMZ) - 1);
+          c.vx0 = (-tx - pcam.dx) / z - xtra; c.vx1 = (stage.clientWidth - tx) / z + xtra;
           relC = { x: sx + sr.width / 2, y: sy + Hv / 2 };
           sceneWH = { w: sr.width, h: sr.height };
           RELIEF4 = (40 / Math.max(c.alt - 40, 40)) * DC.RELIEF.k;
@@ -552,8 +601,16 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     };
     const render = () => {
       const v = Math.min(u, LEN);
-      if (Math.abs(u - last) < 0.0002) return;
-      last = u;
+      const yard = motion && 'yard' in root.dataset;
+      if (Math.abs(u - last) < 0.0002 && yard === lastYard) return;
+      last = u; lastYard = yard;
+      // from the yard: she sails in (si), the boxes ease apart (sp), their roofs come off (ro), the list comes up (lfIn)
+      const f0 = yard ? Math.max(0.1, Math.min(0.3, (parseFloat(root.dataset.yard!) || 150) / unit)) : 0, w = v - f0;
+      const sp = yard ? io3(clamp((w - SPREAD[0]) / (SPREAD[1] - SPREAD[0]))) : 1;
+      const ro = yard ? smooth((w - ROOFS[0]) / (ROOFS[1] - ROOFS[0])) : 1;
+      const lfIn = yard ? smooth((w - SPREAD[0] - 0.12) / (ROOFS[1] - SPREAD[0] - 0.12)) : 1;
+      const si = yard ? clamp((w - SAIL[0]) / (SAIL[1] - SAIL[0])) : 1;
+      inDx = yard ? -(shipBox.x + shipBox.w + 60) * Math.pow(1 - si, 3) : 0;        // from out of view on the left, slowing as she takes her place
       // the ship: the hand-in glide (scaled about her top-left corner), or the sail-off
       const g = motion ? clamp((v - GLIDE[0]) / (GLIDE[1] - GLIDE[0])) : 0;
       mv = { dx: 0, dy: 0, k: 1, r: 0 };
@@ -562,13 +619,19 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       // the berth: she angles in toward the quay (bow first) and straightens alongside as she touches
       berth = hand && motion ? clamp((v - BERTH[0]) / (BERTH[1] - BERTH[0])) : 0;
       mv.r = -2.4 * Math.sin(Math.PI * smooth(berth));
-      speed = motion ? (0.55 + 0.35 * Math.sin(Math.PI * g) + 0.1 * g) * (1 - smooth(berth / (FWD * 0.7))) : 0.5;
+      camZ = hand && motion ? 1 - CAMZ * Math.sin(Math.PI * smooth(berth)) : 1;
+      if (camZ !== 1) {
+        mv.dx = relC.x + (shipBox.x + mv.dx - relC.x) * camZ - shipBox.x;
+        mv.dy = relC.y + (shipBox.y + mv.dy - relC.y) * camZ - shipBox.y;
+        mv.k *= camZ;
+      }
+      speed = motion ? (0.55 + 0.35 * Math.sin(Math.PI * g) + 0.1 * g + 0.35 * (1 - si) * (1 - si)) * (1 - smooth(berth / (FWD * 0.7))) : 0.5;
       // rotation about her middle: (ox, oy) is the middle, rel. to her top-left, as laid out now
       const ox = (shipBox.w * mv.k) / 2, oy = (shipBox.h * mv.k) / 2, rr = (mv.r * Math.PI) / 180, cs = Math.cos(rr), sn = Math.sin(rr);
-      const onShip = (lx: number, ly: number): [number, number] => [shipBox.x + mv.dx + ox + (lx - ox) * cs - (ly - oy) * sn, shipBox.y + mv.dy + oy + (lx - ox) * sn + (ly - oy) * cs];
+      const onShip = (lx: number, ly: number): [number, number] => [shipBox.x + mv.dx + inDx + ox + (lx - ox) * cs - (ly - oy) * sn, shipBox.y + mv.dy + oy + (lx - ox) * sn + (ly - oy) * cs];
       ship.style.transform = mv.r
-        ? `translate3d(${(mv.dx + ox).toFixed(1)}px,${(mv.dy + oy).toFixed(1)}px,0) rotate(${mv.r.toFixed(3)}deg) translate(${(-ox).toFixed(1)}px,${(-oy).toFixed(1)}px) scale(${mv.k.toFixed(5)})`
-        : `translate3d(${mv.dx.toFixed(1)}px,${mv.dy.toFixed(1)}px,0) scale(${mv.k.toFixed(5)})`;
+        ? `translate3d(${(mv.dx + inDx + ox).toFixed(1)}px,${(mv.dy + oy).toFixed(1)}px,0) rotate(${mv.r.toFixed(3)}deg) translate(${(-ox).toFixed(1)}px,${(-oy).toFixed(1)}px) scale(${mv.k.toFixed(5)})`
+        : `translate3d(${(mv.dx + inDx).toFixed(1)}px,${mv.dy.toFixed(1)}px,0) scale(${mv.k.toFixed(5)})`;
       berthing(onShip);
       // night: her running lights ride with her and go out as she is made fast (the journey's berthed ship shows
       // none); the vignette on her comes up once the yard has handed over and gives way to the journey's own (on your
@@ -586,22 +649,28 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       let stowed = 0;
       for (let i = 0; i < N; i++) {
         const o = geo[i];
-        const t = clamp((q - i * 0.052) / 0.22);
+        const t = clamp((q - i * STAG) / FLY);
         const e = io3(t);
         const lift = 1 + 0.1 * Math.sin(Math.PI * t);
         const [cx, cy] = onShip(mv.k * o.rx, mv.k * o.ry);
-        boxes[i].style.transform = `translate3d(${((cx - o.sx) * e).toFixed(1)}px,${((cy - o.sy) * e).toFixed(1)}px,0)${mv.r && e ? ` rotate(${(mv.r * e).toFixed(3)}deg)` : ''} scale(${((1 + (o.s * mv.k - 1) * e) * lift).toFixed(4)})`;
-        roofs[i].style.opacity = String(clamp(t / 0.3));
         const tk = tks[i];
+        // from the yard: where it stood, packed with the others (gone by the time it could fly)
+        const px = yard ? (parseFloat(tk.dataset.yx ?? '') || 0) * (1 - sp) : 0, py = yard ? (parseFloat(tk.dataset.yy ?? '') || 0) * (1 - sp) : 0;
+        boxes[i].style.transform = `translate3d(${((cx - o.sx) * e + px).toFixed(1)}px,${((cy - o.sy) * e + py).toFixed(1)}px,0)${mv.r && e ? ` rotate(${(mv.r * e).toFixed(3)}deg)` : ''} scale(${((1 + (o.s * mv.k - 1) * e) * lift).toFixed(4)})`;
+        // the roof: on for the flight; from the yard, on until it is lifted off (it grows a little as it rises and fades)
+        roofs[i].style.opacity = String(Math.max(clamp(t / 0.3), 1 - ro));
+        roofs[i].style.transform = t === 0 && ro > 0 && ro < 1 ? `scale(${(1 + 0.07 * ro).toFixed(4)})` : '';
         tk.classList.toggle('is-away', t > 0.12);
         tk.classList.toggle('is-fly', t > 0 && t < 1);
         if (t >= 1) stowed++;
         (tk.parentElement as HTMLElement).style.zIndex = t > 0 && t < 1 ? '6' : t >= 1 ? '4' : '';
       }
       // hand-in: the list, the bar and the cue fade; the journey's heading comes up as a caption
-      root.style.setProperty('--lf', (1 - smooth((v - GLIDE[0]) / 0.24)).toFixed(3));
+      root.style.setProperty('--lf', Math.min(lfIn, 1 - smooth((v - GLIDE[0]) / 0.24)).toFixed(3));
       // (it gives way early in the overlap, so it never sits on top of the journey's own first card)
-      jcap.style.opacity = hand ? (smooth((v - CAP[0]) / (CAP[1] - CAP[0])) * (1 - smooth(((u - LEN) * unit) / (WIN * 0.4)))).toFixed(3) : '0';
+      jcap.style.opacity = hand ? smooth((v - CAP[0]) / (CAP[1] - CAP[0])).toFixed(3) : '0';
+      root.classList.toggle('is-capout', !!hand && u >= LEN - 0.02);
+      journey?.classList.toggle('is-arriving', !!hand && u < LEN + (0.5 * WIN) / unit);
       if (g > 0 && open >= 0) hide('fade');
       const txt = !motion ? 'Stowed on deck · pick a box to look inside'
         : g > 0 ? (hand ? 'Under way · next stop Chattogram' : 'Cast off · next stop Chattogram')
@@ -618,7 +687,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     const invite = () => {
       const t = boxes[HERO].getBoundingClientRect(), st = stage.getBoundingClientRect();
       const flying = tks[HERO].classList.contains('is-fly');
-      const on = motion && !took && open < 0 && !flying && uT > 0.03 && u < GLIDE[0];
+      const on = motion && !took && open < 0 && !flying && uT > 0.03 && u < GLIDE[0] && (!('yard' in root.dataset) || u > 0.3 + ROOFS[1]);
       peek.classList.toggle('is-on', on);
       // phones: the box's name sits across the middle of the slot, so the tag sits on its top right corner
       const end = phone.matches && !tks[HERO].classList.contains('is-away');
@@ -664,11 +733,12 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     const resizeSea = () => {
       if (!gl) return;
       const W = stage.clientWidth, H = stage.clientHeight;
-      gl.resize(W, H, Math.min(devicePixelRatio || 1, phone.matches ? 1.25 : 1.5));
+      gl.resize(W, H, dprFor(phone.matches, phone.matches ? 1.25 : 1.5));
       const z = Math.max(W / tex.w, H / tex.h) * 1.1;              // cover, with a little slack to drift in
       cam = [(W - tex.w * z) / 2, (H - tex.h * z) / 2, z];
       if (!motion) drawSea(0);                                     // still water: one frame, redrawn after a resize
     };
+    onLowFps(resizeSea);
     const drawSea = (time: number) => {
       if (!gl) return;
       const [tx, ty0, z0] = cam;
@@ -680,24 +750,31 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       const k = hand ? mv.k : 1, z = z0 * k;
       // the berth: the water moves with the port as it slides in (she moves through it, sideways onto the quay)
       const bm = hand && berth > 0 ? pmove() : { x: pcam.dx, y: -pcam.dy };
-      const cx = (hand ? shipBox.x + mv.dx - k * (shipBox.x - cx0) : cx0) + (hand ? bm.x - pcam.dx : 0);
-      const ty = (hand ? shipBox.y + mv.dy - k * (shipBox.y - ty0) : ty0) + (hand ? bm.y + pcam.dy : 0);
-      const w = shipBox.w * mv.k, h = shipBox.h * mv.k, x = shipBox.x + mv.dx, y = shipBox.y + mv.dy;
+      // (the berth's move is in the journey frame's px: under the drone's camera, camZ of it)
+      const cx = (hand ? shipBox.x + mv.dx - k * (shipBox.x - cx0) : cx0) + (hand ? (bm.x - pcam.dx) * camZ : 0);
+      const ty = (hand ? shipBox.y + mv.dy - k * (shipBox.y - ty0) : ty0) + (hand ? (bm.y + pcam.dy) * camZ : 0);
+      const w = shipBox.w * mv.k, h = shipBox.h * mv.k, x = shipBox.x + mv.dx + inDx, y = shipBox.y + mv.dy;
       // stern and bow on her centre line, turned with her heading about her middle
       const rr = (mv.r * Math.PI) / 180, cs = Math.cos(rr), sn = Math.sin(rr), mx = x + w / 2, my = y + h / 2;
       const pt = (fx: number): [number, number] => { const ax = w * (fx - 0.5), ay = h * (HULL.cy - 0.5); return [(mx + ax * cs - ay * sn - cx) / z, (my + ax * sn + ay * cs - ty) / z]; };
       const [s0, s1] = pt(HULL.x0), [b0, b1] = pt(HULL.x1);
-      // the berth: how far the water has moved sideways past her (her wake stays in it), and how sheltered it is
-      const sw = hand ? [(bm.x - pcam.dx) / z, (bm.y + pcam.dy) / z] : [0, 0], lat = -sw[0] * sn + sw[1] * cs;
+      // the berth: which way the water moves sideways past her (for the stirred water on her trailing side), and how
+      // sheltered it is. Round 9: her wake rides with her and fades as her way comes off; left in the water where she
+      // was (as before), it read as foam staying put while the ship moved off. So only the direction is passed (1e-3 px)
+      const sw = hand ? [((bm.x - pcam.dx) * camZ) / z, ((bm.y + pcam.dy) * camZ) / z] : [0, 0], lat = -sw[0] * sn + sw[1] * cs;
+      const lo = Math.abs(lat) > 1e-4 ? Math.sign(lat) * 1e-3 : 0;
       gl.draw(time, [cx, ty, z], { sx: s0, sy: s1, bx: b0, by: b1,
         half: (h * HULL.half) / z, speed, wake: (760 * (0.3 + 0.7 * speed)) / Math.max(0.6, z),
-        shelter: hand ? smooth((berth - 0.1) / 0.75) : 0, off: [-sn * lat, cs * lat],
+        shelter: hand ? smooth((berth - 0.1) / 0.75) : 0, off: [-sn * lo, cs * lo],
         // round 3f: the water stirred by her sideways move, from the first of it until she touches
         stir: hand ? smooth(berth / 0.1) * (1 - smooth((berth - 0.7) / 0.3)) : 0 });
     };
     const wake = new Image();
     const wakeIn = () => { if (gl && wake.naturalWidth) { gl.setWake(wake, wakeBox.hull as [number, number, number, number], wakeBox.img as [number, number]); if (!motion) drawSea(0); } };
-    if (canvas.dataset.src) {
+    // fetched once the visitor is two screens away (PERFORMANCE-options.md, A1). The plate stays 1536 px on phones:
+    // the sea's world px are plate px (sea.ts), so a smaller plate would make the waves bigger
+    // (lite mode: the painted sea plate and the wake picture under her instead, no WebGL)
+    if (canvas.dataset.src && !document.documentElement.classList.contains('lite')) near(root, 2).then(() => {
       const img = new Image();
       img.onload = () => {
         tex = { w: img.naturalWidth, h: img.naturalHeight };
@@ -708,10 +785,10 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
         resizeSea();
         drawSea(0);
       };
-      img.src = canvas.dataset.src;
+      img.src = canvas.dataset.src!;
       wake.onload = wakeIn;
       wake.src = `/images/lab/wake-${phone.matches ? 1024 : 1536}.webp`;
-    }
+    });
 
     /* ---------------------------------------------------------------- the hand-in dissolve
        round 7 (the blink): the journey's frame used to stay hidden until the dissolve and then fade in over this stage.
@@ -732,6 +809,17 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     /* ---------------------------------------------------------------- the lift: state */
     const cams = bxs.map((b) => b.querySelector<HTMLElement>('.bx__cam')!);
     const heads = bxs.map((b) => b.querySelector<HTMLElement>('.bx__t')!);
+    /* phones (round 9): the sheet never scrolls, so it steps down until it fits (see the CSS): the compact sheet, then no
+       blurb, no papers, no box line. Measured whenever it shows or the screen changes size */
+    const sheetPh = matchMedia('(max-width: 899.98px)');
+    const fitSheet = (s: HTMLElement) => {
+      delete s.dataset.fit;
+      if (!sheetPh.matches || !s.clientHeight) return;
+      for (let l = 1; l <= 4 && s.scrollHeight > s.clientHeight + 1; l++) s.dataset.fit = String(l);
+    };
+    const sheets = bxs.map((b) => b.querySelector<HTMLElement>('.bx__info')!).filter(Boolean);
+    if ('ResizeObserver' in window) { const ro = new ResizeObserver((es) => es.forEach((e) => fitSheet(e.target as HTMLElement))); sheets.forEach((s) => ro.observe(s)); }
+    sheetPh.addEventListener('change', () => sheets.forEach(fitSheet));
     const chips = all<HTMLButtonElement>('.su__chip');
     const hint = $('[data-su-hint]'), say = $('[data-su-live]'), bar = $('.su__bar');
     const tok = bxs.map(() => 0);                                      // one token per box: a newer action cancels older timers
@@ -768,6 +856,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
         render();
         if (portOn && life) life(0, wallNow, lifeCtx);
         demo();
+        root.classList.toggle('is-demo', open >= 0 && byDemo);      // (CSS: on phones its sheet lets the page scroll)
         fadeOut();
         drift += dt * 80 * speed;                                     // world px: the water streams past her
         drawSea(now / 1000);
@@ -798,6 +887,9 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
         if (live) buildPort();
         if (live && !raf) { t0 = performance.now(); raf = requestAnimationFrame(tick); }
       }, { rootMargin: '20% 0px' }).observe(track);
+      // the port is built in a quiet moment a screen and a half ahead, not on the first scroll into the stage
+      // (PERFORMANCE-options.md, B4)
+      near(track, 1.5).then(() => breathe()).then(buildPort);
     }
     let rzT = 0;
     const later2 = () => { clearTimeout(rzT); rzT = window.setTimeout(measure, 120); };
@@ -1042,7 +1134,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
       sOk = open >= 0 && e.touches.length === 1;
       if (!sOk) return;
       sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-      sIn = !!(e.target as Element).closest('.bx__info');
+      sIn = !sheetPh.matches && !!(e.target as Element).closest('.bx__info');   // phones: the sheet does not scroll
     }, { passive: true });
     stage.addEventListener('touchend', (e) => {
       if (!sOk || open < 0) return;
@@ -1082,6 +1174,8 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
   :global(html.motion) :global(.su.is-pin) .su__track { height: calc(100svh - var(--header-h) + 415svh + var(--su-win, 0px)); }
   :global(html.motion) :global(.su.is-pin) .su__stage { --su-top: 0px; position: sticky; top: var(--header-h);
     height: calc(100svh - var(--header-h)); height: calc(100dvh - var(--header-h)); padding-top: 1.25rem; }
+  /* (PERFORMANCE-options.md, A1) nothing here is on screen before .is-near: no background picture is fetched */
+  :global(html.motion .su:not(.is-near) *), :global(html.motion .su:not(.is-near) *::before), :global(html.motion .su:not(.is-near) *::after) { background-image: none !important; }
   .su__sea { position: absolute; inset: 0; background: var(--sea) var(--plate, url(/images/drone/sea.webp)) 50% 100% / cover no-repeat; overflow: hidden; }
   .su__gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s; }
   :global(.su.is-gl) .su__gl { opacity: 1; }
@@ -1126,6 +1220,21 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     :global(html.motion) :global(.su.is-pin) .su__list { --bwf: min(var(--bw), calc((46svh / var(--rows) - 2.1rem) * 5)); }
   }
   .su__list li { position: relative; min-width: 0; }
+  /* a few boxes on show (round 8): one column of large slots on phones, one row on wider screens; the rest of the
+     cargo behind "Explore all cargo" in the right corner under them */
+  /* the gaps wider than the yard's (a bay's 1.2 m, a row's 0.3 m): the boxes arrive packed as they stood there and ease
+     apart into the list (round 8, from PartnersVisit) */
+  .su--few .su__list { --cols: 1; --rows: 3; --gap: 1.5rem; }
+  @media (min-width: 760px) {
+    .su--few .su__list { --cols: 3; --rows: 1; --gap: clamp(2.5rem, 5vw, 4.5rem); row-gap: 0.7rem; }
+    :global(html.motion) :global(.su.is-pin.su--few) .su__list { --bwf: min(var(--bw), 24rem, calc((46svh / 2 - 2.1rem) * 5)); }
+  }
+  .su__more { grid-column: 1 / -1; justify-self: end; margin-top: -0.7rem; }
+  @media (min-width: 760px) { .su__more { margin-top: -0.2rem; } }
+  .su__all { display: inline-flex; align-items: center; gap: 0.45em; padding: 0.45em 0.95em 0.42em; border-radius: 999px; border: 1px solid rgb(247 181 68 / 0.7);
+    background: rgb(6 22 30 / 0.55); color: var(--signal); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none;
+    opacity: var(--lf, 1); transition: background 0.2s, color 0.2s; }
+  .su__all:hover, .su__all:focus-visible { background: var(--signal); color: var(--ink-fixed); }
   .su__tk { position: relative; display: grid; gap: 0.3rem; width: 100%; padding: 0; border: 0; background: none; color: var(--on-dark); font: inherit; text-align: left; cursor: pointer; }
   .su__slot { position: relative; display: grid; place-items: center; aspect-ratio: 5; border-radius: 3px; background: rgb(6 22 30 / calc(0.5 * var(--lf))); outline: 1.5px dashed rgb(255 214 120 / calc(0.6 * var(--lf))); outline-offset: -1.5px; }
   .su__cap, .su__cue { opacity: var(--lf); }
@@ -1185,6 +1294,8 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
   @keyframes su-peek { 0%, 100% { box-shadow: 0 0 0 0 rgb(240 162 2 / 0.55), 0 4px 12px rgb(0 0 0 / 0.45); } 60% { box-shadow: 0 0 0 9px rgb(240 162 2 / 0), 0 4px 12px rgb(0 0 0 / 0.45); } }
   /* the hand-in caption: the journey's own eyebrow and heading over the stage as the list fades */
   .su__jcap { display: none; }
+  .su__jcap > * { transition: opacity 0.38s ease, translate 0.45s cubic-bezier(0.4, 0, 0.6, 1), scale 0.45s ease; transform-origin: 0 0; }
+  :global(.su.is-capout) .su__jcap > * { opacity: 0; translate: 0 -0.7rem; scale: 0.97; }
   :global(.su.is-handin) .su__jcap { display: grid; gap: 0.6rem; position: absolute; z-index: 3; left: var(--gutter); top: 1.5rem; max-width: min(34rem, calc(100% - 2 * var(--gutter))); margin: 0; opacity: 0; pointer-events: none;
     color: var(--on-dark); text-shadow: 0 2px 14px rgb(3 14 24 / 0.75); }
   .su__jh { font-size: var(--step-3); line-height: 1.04; letter-spacing: -0.035em; font-weight: 500; text-wrap: balance; }
@@ -1286,7 +1397,7 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
 
   /* geometry: L long, B beam (floor and roof depth), H wall height, t the steel's thickness. The net lies roof / far wall /
      floor / near wall. Phones: a smaller box in the top of the stage (under the bar and the chips), the sheet under it. */
-  :global(.su.is-js) .su__air { --L: min(calc((100vw - 2 * var(--gutter)) * 0.74), 26rem); }      /* on the layer: the hint follows the box too */
+  :global(.su.is-js) .su__air { --L: min(calc((100vw - 2 * var(--gutter)) * 0.74), 26rem, max(9.5rem, calc((100svh - var(--header-h) - 7.8rem - 14rem) / 1.02))); }      /* on the layer: the hint follows the box too */
   :global(.su.is-js) .bx { --atx: 53%; --B: calc(var(--L) / 4.2); --H: calc(var(--B) * 1.12); --t: calc(var(--L) * 0.011);
     --camx: 56deg; --camz: -17deg; --ax: var(--camx); --az: var(--camz); --rest: calc(var(--su-top) + 7.4rem + var(--L) * 0.52);
     --mv: 0.95s; --mve: cubic-bezier(0.55, 0.02, 0.2, 1);
@@ -1419,6 +1530,32 @@ const tall: Record<string, number> = { vehicles: 0.5, wood: 0.5, feed: 0.52, met
     border-radius: 18px 18px 0 0; border: 0; border-top: 1px solid rgb(243 238 226 / 0.22); background: rgb(11 18 33 / 0.94); padding: 1.1rem var(--gutter) 2rem;
     opacity: 0; translate: 0 14px; transition: opacity 0.45s, translate 0.45s var(--ease); }
   :global(.su.is-js) .bx.is-open .bx__info { opacity: 1; translate: 0 0; pointer-events: auto; }
+  /* phones: a box the scroll opened by itself is a preview, so its sheet does not scroll: a thumb on it scrolls the page
+     on (it used to scroll the sheet to its end and then hold the page). A tap makes the box the visitor's; then it scrolls. */
+  @media (max-width: 899.98px) { :global(.su.is-js.is-demo) .bx__info { overflow-y: hidden; } }
+  /* phones, round 9: the sheet never scrolls at all (a thumb on it scrolls the page on, which puts the box back), so it
+     holds only what fits. fit() (script) steps down until it does (data-fit, the words stay for screen readers):
+     1, the compact sheet: the name is left to the bar above, the box line keeps to one line, and the goods and the papers
+     run on as lines, not lists; 2, no blurb; 3, no papers; 4, no box line. The box gets smaller on short screens (--L). */
+  @media (max-width: 899.98px) {
+    :global(.su.is-js) .bx__info { overflow: hidden; overscroll-behavior: auto; padding: 0.95rem var(--gutter) calc(0.85rem + env(safe-area-inset-bottom, 0px)); }
+    :global(.su.is-js) .bx__info[data-fit] .bx__t,
+    :global(.su.is-js) .bx__info:is([data-fit='2'], [data-fit='3'], [data-fit='4']) .bx__d,
+    :global(.su.is-js) .bx__info:is([data-fit='3'], [data-fit='4']) .bx__pp,
+    :global(.su.is-js) .bx__info[data-fit='4'] .bx__k { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; margin: 0; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__k { flex-wrap: nowrap; overflow: hidden; white-space: nowrap; gap: 0.9rem; font-size: 0.64rem; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__d { margin-top: 0.45rem; font-size: 0.92rem; line-height: 1.4; color: var(--on-dark); }
+    :global(.su.is-js) .bx__info[data-fit] .bx__in, :global(.su.is-js) .bx__info[data-fit] .bx__pp { margin-top: 0.6rem; font-size: 0.86rem; line-height: 1.45; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__lab { display: inline; margin: 0 0.5rem 0 0; font-size: 0.62rem; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__lx { display: none; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__lab .confirm { vertical-align: 0.1em; margin-left: 0.4rem; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__list, :global(.su.is-js) .bx__info[data-fit] .bx__docs { display: inline; margin: 0; padding: 0; border: 0; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__list li, :global(.su.is-js) .bx__info[data-fit] .bx__docs li { display: inline; padding: 0; border: 0; background: none; border-radius: 0; font: inherit; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__list li:not(:last-child)::after, :global(.su.is-js) .bx__info[data-fit] .bx__docs li:not(:last-child)::after { content: ' · '; color: rgb(243 238 226 / 0.45); }
+    :global(.su.is-js) .bx__info[data-fit] .bx__n2 { display: none; }
+    :global(.su.is-js) .bx__info[data-fit] .bx__go { margin-top: 0.75rem; }
+  }
+  @media (max-width: 379.98px) { :global(.su.is-js) .bx__info[data-fit] .bx__k span:nth-child(3) { display: none; } }
   @media (min-width: 900px) {
     /* wide screens: the lid already says the name and the flap lists the goods, so the card keeps those for screen
        readers only and shows what the steel does not: what it is for, the papers, the way to ask */

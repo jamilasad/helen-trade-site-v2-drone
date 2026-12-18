@@ -12,6 +12,7 @@
   The camera keeps your ship at a fixed place on screen while it zooms (a dive onto the ship), then eases it to its
   final place and turns the world so she lies along the screen as she does in the products section and the journey.
 */
+import { dprFor } from '../../../scripts/dpr';
 import { run, motion, clamp, smooth, mix } from './scrub';
 
 const M_PER_PX = 2.9;
@@ -94,7 +95,7 @@ export function initDescent(root: HTMLElement) {
   const resize = () => {
     W = canvas.clientWidth; H = canvas.clientHeight;
     phone = W < 700;
-    dpr = Math.min(devicePixelRatio || 1, phone ? 2 : 1.5);
+    dpr = dprFor(phone, 1.5);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
   };

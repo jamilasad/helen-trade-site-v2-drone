@@ -27,6 +27,7 @@
   Ending: licence table and caveat; station marks become buttons that open the station card (photo and licence).
 */
 import { initStage, lazyNear, smooth, span, lerp, clamp, type Frame } from './engine';
+import { dprFor, onLowFps } from '../../../scripts/dpr';
 import { roadCopy, baseState, svcAt, type RoadState } from './road';
 import { TRUCK_MID } from '../../../scripts/handoff';
 
@@ -413,7 +414,7 @@ export function initRouteLights() {
   const aO: Pt = isTree ? [office[0], office[1]] : [(office[0]) / 2, (office[1]) / 2];
   const measure = (W: number, H: number) => {
     narrow = W < 900;
-    dpr = Math.min(2, devicePixelRatio || 1);
+    dpr = dprFor(W < 700);
     fx.width = Math.round(W * dpr); fx.height = Math.round(H * dpr);
     let k: number, q: Pt;
     if (narrow) {
@@ -977,5 +978,5 @@ export function initRouteLights() {
   const stage = initStage(root, { vh: tl.vh, vhPhone: tl.vhP, pace: 0.2, apply, measure,
     ...(SEQ ? { fade: 200, overlap: (r: number) => 200 + (1 - TAKE) * r } : {}) });
   if (!stage) gated.forEach((el) => el.removeAttribute('inert'));
-  else document.fonts?.ready.then(() => stage.remeasure());
+  else { document.fonts?.ready.then(() => stage.remeasure()); onLowFps(() => stage.remeasure()); }
 }
