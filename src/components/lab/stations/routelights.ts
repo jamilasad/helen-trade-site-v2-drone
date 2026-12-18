@@ -30,6 +30,7 @@ import { initStage, lazyNear, smooth, span, lerp, clamp, type Frame } from './en
 import { dprFor, onLowFps } from '../../../scripts/dpr';
 import { roadCopy, baseState, svcAt, type RoadState } from './road';
 import { TRUCK_MID } from '../../../scripts/handoff';
+import { addStops } from '../../../scripts/steps';
 
 type LL = [number, number];
 type Pt = [number, number];
@@ -528,7 +529,9 @@ export function initRouteLights() {
   const tourText = (p: number, W: number) => {
     const [c0, c1] = tl.out;
     text.style.setProperty('--scrim', (isTree ? smooth(span(p, TREE.D0 + 0.01, TREE.D1)) : smooth(span(p, c0, c1))).toFixed(3));
-    const hT = (isTree ? smooth(span(p, TREE.D1 - 0.012, TREE.D1)) : smooth(span(p, c0 + 0.015, c1))) * (1 - smooth(span(p, FX.h[0], FX.h[1]))), hF = smooth(span(p, FX.h[2], FX.h[3]));
+    // the tree: the heading comes up only once the film title has landed on it (they match there to the pixel), so the
+    // title never shows twice or jumps the last few px (it used to fade in while the title was still ~50 px short)
+    const hT = (isTree ? smooth(span(p, TREE.D1 - 0.001, TREE.D1 + 0.006)) : smooth(span(p, c0 + 0.015, c1))) * (1 - smooth(span(p, FX.h[0], FX.h[1]))), hF = smooth(span(p, FX.h[2], FX.h[3]));
     if (htour) op(htour, hT);
     if (hfin) { op(hfin, hF); put(hfin, `translate3d(0,${f2((1 - hF) * 10)}px,0)`); }
     const wAt = [isTree ? TREE.W0 : c0, sArr(0), sArr(1), sArr(2), sArr(3)];
@@ -637,7 +640,7 @@ export function initRouteLights() {
     const e = smooth(span(p, R.D0, R.D1));
     if (rvhalo) op(rvhalo, smooth(span(p, R.R0, R.R0 + 0.05)) * (1 - smooth(span(p, R.D0, R.D0 + 0.03))));
     put(rvin, `translate3d(${f2(dock.tx * e)}px,${f2(dock.ty * e)}px,0) scale(${(1 + (dock.s - 1) * e).toFixed(4)})`);
-    op(rvin, 1 - smooth(span(p, R.D1 - 0.004, R.D1 + 0.006)));
+    op(rvin, 1 - smooth(span(p, R.D1 + 0.005, R.D1 + 0.012)));                // gone once the heading is fully up under it
   };
 
   // ---- per frame ----
@@ -979,4 +982,13 @@ export function initRouteLights() {
     ...(SEQ ? { fade: 200, overlap: (r: number) => 200 + (1 - TAKE) * r } : {}) });
   if (!stage) gated.forEach((el) => el.removeAttribute('inert'));
   else { document.fonts?.ready.then(() => stage.remeasure()); onLowFps(() => stage.remeasure()); }
+  /* the page's steps (steps.ts), the light tree only: from the services road's last card one long glide climbs to the
+     Dhaka glow and the film title (S4); then the country with its four stations (S5); then each station's card in
+     turn (mid-hold, after its flight); then all four with the table, the chapter's overview */
+  if (stage && isTree) addStops('stations', () => [
+    { y: stage.yAt(0.258), dur: 4.4 },
+    { y: stage.yAt(0.405), dur: 2.4 },
+    ...[0, 1, 2, 3].map((i) => ({ y: stage.yAt(zArr(i) + 0.028) })),
+    { y: stage.yAt(0.925), ch: 'stations', dur: 2.2 },
+  ]);
 }

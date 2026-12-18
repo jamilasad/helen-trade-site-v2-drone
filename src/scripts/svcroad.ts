@@ -15,6 +15,7 @@
 */
 import gen from '../data/drone.gen.json';
 import { WINDOW, roadFrame, journeyCam, TRUCK_LEN, DOCK_X, LANE_Y, DRIVE, STRIP, STRIP_PHASE } from './handoff';
+import { addStops, stepsOn, JUMP } from './steps';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
@@ -290,7 +291,7 @@ export function initServiceRoad() {
   // one coasts, i.e. the deltas had fallen below half their peak and then jump back up well clear of that low.
   let gLast = 0, gDir = 0, gSum = 0, gOwn = false, gPeak = 0, gLow = 0, gT0 = 0;
   addEventListener('wheel', (e) => {
-    if (e.ctrlKey || !e.deltaY) return;
+    if (e.ctrlKey || !e.deltaY || stepsOn()) return;                // the page's own steps (steps.ts) run the road there
     const now = performance.now(), d = Math.sign(e.deltaY);
     const abs = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
     // a new gesture: a pause, a change of direction, or a fresh push while the last one's momentum dies away
@@ -316,7 +317,7 @@ export function initServiceRoad() {
 
   // keys: down, page down and space step on; up, page up and shift-space step back
   addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || stepsOn()) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest?.('input, textarea, select, [contenteditable], button, summary')) return;
     const d = e.key === 'ArrowDown' || e.key === 'PageDown' || (e.key === ' ' && !e.shiftKey) ? 1
@@ -330,7 +331,7 @@ export function initServiceRoad() {
   let tY = 0, tOn = false, tOwn = false, touching = false;
   addEventListener('touchstart', (e) => {
     touching = true; armed = performance.now();
-    tOn = e.touches.length === 1 && (visible || !!tween); tOwn = false;
+    tOn = e.touches.length === 1 && (visible || !!tween) && !stepsOn(); tOwn = false;
     if (tOn) tY = e.touches[0].clientY;
   }, { passive: true });
   addEventListener('touchmove', (e) => {
@@ -350,7 +351,7 @@ export function initServiceRoad() {
      outside, the scrollbar, a key the browser handled), it glides on the way it was going to the next state */
   let lastY = scrollY, dir = 0, restT = 0, armed = -1e9;
   const rest = () => {
-    if (tween || touching || !dir || performance.now() - armed > 3000) return;
+    if (tween || touching || !dir || performance.now() - armed > 3000 || stepsOn()) return;
     const y = scrollY, ys = states();
     if (y <= entryY() + 2 || y >= exitY() - 2 || ys.some((s) => Math.abs(s - y) <= 3)) return;
     const to = stepFrom(y, dir);
@@ -365,6 +366,10 @@ export function initServiceRoad() {
   }, { passive: true });
   const yours = () => { armed = performance.now(); };
   for (const ev of ['wheel', 'keydown', 'pointerdown'] as const) addEventListener(ev, yours, { passive: true });
+
+  // the page's steps: the heading, then each service docked (the last, all five in the stack, is the chapter's overview)
+  addStops('services', () => states().map((y, k, a) => (k === a.length - 1 ? { y, ch: 'services' } : { y })));
+  addEventListener(JUMP, () => { onScroll(); shown = target; apply(shown, performance.now() / 1000); });
 
   measure(); onScroll(); shown = target;
   apply(shown, performance.now() / 1000);

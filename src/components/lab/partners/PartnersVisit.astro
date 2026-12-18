@@ -17,11 +17,16 @@
 */
 import PartnersHead from './PartnersHead.astro';
 import { boxes } from './parts';
+import { clientsBig } from '../../../data/site';
 
 const clients = boxes.map((b) => ({ name: b.name, logo: b.logo, ink: b.ink, tint: b.tint, more: !!b.more }));
 const named = clients.filter((c) => !c.more);
+// round 11: more of the busiest importers, by name on a box each in the neighbouring blocks (from the air only)
+const XT = ['hue-rotate(200deg) saturate(.9) brightness(.6)', 'hue-rotate(95deg) saturate(.7) brightness(.55)', 'hue-rotate(-18deg) saturate(.75) brightness(.48)',
+  'hue-rotate(305deg) saturate(.6) brightness(.52)', 'saturate(0) brightness(.5)', 'hue-rotate(178deg) saturate(.75) brightness(.62)'];
+const extra = clientsBig.map((name, i) => ({ name, logo: '', ink: 'word', tint: XT[i % XT.length], more: false }));
 ---
-<section class="vz" data-vz data-clients={JSON.stringify(clients)} aria-labelledby="vz-title">
+<section class="vz" data-vz data-clients={JSON.stringify(clients)} data-extra={JSON.stringify(extra)} aria-labelledby="vz-title">
   <div class="vz__track">
     <div class="vz__stage">
       <div class="vz__skyrig" aria-hidden="true">
@@ -30,7 +35,8 @@ const named = clients.filter((c) => !c.more);
       </div>
       <img class="vz__still" src="/images/guide-port-yard-1280.webp" srcset="/images/guide-port-yard-960.webp 960w, /images/guide-port-yard-1280.webp 1280w" sizes="100vw" width="1280" height="853" alt="" loading="lazy" decoding="async" />
       <canvas class="vz__gl" aria-hidden="true"></canvas>
-      <div class="vz__pins" aria-hidden="true">{named.map((c) => <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span>)}</div>
+      <div class="vz__pins" aria-hidden="true">{named.map((c) => <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span>)}{extra.map((c) => <span class="vz__pin vz__pin--w" data-ink="word"><b>{c.name}</b></span>)}</div>
+      <p class="vz__glow" data-vz-glow aria-hidden="true">Trusted by <b>450+</b> importers</p>
       {[0, 1].map(() => (
         <div class="vz__tag" data-vz-tag aria-hidden="true"><i class="vz__br"></i><i class="vz__lead"></i><p class="vz__name"><span class="vz__nk" data-k></span><strong data-n></strong></p></div>
       ))}
@@ -41,7 +47,7 @@ const named = clients.filter((c) => !c.more);
         <p class="vz__sub">{named.length} of the 450+ importers whose cargo we clear at Chattogram. Their boxes line this aisle.</p>
       </div>
       <p class="vz__read" aria-hidden="true"><span class="vz__dot"></span><span data-vz-read>Block H · Chattogram</span></p>
-      <ul class="vz__list">{clients.map((b) => <li>{b.name}</li>)}</ul>
+      <ul class="vz__list">{clients.map((b) => <li>{b.name}</li>)}{extra.map((b) => <li>{b.name}</li>)}</ul>
     </div>
   </div>
 </section>
@@ -49,6 +55,7 @@ const named = clients.filter((c) => !c.more);
 <script>
   import { dprFor } from '../../../scripts/dpr';
   import { near as whenNear, breathe } from '../../../scripts/near';
+  import { addStops, JUMP } from '../../../scripts/steps';
   type Client = { name: string; logo: string; ink: string; tint: string; more: boolean };
   type V3 = [number, number, number];
   type RGB = [number, number, number];
@@ -64,10 +71,13 @@ const named = clients.filter((c) => !c.more);
   if (root && canvas && gl) {
     root.classList.add('is-gl');
     const clients: Client[] = JSON.parse(root.dataset.clients!);
+    const extra: Client[] = JSON.parse(root.dataset.extra || '[]');
+    const NAMED = clients.filter((c) => !c.more).length, XT0 = clients.length;   // pins: the named first, then the extra; their faces after the clients'
     const track = root.querySelector<HTMLElement>('.vz__track')!, stage = root.querySelector<HTMLElement>('.vz__stage')!;
     const rig = root.querySelector<HTMLElement>('.vz__skyrig')!, sky = root.querySelector<HTMLImageElement>('.vz__sky')!, haze = root.querySelector<HTMLElement>('.vz__haze')!;
     const head = root.querySelector<HTMLElement>('.vz__head')!, read = root.querySelector<HTMLElement>('[data-vz-read]')!;
     const trust = root.querySelector<HTMLElement>('[data-vz-trust]')!;
+    const glowEl = root.querySelector<HTMLElement>('[data-vz-glow]')!;
     const tags = [...root.querySelectorAll<HTMLElement>('[data-vz-tag]')].map((el) => ({
       el, br: el.querySelector<HTMLElement>('.vz__br')!, lead: el.querySelector<HTMLElement>('.vz__lead')!, name: el.querySelector<HTMLElement>('.vz__name')!,
       k: el.querySelector<HTMLElement>('[data-k]')!, n: el.querySelector<HTMLElement>('[data-n]')!, who: -1, nw: 0, nh: 0,
@@ -196,19 +206,32 @@ const named = clients.filter((c) => !c.more);
           if (isLoad(sZ, ci, b)) continue;
           const k = PINS.findIndex((p) => p[0] === sZ && p[1] === ci && p[2] === b);
           let h = stackH(base);
-          if (k >= 0 && k < pinEls.length) { h = Math.max(h, 2); stack(bayX1(b), z1, h, k); pinAt[k] = [bayX1(b) + L / 2, -h * H, z1 + W / 2]; }
+          if (k >= 0 && k < NAMED) { h = Math.max(h, 2); stack(bayX1(b), z1, h, k); pinAt[k] = [bayX1(b) + L / 2, -h * H, z1 + W / 2]; }
           else stack(bayX1(b), z1, h);
         }
       }
     });
     /* the neighbouring blocks, past the cross roads at either end (the aisle runs on through them); now and then a
        partner's box on top */
+    /* round 11: and the extra importers, one box each out in these blocks, a pin with the name on it from the air:
+       (block side of the yard, side of its centre line, column, bay). Their stacks are drawn with the random draws
+       restored afterwards, so the rest of the yard comes out exactly as before */
+    const XPINS: [number, number, number, number][] = [[-1, -1, 9, 2], [-1, 1, 3, 5], [-1, -1, 16, 5], [1, 1, 11, 2], [1, -1, 3, 4], [1, 1, 17, 6]];
     let sprinkle = 3;
-    for (const dx of [-(LY + A), LY + A]) for (const sZ of [1, -1]) for (const zc of [A / 2, ...COLS]) {
+    for (const dx of [-(LY + A), LY + A]) for (const sZ of [1, -1]) for (const [ci, zc] of [A / 2, ...COLS].entries()) {
       const base = rnd() < 0.55 ? 4 : 3, z1 = near(zc, sZ);
       for (let b = 0; b < NB; b++) {
         const h = stackH(base);
-        if (h >= 2 && rnd() < 0.03) stack(bayX1(b, dx), z1, h, sprinkle++ % pinEls.length);
+        const sp = h >= 2 && rnd() < 0.03;
+        const j = XPINS.findIndex((p) => p[0] === Math.sign(dx) && p[1] === sZ && p[2] === ci && p[3] === b);
+        if (j >= 0 && j < extra.length) {
+          const s1 = seed, s2 = seed2, hh = Math.max(h, 2);
+          stack(bayX1(b, dx), z1, hh, XT0 + j);
+          pinAt[NAMED + j] = [bayX1(b, dx) + L / 2, -hh * H, z1 + W / 2];
+          seed = s1; seed2 = s2;
+          for (let t = 0; t < h; t++) { tint(); rnd2(); rnd2(); rnd2(); }   // the draws the plain stack would have made
+          if (sp) sprinkle++;
+        } else if (sp) stack(bayX1(b, dx), z1, h, sprinkle++ % NAMED);
         else stack(bayX1(b, dx), z1, h);
       }
     }
@@ -417,6 +440,19 @@ const named = clients.filter((c) => !c.more);
       const panel = c.ink === 'dark' || c.ink === 'plate';
       const bw = (panel ? 0.46 : kind === 'roof' ? 0.54 : 0.52) * w, bh = (panel ? 0.7 : kind === 'roof' ? 0.62 : 0.64) * h;
       const bx = (w - bw) / 2, by = (h - bh) / 2;
+      if (c.ink === 'word') {
+        // round 11: a company with no artwork here yet: its name stencilled across the box in capitals
+        const name = c.name.toUpperCase(), font = (px: number) => `700 ${px}px "Anek Latin Variable", "Anek Latin", system-ui, sans-serif`;
+        let px = Math.round(h * (kind === 'roof' ? 0.36 : 0.3));
+        ctx.font = font(px);
+        const mw = ctx.measureText(name).width, room = w * 0.8;
+        if (mw > room) { px = Math.floor((px * room) / mw); ctx.font = font(px); }
+        ctx.save(); ctx.fillStyle = 'rgba(246,242,232,.92)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 2;
+        ctx.fillText(name, w / 2, h * 0.53);
+        ctx.restore();
+        return cv;
+      }
       if (c.more) {
         ctx.fillStyle = '#16181a'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
         ctx.font = `600 ${Math.round(h * 0.42)}px "IBM Plex Mono", monospace`;
@@ -618,6 +654,11 @@ const named = clients.filter((c) => !c.more);
           upload(`c-roof-${i}`, paint(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); await breathe();
           upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end')); await breathe();
         }
+        for (let j = 0; j < extra.length; j++) {
+          const c = extra[j], i = XT0 + j;
+          upload(`c-side-${i}`, paint(bSide, CROP.side, c, null, 1024, 256, 'side')); await breathe();
+          upload(`c-roof-${i}`, paint(bRoof, CROP.roof600, c, null, 1024, 204, 'roof')); upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end')); await breathe();
+        }
       })());
       await Promise.all(jobs);
       // the light map stays on unit 1 for every draw
@@ -813,6 +854,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     // the glide down the aisle and the climb; after the climb the camera follows one smooth curve (KEY: the whole
     // area, the block, down onto the products' boxes) and holds there for the hand-in
     const Q = { glide: [0.04, 0.4], rise: [0.4, 0.56], top: 0.56, drift: 0.61, focus: 0.74, end: 0.96 };
+    const Q_AIR = 0.585;                                                                  // the yard from the air, held (steps)
     const GL0 = { x0: 760, x1: -1750, h0: 122, h1: 150, p0: 3, p1: 9 };
     const mixAt = (q: number): Mix => ({ dim: 0.45 * smooth(span(q, Q.drift + 0.01, Q.focus - 0.01)) });
     /* from the air, a longer lens (a real aerial shot: the stacks barely lean), kept to the end: the boxes' walls
@@ -1034,6 +1076,16 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
         el.style.transform = `translate(${(pt[0] - pinWH[k][0] / 2).toFixed(1)}px,${(pt[1] - pinWH[k][1] - 16).toFixed(1)}px)`;
         el.style.opacity = a.toFixed(3);
       });
+      // the yard from the air: the claim glows in the band of water beyond the quay (its height from the quay edge)
+      const ga = gT * smooth(span(q, Q.top - 0.012, Q.top + 0.01));
+      if (ga > 0.01) {
+        const e0 = project(c.x - 400, 0, ZQ), e1 = project(c.x + 400, 0, ZQ);
+        const yE = e0 && e1 ? Math.max(e0[1], e1[1]) : sh2 * 0.15;
+        const fs = clamp(yE * 0.4, sw < 700 ? 24 : 30, sw < 700 ? 44 : 70), gy = Math.max(yE / 2, fs * 0.62 + 10);
+        const v = `${fs.toFixed(0)}|${gy.toFixed(0)}`;
+        if (glowEl.dataset.v !== v) { glowEl.dataset.v = v; glowEl.style.setProperty('--gs', `${fs.toFixed(0)}px`); glowEl.style.setProperty('--gy', `${gy.toFixed(0)}px`); }
+      }
+      glowEl.style.opacity = ga.toFixed(3); glowEl.style.visibility = ga > 0.01 ? 'visible' : 'hidden';
       const tw = smooth(span(q, 0.05, 0.085)) * (1 - smooth(span(q, Q.rise[0] + 0.005, Q.rise[0] + 0.035)));
       trust.style.opacity = tw.toFixed(3); trust.style.visibility = tw > 0.01 ? 'visible' : 'hidden';
       head.style.opacity = (1 - smooth((q - 0.02) / 0.06)).toFixed(3);
@@ -1050,6 +1102,18 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       const past = (parseFloat(getComputedStyle(stage).top) || 0) - track.getBoundingClientRect().top, len = LEN * innerHeight;
       qT = clamp(past / len); o = clamp((past - len) / WIN);
     };
+    /* the page's steps (steps.ts): the heading; the first two pairs of partners' boxes, each beside the drone; the last
+       pair (Index Agro and the 440 more) at the end of the aisle; then the yard from the air, every partner's mark on
+       one of their boxes (the chapter's overview). A bay is beside the drone when the camera is 640 px short of it. */
+    const qAtX = (x: number) => { const e = clamp((GL0.x0 - x) / (GL0.x0 - GL0.x1)); return Q.glide[0] + (Math.acos(1 - 2 * e) / Math.PI) * (Q.glide[1] - Q.glide[0]); };
+    const bayQ = (b: number) => qAtX(640 + bayX1(b) + L / 2);
+    if (motion) addStops('partners', () => {
+      const base = scrollY + track.getBoundingClientRect().top - (parseFloat(getComputedStyle(stage).top) || 0), len = LEN * innerHeight;
+      const at = (qq: number) => base + qq * len;
+      return [{ y: at(0) }, { y: at(bayQ(0)), dur: 1.5 }, { y: at(bayQ(1)), dur: 1.3 },
+        { y: at(Math.min(bayQ(NB - 1), Q.rise[0] - 0.01)), dur: 2.6 }, { y: at(Q_AIR), ch: 'partners', dur: 2.8 }];
+    });
+    addEventListener(JUMP, () => { if (motion && ready && inView) { readScroll(); q = qT; kick(); } });
     // asleep off screen (PERFORMANCE-options.md, B3): nothing is drawn until the track is in view again
     const kick = () => { if (!inView) return; if (motion) readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
 
@@ -1172,7 +1236,22 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
   .vz__pin img { display: block; height: 19px; width: auto; max-width: 96px; object-fit: contain; }
   .vz__pin::after { content: ''; position: absolute; left: 50%; top: 100%; width: 1.5px; height: 12px; margin-left: -0.75px; background: rgb(var(--glow) / 0.9); }
   .vz__pin::before { content: ''; position: absolute; left: 50%; top: calc(100% + 12px); width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: rgb(var(--glow)); box-shadow: 0 0 10px rgb(var(--glow)), 0 0 22px rgb(var(--glow) / 0.6); }
+  .vz__pin--w { background: #0E1A2E; }
+  .vz__pin--w b { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #F5F1E8; white-space: nowrap; }
   .vz:not(.is-live) .vz__pins, .vz.is-out .vz__pins { display: none; }
+  /* round 11, from the air: the claim, glowing in the band of water beyond the quay (routelights-style title light) */
+  .vz__glow {
+    position: absolute; z-index: 3; left: 0; right: 0; top: 0; margin: 0; padding-inline: var(--gutter); text-align: center; pointer-events: none;
+    opacity: 0; visibility: hidden; translate: 0 calc(var(--gy, 80px) - 50%);
+    font-size: var(--gs, 52px); font-weight: 600; line-height: 1.02; letter-spacing: -0.02em; color: #FFF8EC; text-wrap: balance;
+    text-shadow: 0 0 20px rgb(255 214 140 / 0.7), 0 0 56px rgb(240 162 2 / 0.45), 0 2px 14px rgb(4 12 24 / 0.55);
+  }
+  .vz__glow b { font-weight: 700; color: #FFC34D; }
+  .vz__glow::before {
+    content: ''; position: absolute; z-index: -1; left: 50%; top: 50%; width: min(64rem, 96%); height: 2.6em; translate: -50% -50%;
+    background: radial-gradient(closest-side, rgb(6 16 30 / 0.44), rgb(6 16 30 / 0.2) 62%, transparent);
+  }
+  .vz:not(.is-live) .vz__glow, .vz.is-out .vz__glow { display: none; }
   @media (max-width: 640px) {
     .vz__trust { display: none; }                                   /* the line is on the road; the card would only crowd */
     .vz__name { padding: 0.4rem 0.65rem 0.45rem; }

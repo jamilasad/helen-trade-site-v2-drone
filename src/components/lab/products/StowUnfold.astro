@@ -119,6 +119,9 @@ const few = items.length < categories.length;
       <i class="su__nightv" aria-hidden="true"></i>
 
       <p class="su__cue" aria-hidden="true"><span class="su__led"></span><span data-su-cue>Load list · pick a box to look inside</span></p>
+      <!-- round 11 (home): the claim, glowing along the foot of the frame while every box is on show, the full list beside
+           it (the copy of the link under the boxes steps aside meanwhile) -->
+      {few && <p class="su__claim" data-su-claim><span class="su__cl">We clear almost everything.</span><a class="su__all su__all--claim" href="/what-we-clear/">Explore all cargo <span aria-hidden="true">→</span></a></p>}
       <!-- round 5: the invitation on the hero box, and the journey's heading as a caption in the hand-in (both repeat
            what is said elsewhere: the slots are labelled buttons, the journey keeps its own intro) -->
       <span class="su__peek" data-su-peek aria-hidden="true"><b>Look inside</b></span>
@@ -224,6 +227,7 @@ const few = items.length < categories.length;
   import { createLabSea, type LabSea } from '../../../scripts/lab/sea';
   import { dprFor, onLowFps } from '../../../scripts/dpr';
   import { near, breathe } from '../../../scripts/near';
+  import { addStops, stepsOn, JUMP } from '../../../scripts/steps';
   import { shipAtStart } from '../../../scripts/drone';
   import { createLife, type LifeCtx } from '../../../scripts/dronelife';
   import { ACTORS } from '../../../data/drone.life';
@@ -258,7 +262,7 @@ const few = items.length < categories.length;
     /* round 7 pacing for fast scrollers: the story never runs faster than PACE screens a second (a fling plays at story
        pace instead of skipping), a box the scroll opens stays open DWELL ms after it has fully opened, and the story
        always catches up before the stage lets go (so the journey takes over on a matched frame) */
-    const PACE = 1.1, DWELL = 800;
+    const PACE = 1.1, DWELL = 800, PACE_STEPS = 2.4;
     /* and a brake for very fast wheels and trackpads: once the story lags LAG0 screens behind the scroll, the wheel moves
        the page less (down to a tenth at LAG1) until it catches up. Touch, keys and the scrollbar are left alone. */
     const LAG0 = 0.3, LAG1 = 1;
@@ -796,6 +800,23 @@ const few = items.length < categories.length;
        journey at once (measured: 250-650 ms frozen at the start of the fade, then a jump). Now its frame waits under
        this stage, drawn and up to date from the berth on (.journey.is-under, CSS), and this stage fades out over it at
        the story's pace. Same picture (A over B fading out == B over A fading in), nothing cold at the hand-in. */
+    /* round 11: the claim, up while every box is on show and settled (after the yard's hand-in: once the roofs are
+       off), gone before the demo's first box lifts */
+    const claim = $<HTMLElement>('[data-su-claim]');
+    let claimO = -1;
+    const claimFx = () => {
+      if (!claim) return;
+      const f0 = 'yard' in root.dataset ? Math.max(0.1, Math.min(0.3, (parseFloat(root.dataset.yard!) || 150) / unit)) : 0;
+      const c0 = 'yard' in root.dataset ? f0 + ROOFS[1] - 0.14 : 0.3;
+      const o = open >= 0 ? 0 : smooth((u - c0) / 0.12) * (1 - smooth((u - (DEMO[0][0] - 0.045)) / 0.035));
+      const k = o < 0.01 ? 0 : o > 0.99 ? 1 : +o.toFixed(3);
+      if (k === claimO) return;
+      claimO = k;
+      claim.style.opacity = String(k);
+      claim.style.visibility = k === 0 ? 'hidden' : 'visible';
+      root.style.setProperty('--claim', String(k));
+      root.classList.toggle('is-claim', k > 0.5);
+    };
     let fadeO = -1;
     const fadeOut = () => {
       const o = hand ? 1 - smooth(((u - LEN) * unit) / WIN) : 1, k = o > 0.999 ? 1 : o < 0.002 ? 0 : +o.toFixed(3);
@@ -838,9 +859,11 @@ const few = items.length < categories.length;
         const end = (uEnd = LEN + WIN / unit), uRaw = (stageTop - track.getBoundingClientRect().top) / unit;
         uT = Math.max(0, Math.min(end, uRaw));
         let nu = u + (uT - u) * (1 - Math.exp(-dt / 0.16));
-        const pace = hand && u > LEN - 0.01 ? Math.min(PACE, WIN / unit / FADE) : PACE;  // the dissolve: never in a blink
-        nu = Math.max(u - PACE * 1.5 * dt, Math.min(u + pace * dt, nu));            // never faster than story pace
-        if (hold && (open !== hold.i || !byDemo || now > hold.until || uT - hold.b > 1.5)) hold = null;   // not if far past it
+        // the page's steps (steps.ts) pace the story themselves: the limits here only keep it from a blink
+        const P = stepsOn() ? PACE_STEPS : PACE;
+        const pace = hand && u > LEN - 0.01 ? Math.min(P, WIN / unit / FADE) : P;  // the dissolve: never in a blink
+        nu = Math.max(u - P * 1.5 * dt, Math.min(u + pace * dt, nu));               // never faster than story pace
+        if (hold && (stepsOn() || open !== hold.i || !byDemo || now > hold.until || uT - hold.b > 1.5)) hold = null;   // not if far past it
         if (hold) nu = Math.min(nu, Math.max(u, hold.b - 0.004));                    // let the opened box be seen
         if (!hand) nu = Math.max(nu, uT - 0.9 * Math.max(0, end - uT));              // caught up before it lets go
         else {
@@ -858,6 +881,7 @@ const few = items.length < categories.length;
         demo();
         root.classList.toggle('is-demo', open >= 0 && byDemo);      // (CSS: on phones its sheet lets the page scroll)
         fadeOut();
+        claimFx();
         drift += dt * 80 * speed;                                     // world px: the water streams past her
         drawSea(now / 1000);
         if (open >= 0) {                                             // open, the whole box floats a little: box and goods as one
@@ -868,7 +892,7 @@ const few = items.length < categories.length;
         if (live) raf = requestAnimationFrame(tick);
       };
       const brake = (e: WheelEvent) => {
-        if (e.ctrlKey || !e.cancelable || !e.deltaY) return;
+        if (e.ctrlKey || !e.cancelable || !e.deltaY || stepsOn()) return;   // the page's steps hold the wheel there
         const lag = (uT - u) * Math.sign(e.deltaY);                  // > 0: the wheel runs the way the story lags
         const inHand = !!hand && uT > LEN && e.deltaY > 0, l0 = inHand ? HLAG0 : LAG0, l1 = inHand ? HLAG1 : LAG1;
         if (lag <= l0 || uT <= 0) return;
@@ -900,11 +924,22 @@ const few = items.length < categories.length;
     if (hull.complete && hull.naturalWidth) hullIn(); else hull.addEventListener('load', hullIn, { once: true });
     document.fonts?.ready.then(measure);
     measure();
+    /* the page's steps (steps.ts): the ship with every box on show, settled after the yard (the chapter's overview, the
+       claim under it); the demo's first box open; its second (each mid-way through its stretch, DEMO). From there one
+       long glide stows them and berths: the journey's first stop names its length. */
+    if (motion) addStops('cargo', () => {
+      const y0 = scrollY + track.getBoundingClientRect().top - stageTop;
+      const f0 = 'yard' in root.dataset ? Math.max(0.1, Math.min(0.3, (parseFloat(root.dataset.yard!) || 150) / unit)) : 0;
+      const at = (uu: number) => y0 + uu * unit;
+      return [{ y: at(Math.min(DEMO[0][0] - 0.06, f0 + ROOFS[1] + 0.08)), ch: 'cargo', dur: 3.8 },
+        { y: at((DEMO[0][0] + DEMO[0][1]) / 2), dur: 1.2 }, { y: at((DEMO[1][0] + DEMO[1][1]) / 2), dur: 2.4 }];
+    });
+    if (motion) addEventListener(JUMP, () => { (window as unknown as { __stow?: () => object }).__stow?.(); });
     // review: window.__stow() jumps the eased scroll to where the page is (a hidden tab barely runs frames)
     (window as unknown as { __stow?: () => object }).__stow = () => {
       buildPort();
       uT = Math.max(0, Math.min(LEN + WIN / unit, (stageTop - track.getBoundingClientRect().top) / unit)); u = uT;
-      wallNow = performance.now() / 1000; last = -1; render(); if (portOn && life) life(0, wallNow, lifeCtx); demo(); drawSea(wallNow); fadeOut();
+      wallNow = performance.now() / 1000; last = -1; render(); if (portOn && life) life(0, wallNow, lifeCtx); demo(); drawSea(wallNow); fadeOut(); claimFx();
       return { u, open, byDemo, took, handin, hand, mv, shipBox, berth, pcam };
     };
     /* ---------------------------------------------------------------- the lift: a picked box comes off as a 3D container */
@@ -993,7 +1028,8 @@ const few = items.length < categories.length;
     /* land: the walls shut, then the same move in reverse (the CSS holds it back until the lid is down) */
     const land = async (i: number) => {
       const t = ++tok[i], bx = bxs[i];
-      if (bx.hidden) return;
+      // shut again before it was even shown (show waits for the roof): put its slot back, or it stays roofed for good
+      if (bx.hidden) { home(i, t); return; }
       settled[i] = 0;
       bx.classList.remove('is-open', 'is-up', 'is-enter');
       from(i);
@@ -1004,7 +1040,7 @@ const few = items.length < categories.length;
     /* browse: the open box steps aside and the next one is simply there, open */
     const leave = async (i: number, dir: number) => {
       const t = ++tok[i], bx = bxs[i];
-      if (bx.hidden) return;
+      if (bx.hidden) { home(i, t); return; }
       settled[i] = 0;
       bx.style.setProperty('--dir', String(dir));
       bx.classList.remove('is-up', 'is-enter');
@@ -1141,14 +1177,20 @@ const few = items.length < categories.length;
       sOk = false;
       const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
       if (Math.abs(dx) > 50 && Math.abs(dx) > 1.4 * Math.abs(dy)) { took = true; browse((open + (dx < 0 ? 1 : N - 1)) % N, dx < 0 ? 1 : -1); }
-      else if (!sIn && dy > 60 && dy > 1.4 * Math.abs(dx)) { took = true; hide(); }
+      // (with the page's steps a swipe down is a step back: the step shuts the box, the demo carries on)
+      else if (!sIn && !stepsOn() && dy > 60 && dy > 1.4 * Math.abs(dx)) { took = true; hide(); }
       // anything else is the page scrolling under a finger (the demo carries on and shuts its box) or a tap (its click
       // follows and ends the demo above)
     }, { passive: true });
     /* scrolling on puts it back, so the page never feels stuck (unpinned, the stage scrolls with the page: only after
        half a screen, so the box can first be scrolled fully into view). Not a demo box: the scroll itself shuts those. */
     addEventListener('scroll', () => {
-      if (open >= 0 && !byDemo && Math.abs(scrollY - y0) > (motion ? Math.max(48, innerHeight * 0.06) : innerHeight * 0.5)) hide('fade');
+      if (open >= 0 && !byDemo && Math.abs(scrollY - y0) > (motion ? Math.max(48, innerHeight * 0.06) : innerHeight * 0.5)) {
+        hide('fade');
+        // with the page's steps, the stops ahead are the demo's boxes: scrolling on from the visitor's own box gives
+        // the demo back, so those steps never land on an empty deck
+        if (stepsOn()) took = false;
+      }
     }, { passive: true });
   }
 </script>
@@ -1235,6 +1277,29 @@ const few = items.length < categories.length;
     background: rgb(6 22 30 / 0.55); color: var(--signal); font-family: var(--font-mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; text-decoration: none;
     opacity: var(--lf, 1); transition: background 0.2s, color 0.2s; }
   .su__all:hover, .su__all:focus-visible { background: var(--signal); color: var(--ink-fixed); }
+  /* round 11: the claim along the foot of the frame, and the link beside it (only pinned, with motion) */
+  .su__claim { display: none; }
+  :global(html.motion) :global(.su.is-pin) .su__claim {
+    position: absolute; z-index: 4; left: var(--gutter); right: var(--gutter); bottom: clamp(3.6rem, 2.6rem + 3vh, 5.4rem); margin: 0;
+    display: flex; flex-wrap: wrap; align-items: baseline; column-gap: clamp(1rem, 2vw, 1.8rem); row-gap: 0.8rem; opacity: 0; visibility: hidden; pointer-events: none;
+  }
+  .su__cl {
+    position: relative; font-size: clamp(2.1rem, 1.1rem + 3.4vw, 4.4rem); font-weight: 600; line-height: 1; letter-spacing: -0.03em; color: #FFF8EC;
+    text-shadow: 0 0 22px rgb(255 214 140 / 0.62), 0 0 60px rgb(240 162 2 / 0.42), 0 2px 16px rgb(2 14 22 / 0.6);
+  }
+  .su__cl::before {
+    content: ''; position: absolute; z-index: -1; left: -6%; right: -6%; top: 50%; height: 2.3em; translate: 0 -50%;
+    background: radial-gradient(closest-side, rgb(2 14 22 / 0.42), rgb(2 14 22 / 0.16) 62%, transparent);
+  }
+  .su__all--claim { pointer-events: auto; font-size: 0.78rem; padding: 0.6em 1.15em 0.56em; translate: 0 -0.35em; opacity: 1; background: rgb(6 22 30 / 0.7);
+    box-shadow: 0 0 0 1px rgb(240 162 2 / 0.15), 0 0 24px rgb(240 162 2 / 0.28); }
+  :global(.su.is-claim) .su__more .su__all { visibility: hidden; }
+  .su__more .su__all { opacity: calc(var(--lf, 1) * (1 - var(--claim, 0))); }
+  @media (max-width: 759.98px) {
+    :global(html.motion) :global(.su.is-pin) .su__claim { flex-direction: column; align-items: flex-start; bottom: clamp(3.4rem, 2.4rem + 2vh, 4.4rem); }
+    .su__cl { font-size: clamp(1.9rem, 1.2rem + 3.6vw, 2.6rem); }
+    .su__all--claim { translate: none; }
+  }
   .su__tk { position: relative; display: grid; gap: 0.3rem; width: 100%; padding: 0; border: 0; background: none; color: var(--on-dark); font: inherit; text-align: left; cursor: pointer; }
   .su__slot { position: relative; display: grid; place-items: center; aspect-ratio: 5; border-radius: 3px; background: rgb(6 22 30 / calc(0.5 * var(--lf))); outline: 1.5px dashed rgb(255 214 120 / calc(0.6 * var(--lf))); outline-offset: -1.5px; }
   .su__cap, .su__cue { opacity: var(--lf); }
@@ -1370,6 +1435,9 @@ const few = items.length < categories.length;
      stage, which puts the box back); only the bar, the card and the box's own panels take pointer events */
   :global(.su.is-js) .su__air { position: absolute; inset: 0; z-index: 9; margin: 0; display: block; pointer-events: none; visibility: hidden; transition: visibility 0s 1.4s; }
   :global(.su.is-js.is-lifted) .su__air { visibility: visible; transition: none; }
+  /* phones: the layer is the whole stage, not its first grid column (a positioned grid child's box is its grid area:
+     it began at the left gutter and ran to the screen's edge, so the box and its sheet sat off centre) */
+  @media (max-width: 899.98px) { :global(.su.is-js) .su__air { grid-area: auto; } }
   /* round 3g: the layer starts at the gutter (a positioned grid item keeps its column's start line), so the scrim reaches
      back over it: no undimmed strip of sea down the left edge */
   :global(.su.is-js) .su__scrim { display: block; position: absolute; inset: 0; left: calc(-1 * var(--gutter)); background: radial-gradient(90% 80% at 50% 55%, rgb(8 16 30 / 0.42), rgb(8 16 30 / 0.74)); opacity: 0; transition: opacity 0.6s; }

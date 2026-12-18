@@ -290,6 +290,10 @@ export const clients = [
   { name: 'Index Agro', logo: 'index-agro.webp', ink: 'dark' },
 ] as const;
 export const clientsMore = { n: '440', label: 'more importers cleared this year' };
+/* More of the busiest importers (the same NBR lists), named on one box each out in the yard's other blocks, seen from
+   the air (the partners' overview on the home page). Names only, in stencil capitals: no logos until each company has
+   given permission and sent its artwork. Never their counts. */
+export const clientsBig = ['IFS Texwear', 'Magpie Composite Textile', 'Boishakhi Fashion', 'CY Moulding', 'Star Tech', 'Quality Hospitality'] as const;
 
 export const memberships = [
   { name: 'Chattogram Customs Agents Association', note: 'Member' },

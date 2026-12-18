@@ -10,7 +10,8 @@
   - slow cloud shadows.
   Round 5: the Codex wake (lab/wake-*, setWake) laid under her, hull box on hull box: two copies stretched astern from
   the stem and cross-faded so the foam streams back past her while the bow wave stays on the stem, the bow wave
-  breathing, brighter with speed. The procedural ship foam is halved under it so the two agree.
+  breathing, brighter with speed. The procedural ship foam is halved under it so the two agree. Round 9: right behind
+  the stern (where the copies hardly move) a froth streaming astern breaks the art up, so that wash flows too.
   Round 6 (the berth): the wake and the bow wave die away with her speed (at rest only a thin lap along the hull); what
   wake there is stays in the water when she is pushed sideways (Ex.yz: the water's sideways shift since the berth
   began); and as the port comes in the water is sheltered (Ex.x): the swell and the wind waves calm, the whitecaps stop,
@@ -190,6 +191,17 @@ void main(){
     float br=1.+.03*sin(T*2.1)*exp(-max(d,0.)/(len*.1));
     float c0=fract(T/2.4),c1=fract(T/2.4+.5),k0=1.-abs(2.*c0-1.);
     wa=(wkS(vec2(d,lw),c0,br,len,hb)*k0+wkS(vec2(d,lw),c1,br,len,hb)*(1.-k0))*clamp(.45+.6*spd,0.,1.)*smoothstep(.03,.32,spd)*left;   // gone when she stops
+    // round 9: right behind her stern the copies are stretched about the stern, so the churned water there stood still.
+    // A froth that streams astern with the water (and slowly boils) now breaks the art up there; further astern the
+    // stretch carries it, so this fades out over about half her length
+    float ast=max(d-len,0.),nearS=smoothstep(len*.86,len*.99,d)*exp(-ast/(len*.5));
+    if(nearS>.01&&wa.a>.004){
+      float run=(45.+80.*spd)*T;                                   // world px the water has run astern
+      vec2 fp=vec2(d-run,lw*1.5)/(hb*.5);
+      float fr=fbm(RO*fp+vec2(T*.23,-T*.19)),fb=fbm(RO*(fp*2.2)-vec2(T*.55,T*.4)+5.);
+      float k=mix(1.,.3+1.15*smoothstep(.28,.74,fr*.72+fb*.42),nearS);
+      wa=min(wa*k,vec4(1.));
+    }
   }
   // ---- cloud shadows, slow
   float cl=smoothstep(.48,.78,fbm(x*.0042+vec2(T*.011,T*.006)));

@@ -311,5 +311,12 @@ main > .hull:last-child { --hull-b: 0px; }
   html.motion .vz__name { background: linear-gradient(135deg, rgb(10 16 30 / 0.94), rgb(10 16 30 / 0.86)) !important; }
 }
 html.lowfps *, html.lowfps *::before, html.lowfps *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+/* without the blur the journey's glass plates go solid, or the scene shows straight through the words */
+html.lowfps.cinema .journey:not(.is-failed) .stage--cloud .stage__card, html.lowfps.cinema .journey:not(.is-failed) .jroute { background: var(--paper) !important; }
+html.lowfps.cinema .journey:not(.is-failed) .stage--sea .stage__card { background: linear-gradient(160deg, rgb(10 52 66 / 0.95), rgb(6 34 46 / 0.97)) !important; }
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html.cinema .journey:not(.is-failed) .stage--cloud .stage__card, html.cinema .journey:not(.is-failed) .jroute { background: var(--paper) !important; }
+  html.cinema .journey:not(.is-failed) .stage--sea .stage__card { background: linear-gradient(160deg, rgb(10 52 66 / 0.95), rgb(6 34 46 / 0.97)) !important; }
+}
 /* lite mode's hero is its first photograph (dock-ui.ts liteStill): the lock-on brackets and tag belong to the landing */
 html.lite .dk__lock { display: none !important; }

@@ -12,6 +12,7 @@ import { createLife } from './dronelife';
 import { TRUCK_LIGHTS, TRUCK_LIGHTS_BG } from './trucklights';
 import { TAIL, ZOOM, DRIVE_T, DRIVE, STRIP, ROAD_START, ROAD_COPIES, ROAD_SUN, roadFrame, journeyCam } from './handoff';
 import { createSky } from './dronesky';
+import { addStops, stepsOn, JUMP } from './steps';
 
 type Kf = C.Kf;
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -155,6 +156,18 @@ export function initDrone() {
   // the story runs to T_END, then the hand-off tail drives the truck off onto the services road (handoff.ts)
   const TOTAL = C.T_END + TAIL;
   body.style.setProperty('--jvh', String((C.SECTION_VH * TOTAL) / C.T_END));
+
+  /* the page's steps (steps.ts): one stop per stage card. Registered here, measured from the layout alone (the same
+     sums as yAt in start()), so the steps and the rail know the journey before its scene has loaded. The first is
+     reached in one long glide from the products' second box (the stowing, the berth and the hand-in on the way), so it
+     names its own length. The last stop is the chapter's overview: the whole route behind it. */
+  const stopY = (tt: number) => {
+    const cs = getComputedStyle(root).getPropertyValue('--header-h').trim();
+    const hp = parseFloat(cs) * (cs.endsWith('rem') ? parseFloat(getComputedStyle(html).fontSize) || 16 : 1) || 0;
+    const ld = parseFloat(body.dataset.lead || '') || 0, rg = Math.max(1, body.offsetHeight - sticky.offsetHeight - ld);
+    return scrollY + body.getBoundingClientRect().top - hp + ld + (tt / TOTAL) * rg;
+  };
+  addStops('journey', () => C.STOPS.map((tt, i) => ({ y: stopY(tt), ...(i === 0 ? { dur: 4.6 } : {}), ...(i === C.STOPS.length - 1 ? { ch: 'journey' } : {}) })));
 
   let started = false;
   /* warm the cache: once the page has loaded and gone quiet, fetch the first view's pictures at low priority, so the
@@ -643,7 +656,7 @@ export function initDrone() {
     /* stage links jump to the start of their stage */
     railLinks.forEach((a, i) => a.addEventListener('click', (e) => {
       e.preventDefault();
-      const tt = C.STAGE_T[i] + (i === 0 ? 0 : 2);
+      const tt = stepsOn() ? C.STOPS[Math.min(i, C.STOPS.length - 1)] : C.STAGE_T[i] + (i === 0 ? 0 : 2);   // steps: its stop
       scrollTo({ top: scrollY + body.getBoundingClientRect().top - headerPx + lead + (tt / TOTAL) * range, behavior: 'smooth' });
     }));
     cards.forEach((c, i) => { if (i) c.setAttribute('inert', ''); });
@@ -677,7 +690,7 @@ export function initDrone() {
     const rest = () => {
       // only after a scroll of yours (not a layout nudge or the phone's address bar), never under a finger that is
       // still down, and not with reduced motion (no glide at all then)
-      if (!html.classList.contains('jsnap') || !dir || touching || moveT < inputT || performance.now() - armed > 3000) return;
+      if (!html.classList.contains('jsnap') || stepsOn() || !dir || touching || moveT < inputT || performance.now() - armed > 3000) return;
       if (!html.classList.contains('motion') || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const R = reach();
       let k = -1, best = Infinity;
@@ -739,7 +752,7 @@ export function initDrone() {
     // the scene starts lazily, often when a fast scroller is already inside the journey: count from here
     let tIn = prevRaw > 0 && prevRaw < 1 ? performance.now() : 0;
     addEventListener('scroll', () => {
-      if (playing || offered) return;
+      if (playing || offered || stepsOn()) return;                // with the page's steps nobody flies past it
       const raw = (headerPx - body.getBoundingClientRect().top - lead) / range;
       const now = performance.now();
       if (raw > 0 && prevRaw <= 0) tIn = now;                 // entered from above
@@ -776,6 +789,7 @@ export function initDrone() {
     };
     apply(shown, performance.now() / 1000);
     requestAnimationFrame(frame);
+    addEventListener(JUMP, () => { onScroll(); shown = target; apply(shown, performance.now() / 1000); });
     // debugging and review: window.__drone(t) jumps straight to a time
     (window as unknown as { __drone?: (t: number) => void }).__drone = (tt: number) => { target = shown = clamp(tt, 0, TOTAL); apply(shown, performance.now() / 1000); };
   }

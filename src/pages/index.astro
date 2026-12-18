@@ -12,6 +12,7 @@ import AboutTeaser from '../components/AboutTeaser.astro';
 import Guide from '../components/Guide.astro';
 import Contact from '../components/Contact.astro';
 import RouteLine from '../components/RouteLine.astro';
+import StepRail from '../components/StepRail.astro';
 ---
 <Base
   title="Helen Trade International · Customs clearing and transport, Bangladesh"
@@ -57,6 +58,17 @@ import RouteLine from '../components/RouteLine.astro';
   <Guide />
   <RouteLine id="c" h={140} d="M480 0C500 70 720 30 820 85S980 130 1010 140" pin={[1010, 140]} end="flat" />
   <Contact />
+  <!-- one scroll, one step (steps.ts) and the side rail of chapters: each stepped chapter jumps to its overview stop -->
+  <StepRail chapters={[
+    { id: 'top', label: 'Start', el: 'body' },
+    { id: 'partners', label: 'Partners' },
+    { id: 'cargo', label: 'What we clear' },
+    { id: 'journey', label: 'The journey' },
+    { id: 'services', label: 'Services' },
+    { id: 'stations', label: 'Where we work' },
+    { id: 'about', label: 'About us', el: '#about' },
+    { id: 'contact', label: 'Contact', el: '#contact' },
+  ]} />
 </Base>
 
 <script>

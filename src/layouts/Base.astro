@@ -57,17 +57,19 @@ const fullTitle = title.includes('Helen Trade') ? title : `${title} · Helen Tra
       // lite = static as well, chosen for a weak phone or a slow connection (PERFORMANCE-options.md, B1): 2 GB of memory
       // or less (Chrome rounds 3 GB down to 2), a touch device with 4 processor cores or fewer, a 2G/3G connection, or an
       // earlier page of this visit that scrolled too slowly (the frame watch below). ?lite and ?full force either for
-      // this visit.
+      // this visit. Computers (a mouse or trackpad, 900 px or wider) are never put on the still site by a guess: only
+      // ?lite does it there (a slow first scroll while pictures load, or Chrome calling a slow moment "3G", used to).
       (function () {
         var d = document.documentElement, n = navigator, c = n.connection || {}, k = 'helen-lite', s = {};
         try { s = sessionStorage; } catch (e) {}
         var rm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-        var f = /[?&]lite\b/.test(location.search) ? '1' : /[?&]full\b/.test(location.search) ? '0' : null;
+        var f = /[?&]lite\b/.test(location.search) ? 'L' : /[?&]full\b/.test(location.search) ? '0' : null;
         try { if (f) s.setItem(k, f); } catch (e) {}
         var st = s.getItem ? s.getItem(k) : null;
         var mem = n.deviceMemory, cores = n.hardwareConcurrency || 8;
         var weak = mem !== undefined && (mem <= 2 || (cores <= 4 && matchMedia('(pointer: coarse)').matches));
-        var lite = st === '1' || (st !== '0' && (weak || /2g|3g/.test(c.effectiveType || '')));
+        var pc = innerWidth >= 900 && !matchMedia('(pointer: coarse)').matches;
+        var lite = st === 'L' || (!pc && st === '1') || (st !== '0' && (weak || (pc ? /2g/ : /2g|3g/).test(c.effectiveType || '')));
         if (rm || c.saveData) return;
         if (lite) { d.classList.add('lite'); return; }
         d.classList.add('motion');
@@ -139,9 +141,12 @@ const fullTitle = title.includes('Helen Trade') ? title : `${title} · Helen Tra
       // Frame watch (PERFORMANCE-options.md, B1, the safety net): over the first ~150 frames (or 3 s) of scrolling, if a quarter of
       // them take longer than 40 ms or a fifth are dropped frames (over 50 ms), the phone can't keep up. The page lightens
       // itself at once (html.lowfps: canvases at 1x, no frosted glass) and later pages of this visit open lite. A steady
-      // 30 frames a second (power-saving modes) is fine and left alone. Off with ?full.
+      // 30 frames a second (power-saving modes) is fine and left alone. Off with ?full. On a computer it only lightens the
+      // page it is on (never the still site for later pages) and starts once the page has loaded, so pictures still
+      // arriving over a slow link are not taken for a slow machine.
       let forced: string | null = null;
       try { forced = sessionStorage.getItem('helen-lite'); } catch {}
+      const pc = innerWidth >= 900 && !matchMedia('(pointer: coarse)').matches;
       if (document.documentElement.classList.contains('motion') && forced !== '0') {
         let moved = -1e9, prev = 0, spent = 0;
         const gaps: number[] = [];
@@ -157,12 +162,16 @@ const fullTitle = title.includes('Helen Trade') ? title : `${title} · Helen Tra
           (window as unknown as { __frames?: object }).__frames = { p75, dropped };
           if (p75 > 40 || dropped > 0.2) {
             document.documentElement.classList.add('lowfps');
-            try { sessionStorage.setItem('helen-lite', '1'); } catch {}
+            if (!pc) try { sessionStorage.setItem('helen-lite', '1'); } catch {}
             dispatchEvent(new Event('helen-lowfps'));
             dispatchEvent(new Event('resize'));
           }
         };
-        requestAnimationFrame(watch);
+        if (!pc) requestAnimationFrame(watch);
+        else {
+          const go = () => setTimeout(() => requestAnimationFrame(watch), 1500);
+          if (document.readyState === 'complete') go(); else addEventListener('load', go, { once: true });
+        }
       }
     </script>
   </body>

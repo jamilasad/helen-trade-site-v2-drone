@@ -15,6 +15,8 @@
 
   Without html.motion (reduced motion, Save-Data) nothing here runs and each lab section is its plain final layout.
 */
+import { stepsOn, JUMP } from '../../../scripts/steps';
+
 export const WINDOW = 200;
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -128,7 +130,7 @@ export function initStage(root: HTMLElement, o: Opts) {
 
   const LAG0 = 0.06, LAG1 = 0.2, PACE = o.pace ?? 0.22;
   const brake = (e: WheelEvent) => {
-    if (e.ctrlKey || !e.cancelable || !e.deltaY) return;
+    if (e.ctrlKey || !e.cancelable || !e.deltaY || stepsOn()) return;   // the page's steps pace it there
     const lag = (target - shown) * Math.sign(e.deltaY);
     if (lag <= LAG0 || target <= 0 || target >= 1) return;
     e.preventDefault();
@@ -165,7 +167,13 @@ export function initStage(root: HTMLElement, o: Opts) {
     o.apply({ p: shown, W, H, phone: W < 700, dt: 0, wall: performance.now() / 1000, join, fadeIn });
     return shown;
   };
-  return { remeasure: () => { measure(); onScroll(); } };
+  addEventListener(JUMP, () => { onScroll(); shown = target; mirror(); o.apply({ p: shown, W, H, phone: W < 700, dt: 0, wall: performance.now() / 1000, join, fadeIn }); });
+  /** the page y at which p is reached (the page's steps, steps.ts) */
+  const yAt = (p: number) => {
+    const lead = join.on ? FADE : 0;
+    return scrollY + body.getBoundingClientRect().top - headerPx + lead + clamp(p) * Math.max(1, range - lead);
+  };
+  return { remeasure: () => { measure(); onScroll(); }, yAt };
 }
 
 /** Load images marked data-src once the section is within two screens. */

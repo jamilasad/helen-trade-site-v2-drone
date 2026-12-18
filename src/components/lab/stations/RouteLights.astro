@@ -447,8 +447,10 @@ const DATA = stations.map((s) => ({ slug: s.slug, name: s.name, short: s.short, 
   :global(html.motion) .rl.is-pinned .rl__final { position: absolute; inset: 0; max-width: none; margin: 0; padding: 0; display: block; pointer-events: none; }
   :global(html.motion) .rl.is-pinned .rl__fig { display: none; }
   :global(html.motion) .rl.is-pinned .rl__text {
-    position: absolute; right: 0; top: 0; bottom: 0; width: min(44rem, 48%); padding: clamp(1.2rem, 0.6rem + 2vw, 2.6rem) var(--gutter) 1.2rem clamp(2rem, 1rem + 3vw, 4rem);
-    align-content: center; gap: clamp(0.9rem, 0.6rem + 1vw, 1.4rem);
+    position: absolute; right: 0; top: 0; bottom: 0; width: min(44rem, 48%); padding: clamp(1.6rem, 0.8rem + 2.2vw, 2.8rem) var(--gutter) 1.2rem clamp(2rem, 1rem + 3vw, 4rem);
+    /* safe: on a short laptop screen the column is taller than the frame, and plain centring pushed the eyebrow up
+       under the header; now it starts below it and only the foot can run short */
+    align-content: safe center; gap: clamp(0.9rem, 0.6rem + 1vw, 1.4rem);
     background: linear-gradient(90deg, transparent, rgb(3 6 10 / 0.72) 22%, rgb(3 6 10 / 0.86));
     opacity: var(--scrim, 0);
   }
@@ -456,6 +458,25 @@ const DATA = stations.map((s) => ({ slug: s.slug, name: s.name, short: s.short, 
   :global(html.motion) .rl.is-pinned .rl__lede { font-size: clamp(1rem, 0.9rem + 0.35vw, 1.15rem); }
   :global(html.motion) .rl.is-pinned .rl__head, :global(html.motion) .rl.is-pinned .rl__note, :global(html.motion) .rl.is-pinned tr { will-change: transform, opacity; }
   :global(html.motion) .rl.is-pinned.is-end .rl__text { pointer-events: auto; }
+  /* short laptop screens: the whole column (heading, lede, the four rows, the note) fits the frame at the end */
+  @media (min-width: 900px) and (max-height: 880px) {
+    :global(html.motion) .rl.is-pinned .rl__text { gap: 0.75rem; padding-bottom: 0.9rem; }
+    :global(html.motion) .rl.is-pinned .rl__head { gap: 0.45rem; }
+    :global(html.motion) .rl.is-pinned .rl__head h2 { font-size: clamp(1.7rem, 0.5rem + 3.7vh, 2.75rem); }
+    :global(html.motion) .rl.is-pinned .rl__lede { font-size: 0.95rem; line-height: 1.38; }
+    :global(html.motion) .rl.is-pinned .rl__table th, :global(html.motion) .rl.is-pinned .rl__table td { padding-block: 0.5rem; }
+    :global(html.motion) .rl.is-pinned .rl__table thead th { padding-block: 0.25rem; }
+    :global(html.motion) .rl.is-pinned .rl__table tbody th, :global(html.motion) .rl.is-pinned .rl__lic { font-size: 1.1rem; }
+    :global(html.motion) .rl.is-pinned .rl__place { margin-top: 0.05rem; font-size: 0.74rem; }
+    :global(html.motion) .rl.is-pinned .rl__note .link-arrow { margin-top: 0.2rem; }
+  }
+  @media (min-width: 900px) and (max-height: 720px) {
+    :global(html.motion) .rl.is-pinned .rl__text { gap: 0.55rem; padding-top: 1.2rem; }
+    :global(html.motion) .rl.is-pinned .rl__head h2 { font-size: clamp(1.6rem, 0.4rem + 3.6vh, 2.2rem); }
+    :global(html.motion) .rl.is-pinned .rl__lede { font-size: 0.88rem; }
+    :global(html.motion) .rl.is-pinned .rl__place { display: none; }
+    :global(html.motion) .rl.is-pinned .rl__table th, :global(html.motion) .rl.is-pinned .rl__table td { padding-block: 0.42rem; }
+  }
 
   /* 3d: the tour heading, the cards that stack on the right, and the line from the lit station to its card */
   :global(html.motion) .rl.is-pinned .rl__htour { display: grid; opacity: 0; visibility: hidden; will-change: opacity; }
