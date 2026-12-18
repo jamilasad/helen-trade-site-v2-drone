@@ -3,7 +3,7 @@
   svcEnd() is the services road's own last frame (svcroad.ts at p = 1, no carried offset), so a lab section that is
   scrolled to directly, or whose services road has gone, still starts from the right place.
 */
-import { roadFrame, STRIP, STRIP_PHASE, TRUCK_LEN } from '../../../scripts/handoff';
+import { roadFrame, roadIdle, STRIP, STRIP_PHASE, TRUCK_LEN } from '../../../scripts/handoff';
 import { smooth, span, type Join } from './engine';
 
 const dwell = (t: number) => { const k = Math.floor(t), u = t - k; return k + u - Math.sin(2 * Math.PI * u) / (2 * Math.PI); };
@@ -17,7 +17,7 @@ export function svcAt(W: number, H: number, p: number): RoadState {
   const rf = roadFrame(W, H);
   const S = (W * (W < 700 ? 1.05 : 0.62)) / rf.z;
   const d = S * (dwell(N - 1 + span(p, 0.92, 1) * 0.9) - dwell(-1));
-  const shift = (((d + STRIP_PHASE) % STRIP.w) + STRIP.w) % STRIP.w;
+  const shift = (((d + roadIdle.d + STRIP_PHASE) % STRIP.w) + STRIP.w) % STRIP.w;   // (round 12: and its own drive)
   const out = smooth(span(p, 0.92, 1)) * (W * 0.75 + TRUCK_LEN * rf.z);
   return { x: rf.sx, y: rf.sy, z: rf.z, shift, rigX: out / rf.z, rigY: 0 };
 }

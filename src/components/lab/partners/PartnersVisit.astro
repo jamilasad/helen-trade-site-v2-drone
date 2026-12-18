@@ -54,7 +54,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
 
 <script>
   import { dprFor } from '../../../scripts/dpr';
-  import { near as whenNear, breathe } from '../../../scripts/near';
+  import { near as whenNear, breathe, calm } from '../../../scripts/near';
   import { addStops, JUMP } from '../../../scripts/steps';
   type Client = { name: string; logo: string; ink: string; tint: string; more: boolean };
   type V3 = [number, number, number];
@@ -336,7 +336,10 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     quad('road', [ROAD.x0 - ROAD.len, -0.4, ROAD.hw], [0, 0, -2 * ROAD.hw], [ROAD.len, 0, 0], 1, [1, 1], true);
     const OX0 = -5800, OX1 = 3400, OZ0 = ZQ, OZ1 = ZFAR + 500;
     quad('shade', [OX0, -0.6, OZ0], [OX1 - OX0, 0, 0], [0, 0, OZ1 - OZ0], 1, [1, 1], true);
-    quad('sea', [-12000, YW, ZQ - 9000], [22000, 0, 0], [0, 0, 9000], 1, [22000 / 4800, 9000 / 3200]);
+    /* (round 12: tiles of 3600 x 2400 px, 150 x 100 m, laid so the strip the yard's aerial frames (x -2900..150, the
+       last 950 px before the quay) falls inside one tile: no seam shows from the air, and it is the bottom of the
+       photo, away from its sun glint. A touch darker: the water in the lee of the quay) */
+    quad('sea', [-3000 - 3 * 3600, YW, ZQ - 4 * 2400], [6 * 3600, 0, 0], [0, 0, 4 * 2400], 0.86, [6, 4]);
 
     /* ================================================================ night (dark theme): the yard under its lamps
        Every lamp lights a pool on one light map over the ground (the shader samples it at each surface's x, z: walls
@@ -396,6 +399,8 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     const MAXT = Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE) as number);
     const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const im = new Image(); im.decoding = 'async'; im.onload = () => ok(im); im.onerror = no; im.src = src; });
     // the client logos: a viewBox-only SVG has no size of its own, so give it one before drawing it
+    // round 12 (speed): start-up work waits for the page to be still (near.ts calm), unless the yard is about to show
+    const soon = () => track.getBoundingClientRect().top < innerHeight * 0.6;
     const loadLogo = async (src: string) => {
       if (!src.endsWith('.svg')) return load(src);
       const txt = await (await fetch(src)).text();
@@ -404,16 +409,26 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       return load(URL.createObjectURL(new Blob([fixed], { type: 'image/svg+xml' })));
     };
     /* the CSS filter chains of parts.ts (hue-rotate, saturate, brightness) as colour matrices (sRGB), applied to pixels */
-    const filt = (ctx: CanvasRenderingContext2D, w: number, h: number, f: string) => {
-      if (!f || f === 'none') return;
+    /* round 12 (speed): a pixel pass done in bands of about 64k pixels with a breath between, so a 1024 x 256 face is
+       four short tasks instead of one 60-80 ms one on a phone */
+    const pix = async (ctx: CanvasRenderingContext2D, w: number, h: number, fn: (d: Uint8ClampedArray) => void) => {
+      const step = Math.max(1, Math.ceil(h / Math.max(1, Math.ceil((w * h) / 65536))));
+      for (let y = 0; y < h; y += step) {
+        const hh = Math.min(step, h - y), d = ctx.getImageData(0, y, w, hh);
+        fn(d.data); ctx.putImageData(d, 0, y);
+        if (y + step < h) await breathe();
+      }
+    };
+    const filtMats = (f: string) => {
       const ops = [...f.matchAll(/(hue-rotate|saturate|brightness)\(([-\d.]+)(deg)?\)/g)].map((m) => [m[1], parseFloat(m[2])] as const);
-      const d = ctx.getImageData(0, 0, w, h), p = d.data;
-      const mats = ops.map(([op, v]) => {
+      return ops.map(([op, v]) => {
         if (op === 'brightness') return [v, 0, 0, 0, v, 0, 0, 0, v];
         if (op === 'saturate') return [0.213 + 0.787 * v, 0.715 - 0.715 * v, 0.072 - 0.072 * v, 0.213 - 0.213 * v, 0.715 + 0.285 * v, 0.072 - 0.072 * v, 0.213 - 0.213 * v, 0.715 - 0.715 * v, 0.072 + 0.928 * v];
         const c = Math.cos((v * Math.PI) / 180), s = Math.sin((v * Math.PI) / 180);
         return [0.213 + c * 0.787 - s * 0.213, 0.715 - c * 0.715 - s * 0.715, 0.072 - c * 0.072 + s * 0.928, 0.213 - c * 0.213 + s * 0.143, 0.715 + c * 0.285 + s * 0.14, 0.072 - c * 0.072 - s * 0.283, 0.213 - c * 0.213 - s * 0.787, 0.715 - c * 0.715 + s * 0.715, 0.072 + c * 0.928 + s * 0.072];
       });
+    };
+    const filtPx = (p: Uint8ClampedArray, mats: number[][]) => {
       for (let i = 0; i < p.length; i += 4) {
         let r = p[i] / 255, g = p[i + 1] / 255, b = p[i + 2] / 255;
         for (const m of mats) {
@@ -422,7 +437,11 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
         }
         p[i] = r * 255; p[i + 1] = g * 255; p[i + 2] = b * 255;
       }
-      ctx.putImageData(d, 0, 0);
+    };
+    const filt = (ctx: CanvasRenderingContext2D, w: number, h: number, f: string) => {
+      if (!f || f === 'none') return;
+      const mats = filtMats(f), d = ctx.getImageData(0, 0, w, h);
+      filtPx(d.data, mats); ctx.putImageData(d, 0, 0);
     };
     const mkCanvas = (w: number, h: number) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
     /* the container sprites are cut-outs with a clear margin round the steel: crop to the steel, or every face stops
@@ -432,10 +451,33 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     const drawCrop = (ctx: CanvasRenderingContext2D, im: HTMLImageElement | HTMLCanvasElement, c: Crop, w: number, h: number, x = 0, y = 0) =>
       ctx.drawImage(im, c[0] * im.width, c[1] * im.height, (c[2] - c[0]) * im.width, (c[3] - c[1]) * im.height, x, y, w, h);
     /* a client's box face: the steel, tinted, with the mark painted on (as Roof.astro does it on the roof) */
+    /* round 12 (speed): the recoloured steel is the slow part (a pixel pass per face). Boxes share a handful of colours, so
+       each colour is recoloured once per face kind and copied from then on (about 10 passes instead of 66) */
+    const steel = new Map<string, HTMLCanvasElement>();
+    const steelA = async (base: HTMLImageElement, crop: Crop, c: Client, w: number, h: number, kind: 'side' | 'roof' | 'end') => {
+      const key = `${kind}|${w}x${h}|${c.tint}`;
+      if (steel.has(key)) return;
+      const st = mkCanvas(w, h), sx = st.getContext('2d', { willReadFrequently: true })!;
+      drawCrop(sx, base, crop, w, h);
+      if (c.tint && c.tint !== 'none') { const mats = filtMats(c.tint); await pix(sx, w, h, (d) => filtPx(d, mats)); }
+      steel.set(key, st);
+    };
+    const paintA = async (base: HTMLImageElement, crop: Crop, c: Client, logo: HTMLImageElement | null, w: number, h: number, kind: 'side' | 'roof' | 'end') => {
+      await steelA(base, crop, c, w, h, kind);
+      return paint(base, crop, c, logo, w, h, kind);
+    };
     const paint = (base: HTMLImageElement, crop: Crop, c: Client, logo: HTMLImageElement | null, w: number, h: number, kind: 'side' | 'roof' | 'end') => {
-      const cv = mkCanvas(w, h), ctx = cv.getContext('2d', { willReadFrequently: true })!;
-      drawCrop(ctx, base, crop, w, h);
-      filt(ctx, w, h, c.tint);
+      const key = `${kind}|${w}x${h}|${c.tint}`;
+      let st = steel.get(key);
+      if (!st) {
+        st = mkCanvas(w, h);
+        const sx = st.getContext('2d', { willReadFrequently: true })!;
+        drawCrop(sx, base, crop, w, h);
+        filt(sx, w, h, c.tint);
+        steel.set(key, st);
+      }
+      const cv = mkCanvas(w, h), ctx = cv.getContext('2d')!;
+      ctx.drawImage(st, 0, 0);
       if (kind === 'end') return cv;
       const panel = c.ink === 'dark' || c.ink === 'plate';
       const bw = (panel ? 0.46 : kind === 'roof' ? 0.54 : 0.52) * w, bh = (panel ? 0.7 : kind === 'roof' ? 0.62 : 0.64) * h;
@@ -504,6 +546,8 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       return cv;
     };
     const texs = new Map<string, WebGLTexture>();
+    // a painted box face not ready yet: the plain grey steel of its kind (round 12)
+    const texOf = (key: string) => { const m = /^[cp]-(side|end|roof)-/.exec(key); return m ? texs.get(`${m[1]}-grey`) : undefined; };
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     /* power-of-two sizes everywhere (WebGL 1 needs them for mipmaps and repeat); size: a fixed one */
     const upload = (key: string, src: HTMLImageElement | HTMLCanvasElement, repeat: boolean | 'mirror' = false, crop?: Crop, size?: [number, number]) => {
@@ -596,7 +640,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
 
     /* a picture through a CSS filter chain exactly as the browser applies it to the tiles: each function in turn, in
        sRGB, clamped after each (hue-rotate, saturate, brightness, contrast: the tints in data/site.ts) */
-    const tinted = (src: HTMLImageElement, crop: Crop, w: number, h: number, chain: string) => {
+    const tinted = async (src: HTMLImageElement, crop: Crop, w: number, h: number, chain: string) => {
       const cv = mkCanvas(w, h), ctx = cv.getContext('2d', { willReadFrequently: true })!;
       drawCrop(ctx, src, crop, w, h);
       const fns = [...(chain || '').matchAll(/(hue-rotate|saturate|brightness|contrast)\(([-\d.]+)(deg|%)?\)/g)].map((m) => {
@@ -608,60 +652,77 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
         return [0.213 + c * 0.787 - sn * 0.213, 0.715 - c * 0.715 - sn * 0.715, 0.072 - c * 0.072 + sn * 0.928, 0.213 - c * 0.213 + sn * 0.143, 0.715 + c * 0.285 + sn * 0.14, 0.072 - c * 0.072 - sn * 0.283, 0.213 - c * 0.213 - sn * 0.787, 0.715 - c * 0.715 + sn * 0.715, 0.072 + c * 0.928 + sn * 0.072, 0];
       });
       if (!fns.length) return cv;
-      const im = ctx.getImageData(0, 0, w, h), d = im.data, k = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
-      for (let i = 0; i < d.length; i += 4) {
-        let r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
-        for (const M of fns) { const r2 = k(M[0] * r + M[1] * g + M[2] * b + M[9]), g2 = k(M[3] * r + M[4] * g + M[5] * b + M[9]); b = k(M[6] * r + M[7] * g + M[8] * b + M[9]); r = r2; g = g2; }
-        d[i] = r * 255; d[i + 1] = g * 255; d[i + 2] = b * 255;
-      }
-      ctx.putImageData(im, 0, 0);
+      const k = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
+      await pix(ctx, w, h, (d) => {
+        for (let i = 0; i < d.length; i += 4) {
+          let r = d[i] / 255, g = d[i + 1] / 255, b = d[i + 2] / 255;
+          for (const M of fns) { const r2 = k(M[0] * r + M[1] * g + M[2] * b + M[9]), g2 = k(M[3] * r + M[4] * g + M[5] * b + M[9]); b = k(M[6] * r + M[7] * g + M[8] * b + M[9]); r = r2; g = g2; }
+          d[i] = r * 255; d[i + 1] = g * 255; d[i + 2] = b * 255;
+        }
+      });
       return cv;
     };
     const buildTextures = async () => {
+      await calm(soon);                                              // (round 12: not during the hero's descent)
       const T = '/images/lab/tint/';
       const jobs: Promise<void>[] = [];
+      // round 12 (speed): one picture onto the GPU per breath (they used to land several to a frame: 65-86 ms on a phone)
+      let line = Promise.resolve();
+      type Src = HTMLImageElement | HTMLCanvasElement;
+      const up = (key: string, src: Src | (() => Src), repeat: boolean | 'mirror' = false, crop?: Crop, size?: [number, number]) => {
+        line = line.then(breathe).then(() => { upload(key, typeof src === 'function' ? src() : src, repeat, crop, size); });
+        return line;
+      };
       // walls and ends repeat (a stack of one colour repeats its box up the face); roofs do not
-      for (const n of TINTS) for (const p of ['side', 'end', 'roof']) jobs.push(load(`${T}${p}-${n}.webp`).then((im) => upload(`${p}-${n}`, im, p !== 'roof', CROP[p])));
-      jobs.push(load('/images/lab/yard-floor-1024.webp').then((im) => upload('floor', im, true)));
-      jobs.push(load('/images/drone/crane-544.webp').then((im) => upload('crane', im, false, undefined, [512, 1024])));
-      jobs.push(load('/images/drone/truck-660.webp').then((im) => upload('truck', im, false, undefined, [512, 128])));
-      upload('white', flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
-      upload('n-pole', flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
-      upload('n-glow', glowTex(), false, undefined, [128, 128]);
-      upload('n-beam', beamTex(), false, undefined, [256, 128]);
-      upload('n-lux', luxTex(), false, undefined, [1024, 1024]);
-      upload('shade', shadeTex(), false, undefined, [2048, 1024]);
-      upload('grime', grimeTex(), false, undefined, [256, 2048]);
+      for (const n of TINTS) for (const p of ['side', 'end', 'roof']) jobs.push(load(`${T}${p}-${n}.webp`).then((im) => up(`${p}-${n}`, im, p !== 'roof', CROP[p])));
+      jobs.push(load('/images/lab/yard-floor-1024.webp').then((im) => up('floor', im, true)));
+      // round 12: the harbour beyond the quay (it was never given a picture, so the sky photo showed through flat blue
+      // from the air): the products' own sea, the water the visitor sees next
+      jobs.push(load('/images/lab/sea-1024.webp').then((im) => up('sea', im, true)));
+      jobs.push(load('/images/drone/crane-544.webp').then((im) => up('crane', im, false, undefined, [512, 1024])));
+      jobs.push(load('/images/drone/truck-660.webp').then((im) => up('truck', im, false, undefined, [512, 128])));
+      void up('white', () => flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
+      void up('n-pole', () => flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
+      void up('n-glow', () => glowTex(), false, undefined, [128, 128]);
+      void up('n-beam', () => beamTex(), false, undefined, [256, 128]);
+      void up('n-lux', () => luxTex(), false, undefined, [1024, 1024]);
+      void up('shade', () => shadeTex(), false, undefined, [2048, 1024]);
+      void up('grime', () => grimeTex(), false, undefined, [256, 2048]);
       // the clients' boxes (and the road paint) need the site's fonts
       await document.fonts?.ready;
-      upload('road', roadTex(), false, undefined, [512, 2048]);
+      await line;
+      upload('road', roadTex(), false, undefined, [512, 2048]); await breathe();
       const [bSide, bEnd, bRoof] = await Promise.all([load('/images/container-side-800.webp'), load('/images/container-end-320.webp'), load('/images/drone/container-600.webp')]);
       // the products' boxes: the tiles' own pictures (the roof whole, as .su__roof shows it) in each tile's tint, one
       // box at a time with a breath between (the page's night grade on top is applied at draw time)
-      jobs.push((async () => {
+      const later: Promise<void>[] = [];
+      later.push((async () => {
         for (let i = 0; i < PN; i++) {
           const tn = suTiles[i].style.getPropertyValue('--tint').trim();
-          upload(`p-roof-${i}`, tinted(bRoof, [0, 0, 1, 1], 1024, 256, tn)); await breathe();
-          upload(`p-side-${i}`, tinted(bSide, CROP.side, 1024, 256, tn)); upload(`p-end-${i}`, tinted(bEnd, CROP.end, 256, 256, tn)); await breathe();
+          upload(`p-roof-${i}`, await tinted(bRoof, [0, 0, 1, 1], 1024, 256, tn)); await calm(soon);
+          upload(`p-side-${i}`, await tinted(bSide, CROP.side, 1024, 256, tn)); upload(`p-end-${i}`, await tinted(bEnd, CROP.end, 256, 256, tn)); await calm(soon);
         }
       })());
       // painted one box face at a time with a breath between (each is a pixel filter pass): no long task mid-scroll
       const logos = clients.map((c) => (c.logo ? loadLogo(c.logo).catch(() => null) : Promise.resolve(null)));
-      jobs.push((async () => {
+      later.push((async () => {
         for (let i = 0; i < clients.length; i++) {
           const c = clients[i], logo = await logos[i];
-          upload(`c-side-${i}`, paint(bSide, CROP.side, c, logo, 1024, 256, 'side')); await breathe();
-          upload(`c-roof-${i}`, paint(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); await breathe();
-          upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end')); await breathe();
+          upload(`c-side-${i}`, await paintA(bSide, CROP.side, c, logo, 1024, 256, 'side')); await calm(soon);
+          upload(`c-roof-${i}`, await paintA(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); await calm(soon);
+          upload(`c-end-${i}`, await paintA(bEnd, CROP.end, c, null, 256, 256, 'end')); await calm(soon);
         }
         for (let j = 0; j < extra.length; j++) {
           const c = extra[j], i = XT0 + j, logo = c.logo ? await loadLogo(c.logo).catch(() => null) : null;
           if (c.logo && !logo) c.ink = 'word';                       // its artwork did not load: the name instead
-          upload(`c-side-${i}`, paint(bSide, CROP.side, c, logo, 1024, 256, 'side')); await breathe();
-          upload(`c-roof-${i}`, paint(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); upload(`c-end-${i}`, paint(bEnd, CROP.end, c, null, 256, 256, 'end')); await breathe();
+          upload(`c-side-${i}`, await paintA(bSide, CROP.side, c, logo, 1024, 256, 'side')); await calm(soon);
+          upload(`c-roof-${i}`, await paintA(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); upload(`c-end-${i}`, await paintA(bEnd, CROP.end, c, null, 256, 256, 'end')); await calm(soon);
         }
       })());
       await Promise.all(jobs);
+      // round 12 (speed): the painted boxes finish in the background, one face at a time while the page is still; until
+      // then a box shows plain steel of its kind (texOf), never a hole
+      void Promise.all(later).then(() => kick());
       // the light map stays on unit 1 for every draw
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texs.get('n-lux')!); gl.activeTexture(gl.TEXTURE0);
       gl.uniform4f(uLB, LX0, LZ0, 1 / (LX1 - LX0), 1 / (LZ1 - LZ0));
@@ -799,7 +860,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       const lum = g === 'A' ? 1 - mx.dim : 1;
       for (const d of draws) {
         if (d.grp !== g || d.blend !== blend || (d.night && !night)) continue;
-        const t = texs.get(d.tex); if (!t) continue;
+        const t = texs.get(d.tex) ?? texOf(d.tex); if (!t) continue;
         gl.uniform1f(uA, night && d.tex === 'shade' ? alpha * 0.45 : alpha);   // no sun at night: only the contact shade
         gl.uniform1f(uNt, night && !d.emit ? (d.pi >= 0 ? 1 - pLit : 1) : 0);
         gl.uniform1f(uPe, night && d.who >= 0 ? 0.6 : 0);
@@ -1112,7 +1173,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       const base = scrollY + track.getBoundingClientRect().top - (parseFloat(getComputedStyle(stage).top) || 0), len = LEN * innerHeight;
       const at = (qq: number) => base + qq * len;
       return [{ y: at(0) }, { y: at(bayQ(0)), dur: 1.5 }, { y: at(bayQ(1)), dur: 1.3 },
-        { y: at(Math.min(bayQ(NB - 1), Q.rise[0] - 0.01)), dur: 2.6 }, { y: at(Q_AIR), ch: 'partners', dur: 2.8 }];
+        { y: at(Math.min(bayQ(NB - 1), Q.rise[0] - 0.01)), dur: 3.7 }, { y: at(Q_AIR), ch: 'partners', dur: 2.8 }];
     });
     addEventListener(JUMP, () => { if (motion && ready && inView) { readScroll(); q = qT; kick(); } });
     // asleep off screen (PERFORMANCE-options.md, B3): nothing is drawn until the track is in view again
@@ -1126,8 +1187,10 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     }).observe(track);
     measure();
     // a page opened (or restored) part-way down starts where it is, not with a flight to catch up on
-    whenNear(track, 1).then(buildTextures).then(() => { if (sky.complete) sampleFog(); ready = true; root.classList.add('is-ready'); if (motion) { readScroll(); q = qT; } kick(); });
-    sky.addEventListener('load', () => { sampleFog(); kick(); });
+    // (round 12, speed: the sky photo is decoded off the main thread before its colour is read: it was a 60 ms task)
+    const fogIn = () => sky.decode().catch(() => {}).then(() => { sampleFog(); kick(); });
+    whenNear(track, 1).then(buildTextures).then(() => { if (sky.complete) void fogIn(); ready = true; root.classList.add('is-ready'); if (motion) { readScroll(); q = qT; } kick(); });
+    sky.addEventListener('load', () => { void calm(soon).then(fogIn); });   // (a pixel read: when still)
     addEventListener('scroll', kick, { passive: true });
     let rt = 0;
     addEventListener('resize', () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { measure(); kick(); }); });

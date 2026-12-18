@@ -13,6 +13,7 @@ import { TRUCK_LIGHTS, TRUCK_LIGHTS_BG } from './trucklights';
 import { TAIL, ZOOM, DRIVE_T, DRIVE, STRIP, ROAD_START, ROAD_COPIES, ROAD_SUN, roadFrame, journeyCam } from './handoff';
 import { createSky } from './dronesky';
 import { addStops, stepsOn, stepGliding, JUMP } from './steps';
+import { calm } from './near';
 
 type Kf = C.Kf;
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -193,9 +194,15 @@ export function initDrone() {
     if (document.readyState === 'complete') idle(warm); else addEventListener('load', () => idle(warm), { once: true });
   }, { rootMargin: '500% 0px' });
   nearIO.observe(root);
+  /* round 12 (speed): building the scene is one long task (70-120 ms on a phone), so it now starts four screens ahead
+     at the first moment the page is still (between steps, while the visitor reads), and only at the last moment
+     (PRELOAD_MARGIN, two screens) whatever the page is doing */
+  const urgent = () => root.getBoundingClientRect().top < innerHeight * (1 + parseFloat(C.PRELOAD_MARGIN) / 100);
   const io = new IntersectionObserver((es) => {
-    if (es.some((e) => e.isIntersecting) && !started) { started = true; io.disconnect(); start().catch(fail); }
-  }, { rootMargin: C.PRELOAD_MARGIN });
+    if (!es.some((e) => e.isIntersecting) || started) return;
+    io.disconnect();
+    void calm(urgent).then(() => { if (!started) { started = true; start().catch(fail); } });
+  }, { rootMargin: '400% 0px' });
   io.observe(root);
   const fail = (e: unknown) => { console.warn('journey failed, showing the static version', e); root.classList.add('is-failed'); };
 

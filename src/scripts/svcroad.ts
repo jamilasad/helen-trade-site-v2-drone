@@ -14,7 +14,7 @@
   One scroll value p (0..1). Road units: 10 = 1 m, origin at the truck's container seat. Transform and opacity only.
 */
 import gen from '../data/drone.gen.json';
-import { WINDOW, roadFrame, journeyCam, TRUCK_LEN, DOCK_X, LANE_Y, DRIVE, STRIP, STRIP_PHASE } from './handoff';
+import { WINDOW, roadFrame, journeyCam, roadIdle, TRUCK_LEN, DOCK_X, LANE_Y, DRIVE, STRIP, STRIP_PHASE } from './handoff';
 import { addStops, stepsOn, JUMP } from './steps';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
@@ -37,6 +37,10 @@ const GAP = 220, STEP_MIN = 0.9, STEP_MAX = 1.6;
 // wheel event of a gesture, so a trackpad fling can cross the last card's whole arrival in a frame or two; at this
 // speed it still visibly slides in and docks (about a tenth of a second) instead of jumping
 const VMAX = 1.4;
+/* round 12: the road never stands still: on top of the scroll's distance the truck drives on at IDLE road units a second
+   (10 = 1 m: about 55 km/h) from the heading until it pulls away at the end (0.9). Back up into the hand-off, the extra
+   distance eases to a whole number of road strips, so the journey's last frame still matches exactly. */
+const IDLE = 150;
 
 export function initServiceRoad() {
   const root = document.getElementById('services');
@@ -168,7 +172,7 @@ export function initServiceRoad() {
     // 3. distance driven: the road stops as each card docks
     const S = (W * (phone ? 1.05 : 0.62)) / rf.z;
     const tq = tqAt(p);
-    const D = S * dwell(tq), D0 = S * dwell(TQ0);
+    const D = S * dwell(tq) + roadIdle.d, D0 = S * dwell(TQ0);
     // the strip repeats every STRIP.w; at the start its pattern continues the copies laid on after the map exactly
     const shift = ((((D - D0 + STRIP_PHASE) % STRIP.w) + STRIP.w) % STRIP.w);
     put(strip, `translate3d(${f2(-shift)}px,0,0)`);
@@ -228,6 +232,14 @@ export function initServiceRoad() {
     ns = Math.min(ns, target + 0.9 * target);
     ns = clamp(ns, shown - VMAX * dt, shown + VMAX * dt);
     shown = Math.abs(target - ns) < 0.0005 ? target : ns;
+    const lo = handoff ? 0.02 : 0.27;
+    if (shown >= lo && shown < 0.9) roadIdle.d += IDLE * dt;
+    else if (shown < lo) {
+      // whole strips look the same, so once there the count resets: the road paint is back ahead for the next visit
+      const k = Math.round(roadIdle.d / STRIP.w) * STRIP.w;
+      roadIdle.d = k + (roadIdle.d - k) * Math.exp(-dt / 0.25);
+      if (Math.abs(roadIdle.d - k) < 0.5) roadIdle.d = 0;
+    }
     follow(dt);
     apply(shown, now / 1000);
     requestAnimationFrame(frame);

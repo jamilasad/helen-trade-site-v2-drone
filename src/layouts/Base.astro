@@ -91,6 +91,10 @@ const fullTitle = title.includes('Helen Trade') ? title : `${title} · Helen Tra
     </main>
     <Footer />
     <script>
+      // ?fps: the frame meter for checking the page on a phone (its own chunk, loaded only when asked for)
+      if (/[?&]fps(=|&|$)/.test(location.search)) import('../scripts/fpsmeter').then((m) => m.startFpsMeter());
+    </script>
+    <script>
       // Theme toggle: switch, save, swap images by CSS (no reload). Follows the system until a choice is saved.
       const root = document.documentElement;
       const meta = document.querySelector<HTMLMetaElement>('meta[name=theme-color]')!;

@@ -92,7 +92,7 @@ export const TRACKS: Record<string, Kf[]> = {
 export const LOCK_T = 33.6;
 export const RELEASE_T = 51.6;
 /** Scanner light sweep [from, to], then the "Cleared" cue [in, out]. */
-export const SCAN = { from: 76, to: 84, cueIn: 85, cueOut: 93 };
+export const SCAN = { from: 76, to: 84, cueIn: 85, cueOut: 96.5 };   // round 12: the stamp stays until the truck pulls away (94)
 
 /* ---------------- ship and sea ---------------- */
 /** World px per t-unit that counts as full speed for the wake. */
@@ -169,8 +169,10 @@ export const CARDS = {
 export const SKY = { pass: [116, 124, 132] as const, haze: 0.38, drift: [128, 160] as const };
 
 /* ---------------- round 10: pacing helpers ---------------- */
-/** Soft scroll stops (story time): where a fast flick comes to rest. One per stage card, plus the arrival. */
-export const STOPS = [6, 30, 70, 102, 140, 158];
+/** Soft scroll stops (story time): where a step (or a fast flick) comes to rest, one per stage card. Round 12: 03 once
+ *  the scanner has stamped the box (the cue is up, SCAN), 04 once the gate's barrier is up (barrier 106.5..110.5), 05 with
+ *  the truck at the factory dock (it parks at 154): the arrival, so no separate last stop. */
+export const STOPS = [6, 30, 88, 111, 156];
 /** Autoplay ("Play the journey"): story units per second, and the pause at each stop. */
 export const PLAY = { rate: 5, hold: 1.3 };
 /** Fly-past: crossing the whole journey faster than this (s) offers the replay pill. */

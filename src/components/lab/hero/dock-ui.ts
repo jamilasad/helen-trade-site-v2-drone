@@ -189,7 +189,7 @@ export function initTouchdown(root: HTMLElement) {
   if (!coast) loadNear('/images/lab/hero/map-near.json', MAP.mpp).then((n) => { near = n; dock.redraw(); }).catch(() => {});
   if (!coast && root.dataset.ending === 'photo') land = landingPhoto(MAP, 3, { day: '/images/lab/hero/land-photo.webp', night: '/images/lab/hero/land-photo-n.webp' }, () => dock.redraw());
   // one push (wheel, swipe or key) flies the whole descent, slowly; back up, faster
-  glide(root, { land: 0.86, down: 8.5, up: 4.5 });
+  glide(root, { land: 0.86, down: 6.8, up: 3.6 });                // round 12: 20% quicker (was 8.5 s and 4.5 s)
 }
 
 /* ---------- 8 Survey ---------- */

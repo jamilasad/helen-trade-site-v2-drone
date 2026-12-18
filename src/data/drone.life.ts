@@ -73,15 +73,15 @@ export const ACTORS: Actor[] = [
   { sprite: 'pickup', len: 54, shadow: [2, 3], hgt: 1, keys: [[0, 2603, 915, 90]] },
   { sprite: 'patrol', len: 46, shadow: [2, 3], hgt: 1, keys: [[0, 3680, 622, -90]] },
 
-  /* ---- the road: oncoming traffic, westbound lane ---- */
-  { sprite: 'bus', lights: true, len: 120, shadow: [3, 4], hgt: 1.8, drive: { tp: 121, v: 150, y: W_LANE, rot: 180 }, show: [112, 132] },
-  { sprite: 'cng-a', lights: true, len: 27, shadow: [2, 2], hgt: 1, drive: { tp: 126, v: 95, y: W_LANE + 2, rot: 180 }, show: [116, 140] },
-  { sprite: 'van-blue', lights: true, len: 90, shadow: [3, 3], hgt: 1.6, drive: { tp: 131, v: 140, y: W_LANE, rot: 180 }, show: [121, 142] },
-  { sprite: 'sedan', lights: true, len: 46, shadow: [2, 2], hgt: 0.8, drive: { tp: 135, v: 170, y: W_LANE, rot: 180 }, show: [126, 146] },
-  { sprite: 'truck-red', lights: true, len: 125, shadow: [3, 3], hgt: 1.8, drive: { tp: 140, v: 130, y: W_LANE, rot: 180 }, show: [130, 152] },
-  { sprite: 'suv', lights: true, len: 48, shadow: [2, 2], hgt: 0.9, drive: { tp: 145, v: 160, y: W_LANE, rot: 180 }, show: [134, 160] },
-  { sprite: 'cng-b', lights: true, len: 27, shadow: [2, 2], hgt: 1, drive: { tp: 149, v: 90, y: W_LANE + 2, rot: 180 }, show: [138, 160] },
-  { sprite: 'van-green', lights: true, len: 90, shadow: [3, 3], hgt: 1.6, drive: { tp: 154, v: 140, y: W_LANE, rot: 180 }, show: [143, 160] },
+  /* ---- the road: oncoming traffic, westbound lane ----
+     Round 12: it drives with the story (t), so it stands still whenever the page does: every vehicle has passed and is
+     out of the frame before the truck reaches the factory (the stop at t 156), and none is in view at the gate (111). */
+  { sprite: 'bus', lights: true, len: 120, shadow: [3, 4], hgt: 1.8, drive: { tp: 121, v: 150, y: W_LANE, rot: 180 }, show: [112, 134] },
+  { sprite: 'cng-a', lights: true, len: 27, shadow: [2, 2], hgt: 1, drive: { tp: 124, v: 95, y: W_LANE + 2, rot: 180 }, show: [116, 138] },
+  { sprite: 'van-blue', lights: true, len: 90, shadow: [3, 3], hgt: 1.6, drive: { tp: 128, v: 140, y: W_LANE, rot: 180 }, show: [119, 142] },
+  { sprite: 'sedan', lights: true, len: 46, shadow: [2, 2], hgt: 0.8, drive: { tp: 132, v: 170, y: W_LANE, rot: 180 }, show: [123, 146] },
+  { sprite: 'truck-red', lights: true, len: 125, shadow: [3, 3], hgt: 1.8, drive: { tp: 136, v: 130, y: W_LANE, rot: 180 }, show: [127, 150] },
+  { sprite: 'suv', lights: true, len: 48, shadow: [2, 2], hgt: 0.9, drive: { tp: 140, v: 160, y: W_LANE, rot: 180 }, show: [131, 154] },
 
   /* ---- the factory: parked cars, the dock ---- */
   { sprite: 'sedan-b', len: 46, shadow: [2, 2], hgt: 0.8, keys: [[0, 6905, 658, -90]] },

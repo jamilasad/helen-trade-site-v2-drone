@@ -25,6 +25,9 @@ export const LANE_Y = 513;
 export const DRIVE = 1400;                                     // world px from the dock to where the services road takes over
 export const X_END = DOCK_X + DRIVE;
 export const STRIP = { src: '/images/svc-road.webp', base: '/images/svc-road', w: 1520, h: 1024 };   // country road, seamless along x, rows = world y
+/** Round 12: how far the services road has driven on its own (road units), on top of the scroll's distance: it keeps
+ *  rolling while the page rests. Written by svcroad.ts, read by the stations scene's copy of the road (lab/stations/road.ts). */
+export const roadIdle = { d: 0 };
 export const ROAD_START = 7520;                                // first copy, feathered over the end of the map's last tile
 export const ROAD_COPIES = 4;
 export const STRIP_LEFT = -2400;                               // the services strip's left edge (road units), see Services.astro
