@@ -242,7 +242,9 @@ export function initDock(root: HTMLElement, opts: DockOpts) {
   const litNow = () => (hasNight && document.documentElement.dataset.theme === 'dark' ? 'night' : 'day');
   let lit = litNow();
   const night = () => lit === 'night';
-  const srcOf = (L: Layer) => (night() && L.night) || L.src;
+  /* round 19 (speed): the pictures that also come as AVIF (scripts/lab_avif.py), where the browser took the first photograph as one */
+  const best = (src: string) => (/\.avif(\?|$)/.test(photo.currentSrc) ? src.replace(/(coast-l\d\w*-1536|\/ship-1416|wake-1024|spr-clouds)\.webp$/, '$1.avif') : src);
+  const srcOf = (L: Layer) => best((night() && L.night) || L.src);
   const nspr: { ship?: HTMLCanvasElement; clouds?: HTMLCanvasElement } = {};
 
   let W = 0, H = 0, dpr = 1, phone = false;
@@ -524,11 +526,11 @@ export function initDock(root: HTMLElement, opts: DockOpts) {
     cloudSh.decode().then(redraw).catch(() => {});
     if (sea && !endStill) {
       if (!st.art) {
-        spr.ship = load('/images/drone/ship-1416.webp');
+        spr.ship = load(best('/images/drone/ship-1416.webp'));
         spr.shipSh = load('/images/drone/ship-sh.webp');
-        spr.wake = load('/images/lab/wake-1024.webp');
+        spr.wake = load(best('/images/lab/wake-1024.webp'));
       }
-      spr.clouds = load(st.art?.clouds ?? '/images/drone/spr-clouds.webp');
+      spr.clouds = load(st.art?.clouds ?? best('/images/drone/spr-clouds.webp'));
       Object.values(spr).forEach((im) => im.decode().then(redraw).catch(() => {}));
     }
   });

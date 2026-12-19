@@ -11,6 +11,7 @@
   Transform and opacity only, plus RouteMap's outline dash offsets.
 */
 import SP from '../../data/drone.sprites.json';
+import { backAvif } from '../near';
 import { roadFrame } from '../handoff';
 
 type XY = [number, number];
@@ -80,7 +81,7 @@ export function initClimbMap() {
   const sheet = SP.sheets.clouds, items = SP.items as unknown as Record<string, It>;
   const clouds = DECK.map((d) => {
     const e = document.createElement('i');
-    e.style.backgroundImage = `url(/images/drone/spr-clouds${phone0 ? '-m' : ''}.webp)`;
+    backAvif(e, `/images/drone/spr-clouds${phone0 ? '-m' : ''}.webp`);
     cloudBox.appendChild(e);
     return { d, e, it: items[d.id], size: '' };
   });

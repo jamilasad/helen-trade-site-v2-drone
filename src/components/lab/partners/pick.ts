@@ -14,7 +14,7 @@
 export type Yard = 'old' | 'new' | '2';
 export interface Pick { yard: Yard; asked: boolean; mbps: number | null; from: 'browser' | 'measured' | 'last visit' | 'unknown'; seconds: number | null; limit: number; weak: boolean; kb: number }
 
-const DOWNLOAD = { wide: 875, phone: 545 }, WAIT = 2.5, WAIT_WEAK = 4, KEY = 'helen-mbps';
+const DOWNLOAD = { wide: 805, phone: 475 }, WAIT = 2.5, WAIT_WEAK = 4, KEY = 'helen-mbps';
 
 /** Megabits a second over the files this page has fetched so far; null until there is enough to go by. */
 const measured = () => {

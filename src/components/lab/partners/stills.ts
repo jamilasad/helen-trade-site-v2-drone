@@ -1,5 +1,5 @@
 import { dprFor, onLowFps } from '../../../scripts/dpr';
-import { near as whenNear, calm, fileBitmap } from '../../../scripts/near';
+import { near as whenNear, calm, breathe, picture } from '../../../scripts/near';
 import { addStops, JUMP } from '../../../scripts/steps';
 import { drift } from '../../../scripts/hold';
 import YARD from './yard-stills.json';
@@ -110,11 +110,19 @@ if (root && canvas && gl) {
     uniform sampler2D uT0, uT1, uT2, uS; uniform mat4 uH[3]; uniform vec3 uC[3], uE, uW, uPx, uAir, uFog; uniform float uDim, uNight, uFd, uKind, uFade;
     uniform sampler2D uLx; uniform vec4 uLB, uDL;
     varying vec3 vP, vF, vH0, vH1, vH2; varying vec3 vU; varying float vSky;
-    const vec3 LU = vec3(.299, .587, .114), HAZE = vec3(.07, .085, .12);
+    const vec3 LU = vec3(.299, .587, .114), HAZE = vec3(.21, .172, .158);              // the port's own light in the night haze
     // night, as the 3D yard: the moon (a navy ambient), the lamps' pools (a map over the ground) and the drone's own light
     vec3 lamps() {
       vec2 d = (vP.xz - uDL.xy) * uDL.z;
-      return vec3(.045, .06, .105) + texture2D(uLx, (vP.xz - uLB.xy) * uLB.zw).rgb * mix(1.7, .71, smoothstep(-430., -560., vP.y)) + uDL.w * exp(-dot(d, d)) * vec3(.9, .94, 1.);
+      return vec3(.045, .06, .105) + texture2D(uLx, (vP.xz - uLB.xy) * uLB.zw).rgb * mix(1.7, .71, smoothstep(-430., -560., vP.y)) + uDL.w * exp(-dot(d, d)) * vec3(.9, .94, 1.)
+        + smoothstep(600., 3600., distance(vP, uE)) * uFd * 2380. * vec3(.8, .64, .46);                  // the far end of the aisle, under its own floodlights
+    }
+    vec3 air(vec3 c) { return mix(c, HAZE, min(.6, 1. - exp(-distance(vP, uE) * uFd))); }                  // never all haze: the distance stays in sight
+    // the night sky: the photograph's, dark, with the port's glow on the horizon and the cranes in front of it
+    vec3 nightSky(vec3 c) {
+      float l = dot(c, LU), up = max(-normalize(vP).y, 0.);
+      float bare = smoothstep(.45, .78, l);                                             // 1: open sky; 0: something standing before it
+      return (vec3(.052, .07, .12) + vec3(.56, .37, .21) * exp(-up * 7.5)) * mix(.16, 1.08, bare) + c * vec3(.5, .39, .27) * (1. - bare) * smoothstep(.06, .03, up);
     }
     vec3 dusk(vec3 c) { float g = dot(c, LU); return mix(vec3(g), c, .85) * vec3(.95, 1., 1.08); }    // the photographs' sunset, taken back a little
     float weight(vec3 h, float f, float d, float w, float px) {
@@ -132,12 +140,12 @@ if (root && canvas && gl) {
       return c;
     }
     void main() {
-      if (uKind > 2.5 && uKind < 5.5) {
-        if (uKind < 3.5) { gl_FragColor = vec4(mix(vec3(.3, .31, .33) * lamps(), HAZE, min(.94, 1. - exp(-distance(vP, uE) * uFd))) * uDim, 1.); return; }
-        float cool = step(1.5, vU.x), a; vec2 t = vec2(vU.x - 2. * cool, vU.y);
-        if (uKind < 4.5) { float r = length(t - .5) * 2.; a = r >= 1. ? 0. : pow(1. - r, 3.) * .75 + .5 * smoothstep(.2, .05, r); }                     // a lamp's glow
+      if (uKind > 2.5 && (uKind < 5.5 || uKind > 6.5)) {
+        if (uKind < 3.5) { gl_FragColor = vec4(air(vec3(.3, .31, .33) * lamps()) * uDim, 1.); return; }
+        float id = floor(vU.x * .5 + .001), cool = step(.5, id), a; vec2 t = vec2(vU.x - 2. * id, vU.y);
+        if (uKind < 4.5 || uKind > 6.5) { float r = length(t - .5) * 2.; a = r >= 1. ? 0. : pow(1. - r, 3.) * .75 + .5 * smoothstep(.2, .05, r); }                     // a lamp's glow
         else { float y = abs(t.y - .5) * 2., s = mix(.1, .88, t.x); a = .62 * pow(1. - t.x, 1.7) * smoothstep(s, s * .35, y) * smoothstep(0., .05, t.x); }   // a headlight's cone
-        a = min(a, 1.) * uDim; gl_FragColor = vec4(mix(vec3(1., .88, .68), vec3(.92, .96, 1.), cool) * a, a); return;
+        a = min(a, 1.) * uDim * (uKind > 6.5 ? uFade : 1.); gl_FragColor = vec4((id > 1.5 ? vec3(1., .26, .16) : mix(vec3(1., .88, .68), vec3(.92, .96, 1.), cool)) * a, a); return;
       }
       vec3 w = vec3(weight(vH0, vF.x, distance(vP, uC[0]), uW.x, uPx.x), weight(vH1, vF.y, distance(vP, uC[1]), uW.y, uPx.y), weight(vH2, vF.z, distance(vP, uC[2]), uW.z, uPx.z));
       float s = w.x + w.y + w.z, fog = vSky > .5 ? 1. : 1. - exp(-distance(vP, uE) * uFd);
@@ -159,13 +167,13 @@ if (root && canvas && gl) {
         a = m.a * uFade * .97;
         vec3 ink = mix(m.rgb * k, uFog * m.a, 1. - exp(-distance(vP, uE) * .00032));
         if (uNight > .5) {
-          ink = mix(m.rgb * k * (lamps() + (uKind > 1.5 ? vec3(0.) : own)), HAZE * m.a, min(.94, fog));
+          ink = mix(m.rgb * k * (lamps() + (uKind > 1.5 ? vec3(0.) : own)), HAZE * m.a, min(.6, fog));
           gl_FragColor = vec4(ink * uFade * .97, a); return;
         }
         c = ink * uFade * .97 + c * (1. - a) * vU.z * vec3(.34, .25, .12) * uFade;       // the box beside the drone, warmly lit
         gl_FragColor = vec4(c, a); return;
       }
-      if (uNight > .5) c = vSky > .5 ? mix(vec3(dot(c, LU)), c, .2) * vec3(.085, .105, .15) : mix(dusk(c) * lamps(), HAZE, min(.94, 1. - exp(-distance(vP, uE) * uFd)));
+      if (uNight > .5) c = vSky > .5 ? nightSky(c) : air(dusk(c) * lamps());
       gl_FragColor = vec4(c * uDim, 1.);
     }`;
   const sh = (t: number, src: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, src); gl.compileShader(o); return o; };
@@ -190,10 +198,32 @@ if (root && canvas && gl) {
     for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE);
     for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR);
   };
+  /* night: the lights on the cranes and masts in the photographs' distance, each photograph's own (it fades with it): put far
+     out along the line from its camera through that point of the picture */
+  const farAt: Record<string, [number, number]> = {};
+  const farLights = () => {
+    for (const [f, [c1, c2, mast, close]] of Object.entries(LIGHTS.far as Record<string, (number[] | null)[]>)) {
+      const p = PHOTOS[f], T = turn(p), D = 20000, first = verts.length / 9;
+      const at = (u: number, v: number, px: number, kind: number) => {                   // kind 0 warm, 1 white, 2 red; px: its size in the picture
+        const x = ((u - 0.5) * p.w) / p.P, y = ((v - 0.5) * p.h) / p.P, g = (px * D) / p.P;
+        const X = p.x + D * (T[0] * x + T[1] * y - T[2]), Y = p.y + D * (T[4] * x + T[5] * y - T[6]), Z = p.z + D * (T[8] * x + T[9] * y - T[10]);
+        face([X, Y - g, Z + g], [0, 0, -2 * g], [0, 2 * g, 0], [1, 0, 0], [kind * 2, 0, kind * 2 + 1, 1]);
+      };
+      for (const c of [c1!, c2!]) {
+        const [u, v, u0, u1, vb] = c;
+        at(u, v, 9, 2); at(u1, vb, 6, 2);                                                // red on its top and the tip of its boom
+        for (const t of [0.05, 0.42, 0.76]) at(lerp(u0, u1, t), vb + 0.002, t === 0.42 ? 17 : 10, 1);   // white along the boom
+        at(u - 0.2 * (u1 - u0), lerp(vb, 0.448, 0.45), 13, 0); at(u + 0.12 * (u1 - u0), lerp(vb, 0.448, 0.5), 11, 0);
+      }
+      at(mast![0], mast![1], 20, 0); if (close) at(close[0], close[1], 34, 0);
+      farAt[f] = [first, verts.length / 9 - first];
+    }
+  };
   const startGl = () => {
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn('yard:', gl.getProgramInfoLog(pr)); return; }
     ok = true; gl.useProgram(pr);
     for (const n of ['uM', 'uI', 'uH', 'uC', 'uGl', 'uT0', 'uT1', 'uT2', 'uS', 'uE', 'uW', 'uPx', 'uAir', 'uFog', 'uDim', 'uNight', 'uFd', 'uKind', 'uFade', 'uLx', 'uLB', 'uDL']) u[n] = gl.getUniformLocation(pr, n);
+    farLights();
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
     (['aP', 'aN', 'aU'] as const).forEach((n, i) => { const l = gl.getAttribLocation(pr, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 36, i * 12); });
     gl.uniform1i(u.uT0, 0); gl.uniform1i(u.uT1, 1); gl.uniform1i(u.uT2, 2); gl.uniform1i(u.uS, 3); gl.uniform1i(u.uLx, 5); gl.uniform4f(u.uLB, LX0, LZ0, 1 / (LX1 - LX0), 1 / (LZ1 - LZ0));
@@ -239,11 +269,14 @@ if (root && canvas && gl) {
     return t;
   };
   const dir = '/images/lab/yard-stills/';
-  const img = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; });
-  const photo = async (name: string) => {
-    const im = await img(`${dir}${name}.avif`).catch(() => img(`${dir}${name}.webp`));
-    return (await fileBitmap(im)) ?? im;
-  };
+  const photo = (name: string, premultiply = false) => picture([`${dir}${name}.avif`, `${dir}${name}.webp`], { premultiply });
+  /* round 19 (speed): the first photograph, the floor and the names are all the yard needs to begin. The others wait for the first
+     scroll, touch or key: the hero's flight leaves them time, and who only reads the first screen doesn't download them */
+  const moved = new Promise<void>((ok) => {
+    if (scrollY > 0) { ok(); return; }
+    const on = ['scroll', 'touchstart', 'keydown', 'wheel'] as const, go = () => { on.forEach((e) => removeEventListener(e, go)); ok(); };
+    on.forEach((e) => addEventListener(e, go, { passive: true }));
+  });
   const ORDER = ['a', 'b', 'm', 'c', 'g', 'd', 'e', 'f'] as const, AIR = 'gdef';
   type K6 = (typeof ORDER)[number];
   const fileOf = (k: K6) => (tall ? (!AIR.includes(k) ? `p${k}` : sw < 700 ? `${k}s` : k) : k);
@@ -259,8 +292,9 @@ if (root && canvas && gl) {
       if (mine !== round) return;
       texs.set(k, { t: upload(src, false), m: photoM(p), p });
       if ('close' in src) src.close();
+      if (ready) { await breathe(); warm([SEQ.find(([v]) => v === k)?.[1] ?? 0.9]); }
     };
-    const small = async (f: string) => { const im = await img(`${dir}${f}.webp`); const bm = await fileBitmap(im, { premultiply: true }); return bm ? { s: bm as TexImageSource, pre: false } : { s: im as TexImageSource, pre: true }; };
+    const small = async (f: string) => { const s = await photo(f, true); return { s: s as TexImageSource, pre: !('close' in s) }; };
     const up = (v: { s: TexImageSource; pre: boolean }) => {
       // (a bitmap comes premultiplied already: the unpack flag is for elements only)
       const t = gl.createTexture()!;
@@ -276,7 +310,8 @@ if (root && canvas && gl) {
     await put('a');
     if (mine !== round) return;
     marksT ??= up(await marks); roadT ??= up(await road);
-    ready = true; root.classList.add('is-ready'); calmStill?.(600); calmStill = null; readScroll(); q = qT; kick();
+    warm([0.435, 0.2]); ready = true; root.classList.add('is-ready'); calmStill?.(600); calmStill = null; readScroll(); q = qT; kick();
+    await moved;
     for (const k of ORDER.slice(1)) { if (mine !== round) return; await put(k).catch(() => { lost.add(k); }); kick(); }
   };
 
@@ -375,6 +410,14 @@ if (root && canvas && gl) {
     return { x: curve(q, (o) => o.x), y: PLANE - (P * ZM * kAir) / Math.exp(curve(q, (o) => Math.log(o.s))), z: curve(q, (o) => o.z), pitch: 90, yaw: 0, roll: 0, zoom: ZM * kAir };
   };
 
+  /* round 19 (speed): a picture drawn for one pixel only, so the graphics chip has every shader state and photograph in hand
+     before the flight needs them (the first real use of each used to fall inside the flight) */
+  const warm = (qs: number[]) => {
+    gl.enable(gl.SCISSOR_TEST); gl.scissor(0, 0, 1, 1);
+    for (const v of qs) render(camAt(v), v, 0);
+    gl.disable(gl.SCISSOR_TEST);
+    drawn = -1; kick();
+  };
   const render = (c: Cam, q: number, dim: number) => {
     const T = turn(c), near = c.pitch > 60 ? 120 : 20, pj = persp(P * (c.zoom ?? 1), sw, sh2, near, 60000);
     MVP = mul(pj, mul(T, tr(-c.x, -c.y, -c.z)));
@@ -416,6 +459,7 @@ if (root && canvas && gl) {
     }
     if (night) {                                                                         // the lamps themselves, and the headlights
       gl.enable(gl.BLEND); gl.depthMask(false);
+      if (c.pitch < 40) { gl.uniform1f(u.uKind, 7); for (const [, w, k] of on) { const r = farAt[fileOf(k)]; if (r) { gl.uniform1f(u.uFade, w); gl.drawArrays(gl.TRIANGLES, r[0], r[1]); } } }
       gl.uniform1f(u.uKind, 4); gl.drawArrays(gl.TRIANGLES, N2, N3 - N2); gl.uniform1f(u.uKind, 5); gl.drawArrays(gl.TRIANGLES, N3, N4 - N3);
       gl.depthMask(true);
     }
@@ -493,7 +537,7 @@ if (root && canvas && gl) {
     return a > 0.15 ? [nx, ny, tg.nw, tg.nh] : null;
   };
 
-  let q = 0, qT = 0, o = 0, raf = 0, lastTxt = '', inView = false;
+  let q = 0, qT = 0, o = 0, raf = 0, on = 0, drawn = -1, lastTxt = '', inView = false;
   const label = (qq: number) => {
     if (qq < Q.glide[0]) return 'Block H · Chattogram · scroll to walk the yard';
     if (qq < Q.rise[0] + 0.02) return 'Block H · Chattogram · the partners’ aisle';
@@ -503,9 +547,12 @@ if (root && canvas && gl) {
   };
   const frame = () => {
     raf = 0;
-    q += (qT - q) * 0.14;
+    // (round 19: 0.14 of the way each 60th of a second, by the clock: a phone drawing 10 a second fell a second behind the page)
+    const now = performance.now(), dt = on ? Math.min(250, now - on) : 1000 / 60;
+    on = now;
+    q += (qT - q) * (1 - Math.exp(-dt * 0.00905));
     if (Math.abs(qT - q) < 0.00002) q = qT;                                             // a tenth of a px of scroll (at 2 px, starts went in steps and stops ended with a snap)
-    hv = performance.now() / 1000;
+    hv = now / 1000;
     const c = camAt(q);
     // the partners: lit as the drone passes them in the aisle
     const gA = smooth(span(q, Q.glide[0], Q.glide[0] + 0.025)) * (1 - smooth(span(q, Q.rise[0], Q.rise[0] + 0.03)));
@@ -516,7 +563,8 @@ if (root && canvas && gl) {
       glow[s.i] = f;
       if (f > (best[String(s.side)]?.[1] ?? 0)) best[String(s.side)] = [s, f];
     }
-    if (ready) render(c, q, 0.45 * smooth(span(q, Q.drift + 0.01, Q.focus - 0.01)));
+    // (round 19: at the flight's end the picture stands still while it fades over the ship: drawn once, then only shown)
+    if (ready && !(q >= Q.end && drawn >= Q.end)) { render(c, q, 0.45 * smooth(span(q, Q.drift + 0.01, Q.focus - 0.01))); drawn = q; }
     const tagIn = smooth(span(q, 0.05, 0.075));                                         // once the heading has gone
     const r0 = tagOn(tags[0], best['1']?.[0] ?? null, (best['1']?.[1] ?? 0) * tagIn);
     tagOn(tags[1], best['-1']?.[0] ?? null, (best['-1']?.[1] ?? 0) * tagIn, r0);
@@ -558,12 +606,13 @@ if (root && canvas && gl) {
       el.style.opacity = a.toFixed(3);
     });
     // fade only once the drone is over the boxes (a fast scroll can outrun the easing)
-    stage.style.opacity = (1 - smooth(o) * smooth((q - 0.93) / 0.03)).toFixed(3);
+    const left = 1 - smooth(o) * smooth((q - 0.93) / 0.03);
+    stage.style.opacity = left.toFixed(3); stage.style.visibility = left < 0.002 ? 'hidden' : '';
     root.classList.toggle('is-out', o > 0.02);
     const t = label(q);
     if (t !== lastTxt) { lastTxt = t; read.textContent = t; }
     // in the aisle the drone hovers: keep drawing while it is on screen
-    if (q !== qT || (inView && q < Q.rise[0])) raf = requestAnimationFrame(frame);
+    if (q !== qT || (inView && q < Q.rise[0])) raf = requestAnimationFrame(frame); else on = 0;
   };
   const readScroll = () => {
     const past = (parseFloat(getComputedStyle(stage).top) || 0) - track.getBoundingClientRect().top, len = LEN * innerHeight;
@@ -580,7 +629,7 @@ if (root && canvas && gl) {
   addStops('partners', stopsAt, { el: root, ready: has(ORDER.join('')), stages: () => [stage], glow: () => (q > Q.top - 0.02 ? glowEl : q < 0.05 ? head.querySelector<HTMLElement>('h2') : null) });
   const snap = () => { readScroll(); q = qT; kick(); };
   addEventListener(JUMP, () => { if (inView) snap(); });
-  const kick = () => { if (!inView) return; readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
+  const kick = (still = false) => { if (!still) drawn = -1; if (!inView) return; readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
 
   root.classList.add('is-gl', 'is-live');
   new MutationObserver(() => { const n = html.dataset.theme === 'dark'; if (n !== night) { night = n; if (su) dress(); kick(); } }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
@@ -592,7 +641,7 @@ if (root && canvas && gl) {
   const slowNet = !!nc?.saveData || /2g/.test(nc?.effectiveType ?? '');
   const loaded = new Promise<void>((done) => { if (document.readyState === 'complete') done(); else addEventListener('load', () => done(), { once: true }); });
   (slowNet ? whenNear(track, 1) : Promise.race([whenNear(track, 1), whenNear(track, 4).then(() => loaded)])).then(getAll).catch(() => {});
-  addEventListener('scroll', kick, { passive: true });
+  addEventListener('scroll', () => kick(true), { passive: true });
   let rt = 0;
   addEventListener('resize', () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { measure(); kick(); }); });
   onLowFps(() => { measure(); kick(); });

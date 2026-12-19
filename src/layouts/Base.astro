@@ -152,7 +152,7 @@ const fullTitle = title.includes('Helen Trade') ? title : `${title} · Helen Tra
       try { forced = sessionStorage.getItem('helen-lite'); } catch {}
       const pc = innerWidth >= 900 && !matchMedia('(pointer: coarse)').matches;
       if (document.documentElement.classList.contains('motion') && forced !== '0') {
-        let moved = -1e9, prev = 0, spent = 0;
+        let moved = -1e9, prev = 0, spent = 0, later = false;
         const gaps: number[] = [];
         const onMove = () => { moved = performance.now(); };
         addEventListener('scroll', onMove, { passive: true });
@@ -166,10 +166,16 @@ const fullTitle = title.includes('Helen Trade') ? title : `${title} · Helen Tra
           (window as unknown as { __frames?: object }).__frames = { p75, dropped };
           if (p75 > 40 || dropped > 0.2) {
             document.documentElement.classList.add('lowfps');
-            if (!pc) try { sessionStorage.setItem('helen-lite', '1'); } catch {}
+            if (!pc && !later) try { sessionStorage.setItem('helen-lite', '1'); } catch {}
             dispatchEvent(new Event('helen-lowfps'));
             dispatchEvent(new Event('resize'));
+            return;
           }
+          // round 19 (a Redmi Note 13: the first scenes ran well, the ship's did not): it goes on watching, stretch by
+          // stretch, for as long as the page keeps up. A later stretch only lightens this page: the next ones stay whole
+          later = true; gaps.length = 0; spent = 0;
+          addEventListener('scroll', onMove, { passive: true });
+          requestAnimationFrame(watch);
         };
         if (!pc) requestAnimationFrame(watch);
         else {

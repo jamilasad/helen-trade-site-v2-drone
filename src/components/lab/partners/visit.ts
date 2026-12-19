@@ -732,10 +732,10 @@ varying vec2 vt;varying vec4 vc;varying float vd;varying vec3 vw;uniform sampler
 uniform float nt;uniform vec4 LB;uniform vec4 DL;uniform float pe;uniform mat3 GA;uniform float GC;uniform mat3 GH;
 void main(){vec4 x=texture2D(s,vt);if(x.a<cut)discard;vec3 c=x.rgb*vc.rgb;c=mix(vec3(dot(c,vec3(.299,.587,.114))),c,sat);
 if(nt>0.){vec3 Lm=texture2D(lx,(vw.xz-LB.xy)*LB.zw).rgb*mix(1.,.42,smoothstep(-430.,-560.,vw.y));vec2 dd=(vw.xz-DL.xy)*DL.z;
-vec3 lit=vec3(.045,.06,.105)+Lm*1.7+DL.w*exp(-dot(dd,dd))*vec3(.9,.94,1.)+pe*vec3(1.,.86,.62);c=mix(c,c*lit,nt);}
+vec3 lit=vec3(.045,.06,.105)+Lm*1.7+DL.w*exp(-dot(dd,dd))*vec3(.9,.94,1.)+pe*vec3(1.,.86,.62)+smoothstep(600.,3600.,vd)*fd*2380.*vec3(.62,.5,.36);c=mix(c,c*lit,nt);}
 c=c*lum*(1.+.42*e)+e*vec3(.14,.09,.03);
 c=clamp(GA*c,0.,1.);c=clamp((c-.5)*GC+.5,0.,1.);c=GH*c;
-float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`;
+float f=clamp(1.-exp(-vd*fd),0.,mix(.94,.62,step(.001,nt)));gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`;
   const sh = (type: number, src: string) => { const s = gl.createShader(type)!; gl.shaderSource(s, src); gl.compileShader(s); return s; };
   const prog = gl.createProgram()!;
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog);
@@ -828,7 +828,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
   let P = 900, sw = 1, sh2 = 1, dpr = 1, fog: [number, number, number] = [0.9, 0.78, 0.68], ready = false, painted = false;   // painted: the partners' boxes too
   // night: the haze as the night sky has it at the waterline; the drone's light (x, z, strength); the grades
   let fogN: [number, number, number] = [0.07, 0.085, 0.12], droneL: [number, number, number] = [0, 0, 0];
-  const NIGHT_SKY = 'brightness(0.22) saturate(0.45) hue-rotate(190deg)';             // = the .vz__sky rule (CSS)
+  const NIGHT_SKY = 'brightness(0.36) saturate(0.5) hue-rotate(-14deg)';             // = the .vz__sky rule (CSS)
   const html = document.documentElement;
   let night = html.dataset.theme === 'dark', lastGrade: Grade | null = null;
   // the products' boxes: each one's grade (its tile's roof on the page) and, at night, how far into the drone's light
@@ -1096,7 +1096,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     return a > 0.15 ? [nx, ny, tg.nw, tg.nh] : null;
   };
 
-  let q = 0, qT = 0, o = 0, raf = 0, lastTxt = '', inView = false;
+  let q = 0, qT = 0, o = 0, raf = 0, on = 0, drawn = -1, lastTxt = '', inView = false;
   const label = (qq: number) => {
     if (qq < Q.glide[0]) return 'Block H · Chattogram · scroll to walk the yard';
     if (qq < Q.rise[0] + 0.02) return 'Block H · Chattogram · the partners’ aisle';
@@ -1107,9 +1107,12 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
   const frame = () => {
     raf = 0;
     if (!motion) { droneL = [still.x - 440, still.z, 0.5]; render(still); return; }
-    q += (qT - q) * 0.14;
+    // (round 19: 0.14 of the way each 60th of a second, by the clock: a phone drawing 10 a second fell a second behind the page)
+    const now = performance.now(), dt = on ? Math.min(250, now - on) : 1000 / 60;
+    on = now;
+    q += (qT - q) * (1 - Math.exp(-dt * 0.00905));
     if (Math.abs(qT - q) < 0.00002) q = qT;                                             // a tenth of a px of scroll (at 2 px, starts went in steps and stops ended with a snap)
-    hv = performance.now() / 1000;
+    hv = now / 1000;
     const c = camAt(q), mx = mixAt(q);
     pLit = smooth(span(q, Q.focus, Q.end - 0.02)); pClean = smooth(span(q, Q.drift + 0.02, Q.focus + 0.08));
     // the partners: lit as the drone passes them in the aisle; all of them, softly, from the air
@@ -1124,7 +1127,8 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     aisle = 0.15 * gA;
     droneL = [c.x - 440, c.z, 0.5 * (1 - smooth(span(q, Q.rise[0], Q.rise[0] + 0.08)))];
     if (q > 0.6 && performance.now() - suRead > 300) readSu();
-    render(c, mx);
+    // (round 19: at the flight's end the picture stands still while it fades over the ship: drawn once, then only shown)
+    if (!(q >= Q.end && drawn >= Q.end)) { render(c, mx); drawn = q; }
     const tagIn = smooth(span(q, 0.05, 0.075));                                         // once the heading has gone
     const r0 = tagOn(tags[0], best['1']?.[0] ?? null, (best['1']?.[1] ?? 0) * tagIn);
     tagOn(tags[1], best['-1']?.[0] ?? null, (best['-1']?.[1] ?? 0) * tagIn, r0);
@@ -1150,12 +1154,13 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     head.style.opacity = (1 - smooth((q - 0.02) / 0.06)).toFixed(3);
     head.style.visibility = q > 0.08 ? 'hidden' : '';
     // fade only once the drone is over the boxes (a fast scroll can outrun the easing)
-    stage.style.opacity = (1 - smooth(o) * smooth((q - 0.93) / 0.03)).toFixed(3);
+    const left = 1 - smooth(o) * smooth((q - 0.93) / 0.03);
+    stage.style.opacity = left.toFixed(3); stage.style.visibility = left < 0.002 ? 'hidden' : '';
     root.classList.toggle('is-out', o > 0.02);
     const t = label(q);
     if (t !== lastTxt) { lastTxt = t; read.textContent = t; }
     // in the aisle the drone hovers: keep drawing while it is on screen (not on a hidden tab: no frames come)
-    if (q !== qT || (inView && q < Q.rise[0])) raf = requestAnimationFrame(frame);
+    if (q !== qT || (inView && q < Q.rise[0])) raf = requestAnimationFrame(frame); else on = 0;
   };
   const readScroll = () => {
     const past = (parseFloat(getComputedStyle(stage).top) || 0) - track.getBoundingClientRect().top, len = LEN * innerHeight;
@@ -1176,7 +1181,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
   if (motion) addStops('partners', stopsAt, { el: root, ready: () => ready && painted, stages: () => [stage], glow: () => (q > Q.top - 0.02 ? glowEl : q < 0.05 ? head.querySelector<HTMLElement>('h2') : null) });
   addEventListener(JUMP, () => { if (motion && ready && inView) { readScroll(); q = qT; kick(); } });
   // asleep off screen (PERFORMANCE-options.md, B3): nothing is drawn until the track is in view again
-  const kick = () => { if (!inView) return; if (motion) readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
+  const kick = (still = false) => { if (!still) drawn = -1; if (!inView) return; if (motion) readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
 
   if (motion) root.classList.add('is-live');
   new MutationObserver(() => { const n = html.dataset.theme === 'dark'; if (n !== night) { night = n; readSu(); kick(); } }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
@@ -1200,7 +1205,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
   const first = root.querySelector<HTMLImageElement>('.vz__first'), calmFirst = motion && first ? drift(first, 1.035, 1.08, 6000) : null;
   early.then(buildTextures).then(() => { if (sky.complete) void fogIn(); ready = true; root.classList.add('is-ready'); calmFirst?.(600); if (motion) { readScroll(); q = qT; } kick(); });
   sky.addEventListener('load', () => { void calm(soon).then(fogIn); });   // (a pixel read: when still)
-  addEventListener('scroll', kick, { passive: true });
+  addEventListener('scroll', () => kick(true), { passive: true });
   let rt = 0;
   addEventListener('resize', () => { cancelAnimationFrame(rt); rt = requestAnimationFrame(() => { measure(); kick(); }); });
   // fonts and images moving the page: keep the hand-in honest (StowUnfold re-measures on resize)

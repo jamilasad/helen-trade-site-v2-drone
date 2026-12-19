@@ -38,10 +38,15 @@ const FS = `precision highp float;
 uniform sampler2D tex;uniform sampler2D wk;uniform vec4 Wb;uniform vec4 R;uniform vec3 C;uniform float T;uniform vec4 Hull;uniform vec4 Mot;uniform vec2 Px;uniform vec4 Ex;
 const float MPX=.12;                                   // metres per world px (the ship is about 150 m long)
 float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
-float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-  return mix(mix(h21(i),h21(i+vec2(1,0)),f.x),mix(h21(i+vec2(0,1)),h21(i+vec2(1,1)),f.x),f.y);}
+// round 19 (speed): the noise's corners come from a small table (unit 2) that the chip blends itself: one look-up instead of
+// four sums and three mixes, the same noise to the eye (NT px a side, repeating)
+uniform sampler2D nz;
+float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return texture2D(nz,(i+f+.5)/256.).r;}
 const mat2 RO=mat2(1.6,1.2,-1.2,1.6);                 // each octave turned and doubled: no grid-aligned streaks
-float fbm(vec2 p){float s=vn(p)*.5;p=RO*p+7.1;s+=vn(p)*.25;p=RO*p+3.3;s+=vn(p)*.125;p=RO*p+1.7;return s+vn(p)*.0625;}
+// and the four layers of it that foam, froth and cloud shadows are made of are added up once, at the start, into a second
+// table (unit 3, BAKE): another four look-ups less each time
+uniform sampler2D fb;
+float fbm(vec2 p){return texture2D(fb,p/32.).r;}
 // one wave with a sharpened crest (troughs broad, crests narrow, like trochoidal waves); x in metres
 void wv(vec2 x,vec2 d,float lam,float A,float sh,float ph,inout float h,inout vec2 g){
   float k=6.2832/lam,w=sqrt(9.81*k),th=k*dot(d,x)-w*T+ph;
@@ -227,6 +232,15 @@ void main(){
   gl_FragColor=vec4(col,1.);
 }`;
 
+/* round 19 (speed): fbm's table, 32 x 32 cells of the coarsest layer, each layer twice as fine and half as strong, repeating */
+const BAKE = `precision highp float;uniform float N;
+float h21(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+void main(){vec2 q=gl_FragCoord.xy/N;float s=0.,a=.5,m=32.;
+  for(int o=0;o<4;o++){vec2 p=q*m+vec2(.37,.61)*float(o),i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float k=float(o)*37.;
+    #define H(x,y) h21(mod(i+vec2(x,y),m)+k)
+    s+=a*mix(mix(H(0,0),H(1,0),f.x),mix(H(0,1),H(1,1),f.x),f.y);a*=.5;m*=2.;}
+  gl_FragColor=vec4(vec3(s),1.);}`;
+
 /* round 13 (speed): the shaders compile in the background. With KHR_parallel_shader_compile (Chrome, Edge, Firefox)
    the driver compiles on its own thread and we only look again once it says it is done; without it, compiling, linking
    and the plate's upload are still separate tasks with a breath between. It used to be one 120 ms task on a phone. */
@@ -248,26 +262,58 @@ export async function createLabSea(canvas: HTMLCanvasElement, plate: HTMLImageEl
   const vs = sh(gl.VERTEX_SHADER, VS);
   if (!par) await later();
   const fs = sh(gl.FRAGMENT_SHADER, FS);
-  const pr = gl.createProgram()!;
+  const pr = gl.createProgram()!, pb = gl.createProgram()!;
   gl.attachShader(pr, vs);
   gl.attachShader(pr, fs);
   if (!par) await later();
   gl.linkProgram(pr);
+  gl.attachShader(pb, vs);
+  gl.attachShader(pb, sh(gl.FRAGMENT_SHADER, BAKE));
+  gl.linkProgram(pb);
   if (par) {
     const t0 = performance.now();
-    while (!gl.getProgramParameter(pr, par.COMPLETION_STATUS_KHR) && performance.now() - t0 < 8000) await new Promise((ok) => setTimeout(ok, 32));
+    while (!(gl.getProgramParameter(pr, par.COMPLETION_STATUS_KHR) && gl.getProgramParameter(pb, par.COMPLETION_STATUS_KHR)) && performance.now() - t0 < 8000) await new Promise((ok) => setTimeout(ok, 32));
   } else await later();
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) {
+  if (!gl.getProgramParameter(pr, gl.LINK_STATUS) || !gl.getProgramParameter(pb, gl.LINK_STATUS)) {
     for (const s of [vs, fs]) if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.warn(gl.getShaderInfoLog(s));
     return null;
   }
-  gl.useProgram(pr);
   const buf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
-  const loc = gl.getAttribLocation(pr, 'p');
-  gl.enableVertexAttribArray(loc);
-  gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  const use = (q: WebGLProgram) => {
+    gl.useProgram(q);
+    const loc = gl.getAttribLocation(q, 'p');
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  };
+  // the noise tables (round 19): the corners, then the layers added up by the chip itself (BAKE)
+  const table = (unit: number, n: number, px: Uint8Array | null) => {
+    const t = gl.createTexture();
+    gl.activeTexture(gl.TEXTURE0 + unit);
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    const f = px ? gl.LUMINANCE : gl.RGBA;
+    gl.texImage2D(gl.TEXTURE_2D, 0, f, n, n, 0, f, gl.UNSIGNED_BYTE, px);
+    for (const k of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, k, gl.LINEAR);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.REPEAT);
+    return t;
+  };
+  const corners = new Uint8Array(256 * 256);
+  for (let i = 0, r = 1234567; i < corners.length; i++) { r = (Math.imul(r, 1103515245) + 12345) >>> 0; corners[i] = (r >>> 16) & 255; }
+  table(2, 256, corners);
+  const layers = table(3, 512, null), frame = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, frame);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, layers, 0);
+  gl.activeTexture(gl.TEXTURE4);                                 // (the target may not be bound where the shader reads)
+  use(pb);
+  gl.viewport(0, 0, 512, 512);
+  gl.uniform1f(gl.getUniformLocation(pb, 'N'), 512);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  gl.deleteFramebuffer(frame);
+  gl.deleteProgram(pb);
+  gl.activeTexture(gl.TEXTURE0);
+  use(pr);
   await later();                                                // (round 13: the plate's upload is a task of its own)
   // the plate on a power-of-two canvas: WebGL 1 can then mipmap it (its blur is the low-pass) and mirror-repeat it
   const tex = gl.createTexture();
@@ -297,6 +343,8 @@ export async function createLabSea(canvas: HTMLCanvasElement, plate: HTMLImageEl
   const uR = u('R'), uC = u('C'), uT = u('T'), uHull = u('Hull'), uMot = u('Mot'), uWb = u('Wb'), uEx = u('Ex');
   gl.uniform1i(u('tex'), 0);
   gl.uniform1i(u('wk'), 1);
+  gl.uniform1i(u('nz'), 2);
+  gl.uniform1i(u('fb'), 3);
   let hasWake = 0;
   gl.uniform2f(u('Px'), pw, ph);
   let lost = false, dpr = 1, cw = 1, ch = 1;

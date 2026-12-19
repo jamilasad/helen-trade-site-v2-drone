@@ -16,6 +16,7 @@
   Transform and opacity for the pictures; the window's clip-path and the screen-space strokes are rebuilt per frame.
 */
 import SP from '../../data/drone.sprites.json';
+import { backAvif } from '../near';
 
 type XY = [number, number];
 type Rect = { x: number; y: number; w: number; h: number };
@@ -110,7 +111,7 @@ export function initGrowMap() {
   const sheet = SP.sheets.clouds, items = SP.items as unknown as Record<string, It>;
   const clouds = SKY.map(([cx, cy, w, id, o]) => {
     const e = document.createElement('i');
-    e.style.backgroundImage = `url(/images/drone/spr-clouds${innerWidth < 700 ? '-m' : ''}.webp)`;
+    backAvif(e, `/images/drone/spr-clouds${innerWidth < 700 ? '-m' : ''}.webp`);
     e.style.opacity = String(o);
     cloudBox.appendChild(e);
     return { e, cx, cy, w, it: items[id] };

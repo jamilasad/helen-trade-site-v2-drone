@@ -306,9 +306,13 @@ main > .hull:last-child { --hull-b: 0px; }
   html.motion .dk__ticker { background: rgb(4 16 20 / 0.82) !important; }
   html.motion .dk__alt { background: rgb(4 16 20 / 0.72) !important; }
   html.motion .jloading { background: rgb(9 20 17 / 0.82) !important; }
-  html.motion .vz__read { background: rgb(8 14 28 / 0.86) !important; }
-  html.motion .vz__trust { background: linear-gradient(135deg, rgb(8 14 28 / 0.88), rgb(8 14 28 / 0.74)) !important; }
-  html.motion .vz__name { background: linear-gradient(135deg, rgb(10 16 30 / 0.94), rgb(10 16 30 / 0.86)) !important; }
+  html.motion :is(.vz__read, .ys__read) { background: rgb(8 14 28 / 0.86) !important; }
+  html.motion :is(.vz__trust, .ys__trust) { background: linear-gradient(135deg, rgb(8 14 28 / 0.88), rgb(8 14 28 / 0.74)) !important; }
+  /* round 19: and the partners' name tags, which move with every picture, without their wide glows (each was painted afresh) */
+  html.motion :is(.vz__name, .ys__name) { background: linear-gradient(135deg, rgb(10 16 30 / 0.94), rgb(10 16 30 / 0.86)) !important; box-shadow: 0 4px 10px rgb(0 0 0 / 0.35) !important; will-change: transform; }
+  html.motion :is(.vz__name, .ys__name) strong { text-shadow: none !important; }
+  html.motion :is(.vz__br, .ys__br) { filter: none !important; background: rgb(255 186 84 / 0.07) !important; }
+  html.motion :is(.vz__br, .ys__br)::after { display: none !important; }
 }
 html.lowfps *, html.lowfps *::before, html.lowfps *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 /* without the blur the journey's glass plates go solid, or the scene shows straight through the words */

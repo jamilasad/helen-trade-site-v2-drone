@@ -106,7 +106,7 @@ const few = items.length < categories.length;
       <div class="su__water" aria-hidden="true">
         <div class="su__ship" data-su-ship>
           <i class="su__wake"></i>
-          <img class="su__hull" src="/images/drone/ship-1416.webp" width="1416" height="250" alt="" loading="lazy" decoding="async" />
+          <picture><source type="image/avif" srcset="/images/drone/ship-1416.avif" /><img class="su__hull" src="/images/drone/ship-1416.webp" width="1416" height="250" alt="" loading="lazy" decoding="async" /></picture>
           {items.map(({ k }, i) => <i class="su__cell" data-i={i} style={cells[k].style}></i>)}
           {fill.map(({ c, k }) => <i class="su-jroof su__fill" style={`${cells[k].style};--tint:${c.tint}`}></i>)}
         </div>
@@ -158,7 +158,7 @@ const few = items.length < categories.length;
                       <i class="bx__csh"></i>
                       {p3(c.id) ? (
                         <div class="bx__photo"><span class="bx__ph" style={card(p3(c.id)!)}>
-                          <img src={`/images/lab/cargo3d/${c.id}.webp`} width={p3(c.id)!.px[0]} height={p3(c.id)!.px[1]} alt="" loading="lazy" decoding="async" />
+                          <picture>{existsSync(`public/images/lab/cargo3d/${c.id}.avif`) && <source type="image/avif" srcset={`/images/lab/cargo3d/${c.id}.avif`} />}<img src={`/images/lab/cargo3d/${c.id}.webp`} width={p3(c.id)!.px[0]} height={p3(c.id)!.px[1]} alt="" loading="lazy" decoding="async" /></picture>
                         </span></div>
                       ) : (
                         <div class="bx__cargo" data-id={hasCut(c.id) ? c.id : ''} data-old={!hasCut(c.id) && hasOld(c.id) ? c.id : ''} style={`--tall:${tall[c.id] ?? 0.62}`}></div>
@@ -745,12 +745,22 @@ const few = items.length < categories.length;
     const resizeSea = () => {
       if (!gl) return;
       const W = stage.clientWidth, H = stage.clientHeight;
-      gl.resize(W, H, dprFor(phone.matches, phone.matches ? 1.25 : 1.5));
+      gl.resize(W, H, phone.matches && document.documentElement.classList.contains('lowfps') ? 0.75 : dprFor(phone.matches, phone.matches ? 1 : 1.5));   // (round 19: phones at 1, was 1.25: a third fewer pixels)
       const z = Math.max(W / tex.w, H / tex.h) * 1.1;              // cover, with a little slack to drift in
       cam = [(W - tex.w * z) / 2, (H - tex.h * z) / 2, z];
       if (!motion) drawSea(0);                                     // still water: one frame, redrawn after a resize
     };
     onLowFps(resizeSea);
+    /* round 19 (speed): while the yard still stands whole over this stage (or the journey has taken over) nobody sees the
+       water: it is not drawn. On a phone the two scenes were drawn at once, and the water is the heaviest thing here */
+    let over: HTMLElement | null | undefined;
+    const covered = (ur: number) => {
+      if (ur > 0.05 || !motion) return false;
+      if (over === undefined || (over && !over.isConnected)) over = document.querySelector<HTMLElement>('.ys.is-live .ys__stage, .vz.is-live .vz__stage');
+      if (!over || parseFloat(over.style.opacity || '0') < 0.999) return false;
+      const a = over.getBoundingClientRect(), b = stage.getBoundingClientRect();
+      return a.top <= b.top + 1 && a.bottom >= Math.min(b.bottom, innerHeight) - 1;
+    };
     const drawSea = (time: number) => {
       if (!gl) return;
       const [tx, ty0, z0] = cam;
@@ -783,7 +793,7 @@ const few = items.length < categories.length;
     };
     const wake = new Image();
     // (round 13, speed: the foam picture is decoded in the background, premultiplied as the sea wants it)
-    const wakeIn = () => { if (gl && wake.naturalWidth) void fileBitmap(wake, { premultiply: true }).then((bm) => { if (!gl) return; gl.setWake(bm ?? wake, wakeBox.hull as [number, number, number, number], wakeBox.img as [number, number]); bm?.close(); if (!motion) drawSea(0); }); };
+    const wakeIn = () => { if (gl && wake.naturalWidth) void fileBitmap(wake, { premultiply: true }).then((bm) => { if (!gl) return; gl.setWake(bm ?? wake, wakeBox.hull as [number, number, number, number], wakeBox.img as [number, number]); bm?.close(); drawSea(performance.now() / 1000); if (!motion) drawSea(0); }); };
     // fetched once the visitor is two screens away (PERFORMANCE-options.md, A1). The plate stays 1536 px on phones:
     // the sea's world px are plate px (sea.ts), so a smaller plate would make the waves bigger
     // (lite mode: the painted sea plate and the wake picture under her instead, no WebGL)
@@ -804,7 +814,10 @@ const few = items.length < categories.length;
       img.onerror = () => { seaIn = true; };
       img.src = canvas.dataset.src!;
       wake.onload = wakeIn;
-      wake.src = `/images/lab/wake-${phone.matches ? 1024 : 1536}.webp`;
+      // (round 19: as AVIF, under half the size; the WebP where the browser can't)
+      const wk = `/images/lab/wake-${phone.matches ? 1024 : 1536}`;
+      wake.onerror = () => { wake.onerror = null; wake.src = `${wk}.webp`; };
+      wake.src = `${wk}.avif`;
     });
     else seaIn = true;
 
@@ -898,7 +911,7 @@ const few = items.length < categories.length;
         fadeOut();
         claimFx();
         drift += dt * 80 * speed;                                     // world px: the water streams past her
-        drawSea(now / 1000);
+        if (fadeO !== 0 && !covered(uRaw)) drawSea(now / 1000);
         if (open >= 0) {                                             // open, the whole box floats a little: box and goods as one
           bob += ((settled[open] && now > settled[open] ? 1 : 0) - bob) * (1 - Math.exp(-dt / 0.5));
           const L = cams[open].querySelector<HTMLElement>('.bx__floor')!.offsetWidth;
@@ -1366,7 +1379,7 @@ const few = items.length < categories.length;
     filter: drop-shadow(0 0 1.2px rgb(2 20 26 / 0.9)) drop-shadow(0 0 5px rgb(3 28 36 / 0.55)) drop-shadow(8px 13px 12px rgb(0 16 24 / 0.5)); }
   /* the wake without WebGL (and without JS): the Codex foam, its hull box on the hull (lab-wake.gen.json); with WebGL
      the sea draws it, alive */
-  .su__wake { position: absolute; left: -99.22%; top: -337.4%; width: 214.96%; height: 773.3%; background: url(/images/lab/wake-1024.webp) 0 0 / 100% 100% no-repeat; pointer-events: none; }
+  .su__wake { position: absolute; left: -99.22%; top: -337.4%; width: 214.96%; height: 773.3%; background: url(/images/lab/wake-1024.webp) 0 0 / 100% 100% no-repeat; background-image: image-set(url(/images/lab/wake-1024.avif) type('image/avif'), url(/images/lab/wake-1024.webp) type('image/webp')); pointer-events: none; }
   :global(.su.is-gl) .su__wake { display: none; }
   /* the invitation: a tag on the hero box with a slow pulse (placed by the script) */
   .su__peek { position: absolute; left: 0; top: 0; z-index: 7; display: none; }

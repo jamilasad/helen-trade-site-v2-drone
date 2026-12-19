@@ -47,3 +47,20 @@ export const fileBitmap = async (im: HTMLImageElement, o: { crop?: [number, numb
     return bm;
   } catch { return null; }
 };
+/* round 19 (speed): the same from the address, AVIF first (srcs in order of preference): one download and one decode, where an
+   <img> followed by fileBitmap decoded every picture twice. An <img> of the last one where the browser has no bitmaps */
+export const picture = async (srcs: string[], o: { premultiply?: boolean } = {}): Promise<ImageBitmap | HTMLImageElement> => {
+  const opts: ImageBitmapOptions = { premultiplyAlpha: o.premultiply ? 'premultiply' : 'none', colorSpaceConversion: 'default' };
+  if (typeof createImageBitmap === 'function') for (const src of srcs) {
+    try {
+      const r = await fetch(src);
+      if (r.ok) return await createImageBitmap(await r.blob(), opts);
+    } catch { /* not this one (no AVIF here, or the line dropped): the next */ }
+  }
+  const im = new Image(); im.src = srcs[srcs.length - 1]; await im.decode(); return im;
+};
+/* a picture as a CSS background: WebP, then AVIF over it where the browser knows image-set */
+export const backAvif = (e: HTMLElement, webp: string) => {
+  e.style.backgroundImage = `url(${webp})`;
+  e.style.backgroundImage = `image-set(url(${webp.replace(/webp$/, 'avif')}) type("image/avif"), url(${webp}) type("image/webp"))`;
+};

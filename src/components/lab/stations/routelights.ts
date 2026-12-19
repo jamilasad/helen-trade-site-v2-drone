@@ -295,8 +295,11 @@ export function initRouteLights() {
       c.fillStyle = `rgba(${col},${a.toFixed(3)})`; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
     };
     const setup = (cv: HTMLCanvasElement, size: number, ctr: Pt) => {
-      cv.width = cv.height = N; cv.style.width = cv.style.height = `${N}px`;
-      const c = cv.getContext('2d')!; c.globalCompositeOperation = 'lighter';
+      // (round 19: 1536 and 1024 px instead of 2048 and 1536, shown at the same size: soft dots of light lose nothing, and the
+      // three take 27 and 12 MB of graphics memory instead of 48 and 27)
+      const R = narrow ? 1024 : 1536;
+      cv.width = cv.height = R; cv.style.width = cv.style.height = `${N}px`;
+      const c = cv.getContext('2d')!; c.scale(R / N, R / N); c.globalCompositeOperation = 'lighter';
       const k = N / size;
       return { c, k, X: (m: number) => (m - ctr[0] + size / 2) * k, Y: (m: number) => (m - ctr[1] + size / 2) * k };
     };
@@ -739,7 +742,7 @@ export function initRouteLights() {
 
     // the light canvases and the night picture, all from the same camera
     const place = (cv: HTMLCanvasElement, size: number, ctr: Pt, o: number) => {
-      if (o > 0.002) { const [x, y] = scr(ctr[0], ctr[1]), s = (zm * size) / cv.width; put(cv, `translate3d(${f2(x)}px,${f2(y)}px,0) rotate(${rot}deg) scale(${s.toPrecision(5)}) translate(${-cv.width / 2}px,${-cv.width / 2}px)`); }
+      if (o > 0.002) { const [x, y] = scr(ctr[0], ctr[1]), n = drawnFor, s = (zm * size) / n; put(cv, `translate3d(${f2(x)}px,${f2(y)}px,0) rotate(${rot}deg) scale(${s.toPrecision(5)}) translate(${-n / 2}px,${-n / 2}px)`); }
       op(cv, o);
     };
     place(near1, NEAR1_M, near1C, lin(14, 36) * (1 - lin(80, 140)) * opening);

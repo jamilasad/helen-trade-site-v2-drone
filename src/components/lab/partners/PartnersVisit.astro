@@ -44,7 +44,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       <div class="vz__pins" aria-hidden="true">{named.map((c) => <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span>)}{extra.map((c) => c.logo ? <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span> : <span class="vz__pin vz__pin--w" data-ink="word"><b>{c.name}</b></span>)}</div>
       <p class="vz__glow" data-vz-glow aria-hidden="true">Trusted by <b>450+</b> importers</p>
       {[0, 1].map(() => (
-        <div class="vz__tag" data-vz-tag aria-hidden="true"><i class="vz__br"></i><i class="vz__lead"></i><p class="vz__name"><span class="vz__nk" data-k></span><strong data-n></strong></p></div>
+        <div class="vz__tag" data-vz-tag aria-hidden="true"><i class="vz__br"><b></b><b></b><b></b><b></b></i><i class="vz__lead"></i><p class="vz__name"><span class="vz__nk" data-k></span><strong data-n></strong></p></div>
       ))}
       <div class="vz__head wrap"><PartnersHead id="vz-title" /></div>
       <div class="vz__trust" data-vz-trust>
@@ -80,7 +80,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
   .vz__sky { position: absolute; left: 0; top: 0; width: 140%; height: auto; max-width: none; transform-origin: 0 0; }
   .vz__haze { position: absolute; left: -20%; right: -20%; top: -18vh; height: 36vh; background: linear-gradient(180deg, transparent, rgb(236 200 166 / 0.42) 47%, rgb(228 196 168 / 0.36) 53%, transparent); }
   /* night (dark theme): the sky photo turned to night over the harbour (the haze colour in the GL follows it) */
-  :global([data-theme='dark']) .vz__sky { filter: brightness(0.22) saturate(0.45) hue-rotate(190deg); }   /* = NIGHT_SKY in the script */
+  :global([data-theme='dark']) .vz__sky { filter: brightness(0.36) saturate(0.5) hue-rotate(-14deg); }   /* = NIGHT_SKY in the script */
   :global([data-theme='dark']) .vz__haze { background: linear-gradient(180deg, transparent, rgb(255 196 140 / 0.09) 47%, rgb(150 170 210 / 0.08) 53%, transparent); }
   :global([data-theme='dark']) .vz__still { filter: brightness(0.45) saturate(0.75) contrast(1.08) hue-rotate(-12deg); }
   .vz__gl { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s; }
@@ -125,13 +125,13 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
   .vz__tag { position: absolute; inset: 0; z-index: 2; pointer-events: none; opacity: 0; }
   /* round 3d: thicker corners, the mark under a warm wash of light, a sweep as it comes into focus */
   .vz__br { position: absolute; left: 0; top: 0; --c: rgb(var(--glow)); --l: 20px; overflow: hidden; border-radius: 3px;
-    background:
-      linear-gradient(var(--c), var(--c)) left top / var(--l) 3px, linear-gradient(var(--c), var(--c)) left top / 3px var(--l),
-      linear-gradient(var(--c), var(--c)) right top / var(--l) 3px, linear-gradient(var(--c), var(--c)) right top / 3px var(--l),
-      linear-gradient(var(--c), var(--c)) left bottom / var(--l) 3px, linear-gradient(var(--c), var(--c)) left bottom / 3px var(--l),
-      linear-gradient(var(--c), var(--c)) right bottom / var(--l) 3px, linear-gradient(var(--c), var(--c)) right bottom / 3px var(--l),
-      radial-gradient(closest-side, rgb(var(--glow) / 0.16), rgb(var(--glow) / 0.05) 70%, transparent);
-    background-repeat: no-repeat; filter: drop-shadow(0 0 6px rgb(var(--glow) / 0.9)); }
+    background: radial-gradient(closest-side, rgb(var(--glow) / 0.16), rgb(var(--glow) / 0.05) 70%, transparent); filter: drop-shadow(0 0 6px rgb(var(--glow) / 0.9)); }
+  /* (round 19: the corners are plain lines; as eight gradients their first appearance held a weak phone up for a moment) */
+  .vz__br b { position: absolute; width: var(--l); height: var(--l); border: 0 solid var(--c); }
+  .vz__br b:nth-child(-n + 2) { top: 0; border-top-width: 3px; }
+  .vz__br b:nth-child(n + 3) { bottom: 0; border-bottom-width: 3px; }
+  .vz__br b:nth-child(odd) { left: 0; border-left-width: 3px; }
+  .vz__br b:nth-child(even) { right: 0; border-right-width: 3px; }
   .vz__br::after { content: ''; position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, rgb(255 236 200 / 0.38) 50%, transparent 65%); translate: -120% 0; }
   .vz__lead { position: absolute; left: -1px; top: 0; width: 2px; height: 0; background: rgb(var(--glow)); box-shadow: 0 0 8px rgb(var(--glow) / 0.9); }
   .vz__name { position: absolute; left: 0; top: 0; margin: 0; display: grid; gap: 0.2rem; white-space: nowrap;

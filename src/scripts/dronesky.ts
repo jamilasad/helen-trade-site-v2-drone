@@ -6,6 +6,7 @@
 */
 import S from '../data/drone.sprites.json';
 import { SKY } from '../data/drone.config';
+import { backAvif } from './near';
 
 type It = { x: number; y: number; w: number; h: number };
 const sheet = S.sheets.clouds;
@@ -29,7 +30,7 @@ export function createSky(root: HTMLElement, haze: HTMLElement, dir: string, pho
     const it = items[id];
     const e = document.createElement('i');
     e.className = 'jskycloud';
-    e.style.backgroundImage = `url(${dir}spr-clouds${phone ? '-m' : ''}.webp)`;
+    backAvif(e, `${dir}spr-clouds${phone ? '-m' : ''}.webp`);
     root.appendChild(e);
     return { e, it, size: '', last: '', lastO: '' };
   };

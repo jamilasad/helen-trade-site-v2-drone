@@ -104,7 +104,7 @@ export function startSteps(chapters: Chapter[]) {
   const atStop = (y: number) => all().some((s) => Math.abs(s.y - y) <= 3);
 
   /* ---- the glide ---- */
-  let tw: { from: number; to: number; t0: number; dur: number; d: number; back: number; long: boolean } | null = null;
+  let tw: { from: number; to: number; t0: number; dur: number; d: number; back: number; long: boolean; at: number; on: number } | null = null, pace = 16;
   stepGliding = () => !!tw;
   let queued = 0, setY = 0, twEnd = -1e9;
   const put = (y: number) => { setY = y; scrollTo({ top: y, behavior: 'instant' as ScrollBehavior }); };
@@ -112,7 +112,14 @@ export function startSteps(chapters: Chapter[]) {
     if (!tw) return;
     // something else moved the page (the scrollbar, find in page): let it
     if (Math.abs(scrollY - setY) > 4 && Math.abs(scrollY - setY) < 1e5 && now - tw.t0 > 40) { tw = null; twEnd = now; return; }
-    const u = clamp((now - tw.t0) / tw.dur), e = tw.long ? trap(u) : cubic(u);
+    // round 19 (a Redmi Note 13): the glide runs on the pictures the phone really draws. One that comes late (over 50 ms) moves
+    // the story on by no more than that, and where they all come late, by 0.6 of the time: a weak phone or a hitch plays the
+    // scene slower, and nothing is jumped over
+    const dt = Math.max(0, now - tw.at);
+    pace += (Math.min(dt, 400) - pace) * 0.12;
+    tw.at = now;
+    tw.on += Math.min(dt, Math.max(50, 0.6 * pace));
+    const u = clamp(tw.on / tw.dur), e = tw.long ? trap(u) : cubic(u);
     put(tw.from + (tw.to - tw.from) * e);
     if (u < 1) { requestAnimationFrame(tick); return; }
     tw = null; twEnd = now;
@@ -132,7 +139,7 @@ export function startSteps(chapters: Chapter[]) {
     const from = scrollY;
     if (Math.abs(to.y - from) < 1) return;
     const dur = durFor(from, to, d);
-    tw = { from, to: to.y, t0: performance.now(), dur, d, back: back ?? from, long: dur > 1900 };
+    tw = { from, to: to.y, t0: performance.now(), dur, d, back: back ?? from, long: dur > 1900, at: performance.now(), on: 0 };
     setY = from;
     note(to.y);
     requestAnimationFrame(tick);
@@ -171,11 +178,17 @@ export function startSteps(chapters: Chapter[]) {
   const asked = new Set<string>();
   const ahead = setInterval(() => {
     if (document.hidden) return;
-    const at = groupAt(scrollY), gs = [...new Set(all().map((s) => s.g))], k = gs.indexOf(at);
-    if (k < 0 || (groups.get(at)?.ready?.() ?? true) === false) return;
-    const n = gs[k + 1];
-    if (n && !asked.has(n)) { asked.add(n); urge(groups.get(n)?.el); }
-    if (k >= gs.length - 2) clearInterval(ahead);
+    const at = groupAt(scrollY), gs = [...new Set(all().map((s) => s.g))], k = gs.indexOf(at), off = (g: string) => (groups.get(g)?.ready?.() ?? true) === false;
+    if (k < 0 || off(at)) return;
+    // round 19: the one before it as well, for who jumps down the page (the rail, a link) and walks back up: first the one on
+    // the way they are going, then the other
+    asked.add(at);
+    for (const n of dir < 0 ? [gs[k - 1], gs[k + 1]] : [gs[k + 1], gs[k - 1]]) {
+      if (!n) continue;
+      if (!asked.has(n)) { asked.add(n); urge(groups.get(n)?.el); return; }
+      if (off(n)) return;
+    }
+    if (gs.every((g) => asked.has(g))) clearInterval(ahead);
   }, 400);
   // a fresh push while gliding: on the same way, one more stop after this one; the other way, back where it came from
   const want = (d: number) => {
