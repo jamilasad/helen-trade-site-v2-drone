@@ -1,6 +1,7 @@
 import { dprFor } from '../../../scripts/dpr';
 import { near as whenNear, breathe, calm, fileBitmap } from '../../../scripts/near';
 import { addStops, JUMP } from '../../../scripts/steps';
+import { ahead, paced, CLIMB } from './pace';
 import { drift } from '../../../scripts/hold';
 type Client = { name: string; logo: string; ink: string; tint: string; more: boolean };
 type V3 = [number, number, number];
@@ -710,7 +711,7 @@ if (root && canvas && gl) {
     await Promise.all(jobs);
     // round 12 (speed): the painted boxes finish in the background, one face at a time while the page is still; until
     // then a box shows plain steel of its kind (texOf), never a hole
-    void Promise.all(later).then(() => { painted = true; kick(); });
+    void Promise.all(later).then(() => { painted = true; kick(); sizeGlow(); void air.paint([...pinEls.filter((_, k) => pinWH[k][0]), glowEl]).then(() => { primed = true; }); });
     // the light map stays on unit 1 for every draw
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, texs.get('n-lux')!); gl.activeTexture(gl.TEXTURE0);
     gl.uniform4f(uLB, LX0, LZ0, 1 / (LX1 - LX0), 1 / (LZ1 - LZ0));
@@ -1001,7 +1002,12 @@ float f=clamp(1.-exp(-vd*fd),0.,mix(.94,.62,step(.001,nt)));gl_FragColor=vec4(mi
     return g;
   };
   const readSu = () => { suRead = performance.now(); pGrade = suRoofs.map((el) => chainGrade(el.parentElement)); };
-  const pinWH = pinEls.map(() => [0, 0]);
+  const pinWH = pinEls.map(() => [0, 0]), air = ahead();
+  let primed = false;
+  const sizeGlow = () => {
+    const fs = clamp(sw * 0.036, 30, 54), gy = fs * (sw < 700 ? 1.25 : 0.8) + 16, t = `${fs.toFixed(0)}|${gy.toFixed(0)}`;
+    if (glowEl.dataset.v !== t) { glowEl.dataset.v = t; glowEl.style.setProperty('--gs', `${fs.toFixed(0)}px`); glowEl.style.setProperty('--gy', `${gy.toFixed(0)}px`); }
+  };
   const measure = () => {
     readSu();
     sw = stage.clientWidth; sh2 = stage.clientHeight;
@@ -1136,19 +1142,14 @@ float f=clamp(1.-exp(-vd*fd),0.,mix(.94,.62,step(.001,nt)));gl_FragColor=vec4(mi
     pinEls.forEach((el, k) => {
       const a = gT * smooth(span(q, Q.top - 0.035 + 0.0022 * k, Q.top - 0.012 + 0.0022 * k)), p = pinAt[k];
       const pt = a > 0.01 && p ? project(p[0], p[1] - 2, p[2]) : null;
-      if (!pt || !pinWH[k][0]) { if (el.style.opacity !== '0') el.style.opacity = '0'; return; }
+      if (!pt || !pinWH[k][0]) { air.gone(el); return; }
       el.style.transform = `translate(${(pt[0] - pinWH[k][0] / 2).toFixed(1)}px,${(pt[1] - pinWH[k][1] - 16).toFixed(1)}px)`;
-      el.style.opacity = a.toFixed(3);
+      el.style.opacity = a.toFixed(3); el.style.visibility = 'visible'; delete el.dataset.faint;
     });
     // the yard from the air: the claim glows across the top of the frame, over the quay apron (round 13: there is no
     // band of water any more)
     const ga = gT * smooth(span(q, Q.top - 0.012, Q.top + 0.01));
-    if (ga > 0.01) {
-      const fs = clamp(sw * 0.036, 30, 54), gy = fs * (sw < 700 ? 1.25 : 0.8) + 16;
-      const v = `${fs.toFixed(0)}|${gy.toFixed(0)}`;
-      if (glowEl.dataset.v !== v) { glowEl.dataset.v = v; glowEl.style.setProperty('--gs', `${fs.toFixed(0)}px`); glowEl.style.setProperty('--gy', `${gy.toFixed(0)}px`); }
-    }
-    glowEl.style.opacity = ga.toFixed(3); glowEl.style.visibility = ga > 0.01 ? 'visible' : 'hidden';
+    if (ga > 0.01) { sizeGlow(); glowEl.style.opacity = ga.toFixed(3); glowEl.style.visibility = 'visible'; delete glowEl.dataset.faint; } else air.gone(glowEl);
     const tw = smooth(span(q, 0.05, 0.085)) * (1 - smooth(span(q, Q.rise[0] + 0.005, Q.rise[0] + 0.035)));
     trust.style.opacity = tw.toFixed(3); trust.style.visibility = tw > 0.01 ? 'visible' : 'hidden';
     head.style.opacity = (1 - smooth((q - 0.02) / 0.06)).toFixed(3);
@@ -1164,7 +1165,7 @@ float f=clamp(1.-exp(-vd*fd),0.,mix(.94,.62,step(.001,nt)));gl_FragColor=vec4(mi
   };
   const readScroll = () => {
     const past = (parseFloat(getComputedStyle(stage).top) || 0) - track.getBoundingClientRect().top, len = LEN * innerHeight;
-    qT = clamp(past / len); o = clamp((past - len) / WIN);
+    qT = paced(clamp(past / len)); o = clamp((past - len) / WIN);
   };
   /* the page's steps (steps.ts): the heading; the first two pairs of partners' boxes, each beside the drone; the last
      pair (Index Agro and the 440 more) at the end of the aisle; then the yard from the air, every partner's mark on
@@ -1175,7 +1176,7 @@ float f=clamp(1.-exp(-vd*fd),0.,mix(.94,.62,step(.001,nt)));gl_FragColor=vec4(mi
     const base = scrollY + track.getBoundingClientRect().top - (parseFloat(getComputedStyle(stage).top) || 0), len = LEN * innerHeight;
     const at = (qq: number) => base + qq * len;
     return [{ y: at(0), need: () => true }, { y: at(bayQ(0)), dur: 1.5 }, { y: at(bayQ(1)), dur: 1.3 },
-      { y: at(Math.min(bayQ(NB - 1), Q.rise[0] - 0.01)), dur: 3.7 }, { y: at(Q_AIR), ch: 'partners', dur: 2.8 }];
+      { y: at(Math.min(bayQ(NB - 1), Q.rise[0] - 0.01)), dur: 3.7 }, { y: at(Q_AIR), ch: 'partners', dur: CLIMB }];
   };
   // (round 16: nobody flies into the aisle before the boxes stand there with the partners' marks on)
   if (motion) addStops('partners', stopsAt, { el: root, ready: () => ready && painted, stages: () => [stage], glow: () => (q > Q.top - 0.02 ? glowEl : q < 0.05 ? head.querySelector<HTMLElement>('h2') : null) });
@@ -1223,5 +1224,5 @@ float f=clamp(1.-exp(-vd*fd),0.,mix(.94,.62,step(.001,nt)));gl_FragColor=vec4(mi
   // review hooks: one camera (and mix) drawn as is; the state
   (window as unknown as { __vzShow: unknown }).__vzShow = (c: Cam, mx?: Mix) => render(c, mx);
   (window as unknown as { __vzAt: unknown }).__vzAt = (v: number) => render(camAt(v), mixAt(v));
-  (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, handin, ready, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0), night, pGrade, PB, END, GC, lights: { lamps: LAMPS, glows: GLOWS, trucks: trucks.map(([x, z, d]) => [x + (d * TRK.w) / 2, z, d]) } });
+  (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, handin, ready, primed, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0), night, pGrade, PB, END, GC, lights: { lamps: LAMPS, glows: GLOWS, trucks: trucks.map(([x, z, d]) => [x + (d * TRK.w) / 2, z, d]) } });
 }

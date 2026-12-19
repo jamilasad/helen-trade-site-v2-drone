@@ -129,6 +129,7 @@ const dir = '/images/lab/yard-stills';
   /* from the air: a pin with the partner's mark on one of their boxes */
   .ys__pins { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
   .ys__pin { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 8px; background: #F5F1E8; opacity: 0;
+    will-change: transform, opacity;                                  /* painted once, then only moved: a weak phone stopped for most of a second as they came up */
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.38), 0 0 0 1px rgb(var(--glow) / 0.65), 0 0 18px rgb(var(--glow) / 0.4); }
   .ys__pin[data-ink='light'] { background: #0E1A2E; }
   .ys__pin img { display: block; height: 19px; width: auto; max-width: 96px; object-fit: contain; }
@@ -140,7 +141,7 @@ const dir = '/images/lab/yard-stills';
   /* round 11, from the air: the claim, glowing in the band of water beyond the quay (routelights-style title light) */
   .ys__glow {
     position: absolute; z-index: 3; left: 0; right: 0; top: 0; margin: 0; padding-inline: var(--gutter); text-align: center; pointer-events: none;
-    opacity: 0; visibility: hidden; translate: 0 calc(var(--gy, 80px) - 50%);
+    opacity: 0; visibility: hidden; will-change: opacity; translate: 0 calc(var(--gy, 80px) - 50%);
     font-size: var(--gs, 52px); font-weight: 600; line-height: 1.02; letter-spacing: -0.02em; color: #FFF8EC; text-wrap: balance;
     text-shadow: 0 0 20px rgb(255 214 140 / 0.7), 0 0 56px rgb(240 162 2 / 0.45), 0 2px 14px rgb(4 12 24 / 0.55);
   }
@@ -154,7 +155,9 @@ const dir = '/images/lab/yard-stills';
     .ys__trust { display: none; }                                   /* the line is on the road; the card would only crowd */
     .ys__name { padding: 0.4rem 0.65rem 0.45rem; }
     .ys__name strong { font-size: var(--step-1); }
-    .ys__pin { height: 26px; padding: 0 7px; border-radius: 6px; }
+    .ys__pin { height: 26px; padding: 0 7px; border-radius: 6px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(var(--glow) / 0.75); }
+    .ys__pin::before { box-shadow: 0 0 5px rgb(var(--glow)); }
+    .ys__glow { text-shadow: 0 0 14px rgb(255 206 120 / 0.6), 0 2px 10px rgb(4 12 24 / 0.6); }   /* wide glows cost a weak phone most of a second */
     .ys__pin img { height: 15px; max-width: 70px; }
     .ys__pin:nth-child(even) { display: none; }
   }

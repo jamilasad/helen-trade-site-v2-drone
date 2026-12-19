@@ -154,6 +154,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
   /* from the air: a pin with the partner's mark on one of their boxes */
   .vz__pins { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
   .vz__pin { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 32px; padding: 0 10px; border-radius: 8px; background: #F5F1E8; opacity: 0;
+    will-change: transform, opacity;                                  /* painted once, then only moved (round 20) */
     box-shadow: 0 6px 18px rgb(0 0 0 / 0.38), 0 0 0 1px rgb(var(--glow) / 0.65), 0 0 18px rgb(var(--glow) / 0.4); }
   .vz__pin[data-ink='light'] { background: #0E1A2E; }
   .vz__pin img { display: block; height: 19px; width: auto; max-width: 96px; object-fit: contain; }
@@ -165,7 +166,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
   /* round 11, from the air: the claim, glowing in the band of water beyond the quay (routelights-style title light) */
   .vz__glow {
     position: absolute; z-index: 3; left: 0; right: 0; top: 0; margin: 0; padding-inline: var(--gutter); text-align: center; pointer-events: none;
-    opacity: 0; visibility: hidden; translate: 0 calc(var(--gy, 80px) - 50%);
+    opacity: 0; visibility: hidden; will-change: opacity; translate: 0 calc(var(--gy, 80px) - 50%);
     font-size: var(--gs, 52px); font-weight: 600; line-height: 1.02; letter-spacing: -0.02em; color: #FFF8EC; text-wrap: balance;
     text-shadow: 0 0 20px rgb(255 214 140 / 0.7), 0 0 56px rgb(240 162 2 / 0.45), 0 2px 14px rgb(4 12 24 / 0.55);
   }
@@ -179,7 +180,9 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     .vz__trust { display: none; }                                   /* the line is on the road; the card would only crowd */
     .vz__name { padding: 0.4rem 0.65rem 0.45rem; }
     .vz__name strong { font-size: var(--step-1); }
-    .vz__pin { height: 26px; padding: 0 7px; border-radius: 6px; }
+    .vz__pin { height: 26px; padding: 0 7px; border-radius: 6px; box-shadow: 0 2px 6px rgb(0 0 0 / 0.4), 0 0 0 1px rgb(var(--glow) / 0.75); }
+    .vz__pin::before { box-shadow: 0 0 5px rgb(var(--glow)); }
+    .vz__glow { text-shadow: 0 0 14px rgb(255 206 120 / 0.6), 0 2px 10px rgb(4 12 24 / 0.6); }
     .vz__pin img { height: 15px; max-width: 70px; }
     .vz__pin:nth-child(even) { display: none; }
   }

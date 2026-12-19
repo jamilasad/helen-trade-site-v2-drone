@@ -2,6 +2,7 @@ import { dprFor, onLowFps } from '../../../scripts/dpr';
 import { near as whenNear, calm, breathe, picture } from '../../../scripts/near';
 import { addStops, JUMP } from '../../../scripts/steps';
 import { drift } from '../../../scripts/hold';
+import { ahead, mono, paced, CLIMB } from './pace';
 import YARD from './yard-stills.json';
 import LIGHTS from './yard-lights.json';
 type Cam = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; zoom?: number };
@@ -72,9 +73,11 @@ if (root && canvas && gl) {
     if (s.side > 0) face([x1 + L, y, A / 2 - 0.5], [-L, 0, 0], [0, H, 0], [0, 0, -1], uv, s.i); else face([x1, y, -A / 2 + 0.5], [L, 0, 0], [0, H, 0], [0, 0, 1], uv, s.i);
   }
   const N1 = verts.length / 9;
+  // (round 20: the yard's gantries are out of the photographs, so their lamps are out too; the quay's tall cranes keep theirs)
+  const GANTRY = -528, lampsOn = LIGHTS.lamps.filter((l) => l[5] !== GANTRY), glowsOn = LIGHTS.glows.filter((g) => g[1] !== GANTRY);
   /* night (dark theme): the yard under its lamps, as in the 3D yard (its lamps, glows and trucks: yard-lights.json). Drawn only
      at night: the masts and lamp posts, then the glows and the trucks' headlights on the ground (uv past 2: a cool light) */
-  for (const [x, z, , , , y] of LIGHTS.lamps) {
+  for (const [x, z, , , , y] of lampsOn) {
     if (y !== -720 && y !== -190) continue;                                            // the cranes' lights hang on the cranes
     const w = y === -720 ? 12 : 8, s = w / 2;
     face([x - s, y, z + s], [w, 0, 0], [0, -y, 0], [0, 0, 1]); face([x + s, y, z - s], [-w, 0, 0], [0, -y, 0], [0, 0, -1]);
@@ -82,7 +85,7 @@ if (root && canvas && gl) {
     if (y === -720) face([x - 30, y - 8, z - 30], [60, 0, 0], [0, 0, 60], [0, -1, 0]);
   }
   const N2 = verts.length / 9;
-  for (const [x, y, z, g, cool] of LIGHTS.glows) {
+  for (const [x, y, z, g, cool] of glowsOn) {
     const k = cool * 2, uv = [k, 0, k + 1, 1];
     face([x - g, y, z - g], [2 * g, 0, 0], [0, 0, 2 * g], [0, -1, 0], uv); face([x - g, y - g, z], [2 * g, 0, 0], [0, 2 * g, 0], [0, 0, 1], uv); face([x, y - g, z - g], [0, 0, 2 * g], [0, 2 * g, 0], [1, 0, 0], uv);
   }
@@ -97,19 +100,22 @@ if (root && canvas && gl) {
 
   /* ================================================================ drawing: each point takes its colour from the photographs that
      see it, the nearest and most face-on one the most */
-  const VS = `attribute vec3 aP, aN; attribute vec3 aU; uniform mat4 uM, uI, uH[3]; uniform vec3 uC[3]; uniform float uGl[16];
-    varying vec3 vP, vF, vH0, vH1, vH2; varying vec3 vU; varying float vSky;
+  /* round 20: two programs from one text. n: how many photographs it reads. 2 for the aisle and the view from the air; 4 for the climb,
+     which also looks up what each of them can't see (and costs a weak phone more, so only there) */
+  const all = (n: number, f: (i: number, c: string) => string, by = ' ') => [...'xyzw'].slice(0, n).map((c, i) => f(i, c)).join(by);
+  const VS = (n: number) => `attribute vec3 aP, aN; attribute vec3 aU; uniform mat4 uM, uI, uH[${n}]; uniform vec3 uC[${n}]; uniform float uGl[16];
+    varying vec3 vP, ${all(n, (i) => `vH${i}`, ', ')}; varying vec${n} vF; varying vec3 vU; varying float vSky;
     void main() {
       vec4 p = vec4(aP, 1.); vSky = aU.z < -2.5 ? 1. : 0.;
-      if (vSky > .5) { vec4 d = uI * vec4(aP.xy, 1., 1.); p = vec4(d.xyz, 0.); gl_Position = vec4(aP.xy, .99999, 1.); vF = vec3(1.); }
-      else { gl_Position = uM * p; vF = vec3(dot(aN, uC[0] - aP), dot(aN, uC[1] - aP), dot(aN, uC[2] - aP)); }
-      vP = p.xyz; vH0 = (uH[0] * p).xyw; vH1 = (uH[1] * p).xyw; vH2 = (uH[2] * p).xyw;
+      if (vSky > .5) { vec4 d = uI * vec4(aP.xy, 1., 1.); p = vec4(d.xyz, 0.); gl_Position = vec4(aP.xy, .99999, 1.); vF = vec${n}(1.); }
+      else { gl_Position = uM * p; vF = vec${n}(${all(n, (i) => `dot(aN, uC[${i}] - aP)`, ', ')}); }
+      vP = p.xyz; ${all(n, (i) => `vH${i} = (uH[${i}] * p).xyw;`)}
       vU = vec3(aU.xy, 0.); if (aU.z > -.5) for (int i = 0; i < 16; i++) if (abs(float(i) - aU.z) < .5) vU.z = uGl[i];
     }`;
-  const FS = `precision highp float;
-    uniform sampler2D uT0, uT1, uT2, uS; uniform mat4 uH[3]; uniform vec3 uC[3], uE, uW, uPx, uAir, uFog; uniform float uDim, uNight, uFd, uKind, uFade;
+  const FS = (n: number) => `${gl2 && n > 2 ? '#define SEEN 1\n' : ''}precision highp float; precision highp sampler2D;
+    uniform sampler2D ${all(n, (i) => `uT${i}, uD${i}`, ', ')}, uS; uniform mat4 uH[${n}]; uniform vec3 uC[${n}], uE, uFog; uniform vec${n} uW, uPx, uAir, uHid; uniform float uDim, uNight, uFd, uKind, uFade;
     uniform sampler2D uLx; uniform vec4 uLB, uDL;
-    varying vec3 vP, vF, vH0, vH1, vH2; varying vec3 vU; varying float vSky;
+    varying vec3 vP, ${all(n, (i) => `vH${i}`, ', ')}; varying vec${n} vF; varying vec3 vU; varying float vSky;
     const vec3 LU = vec3(.299, .587, .114), HAZE = vec3(.21, .172, .158);              // the port's own light in the night haze
     // night, as the 3D yard: the moon (a navy ambient), the lamps' pools (a map over the ground) and the drone's own light
     vec3 lamps() {
@@ -125,18 +131,34 @@ if (root && canvas && gl) {
       return (vec3(.052, .07, .12) + vec3(.56, .37, .21) * exp(-up * 7.5)) * mix(.16, 1.08, bare) + c * vec3(.5, .39, .27) * (1. - bare) * smoothstep(.06, .03, up);
     }
     vec3 dusk(vec3 c) { float g = dot(c, LU); return mix(vec3(g), c, .85) * vec3(.95, 1., 1.08); }    // the photographs' sunset, taken back a little
-    float weight(vec3 h, float f, float d, float w, float px) {
+    // round 20: is this point in the photograph, or behind something in it? Its distance against the model's own from the same
+    // camera, a pixel or two to every side (the photographs stand that far off the model)
+    float seen(sampler2D t, vec2 u, float z, float f, float d, float px) {
+      float c = clamp(f / d, .02, 1.), bias = 7. + 4. * z / px * min(sqrt(1. - c * c) / c, 40.), n = 0.;
+      for (int i = 0; i < 4; i++) {
+        vec2 o = i == 0 ? vec2(-1., -.4) : i == 1 ? vec2(.4, -1.) : i == 2 ? vec2(1., .4) : vec2(-.4, 1.);
+        vec2 at = u + o * vec2(.0013, .0023); float k = texture2D(t, vec2(at.x, 1. - at.y)).r * 2. - 1.;
+        n += step(z - bias, 2400000. / (60020. - k * 59980.));
+      }
+      return n * n / 16.;
+    }
+    // hid: what is left of the weight where it isn't seen (1: not looked up)
+    float weight(sampler2D t, vec3 h, float f, float d, float w, float px, float air, float hid) {
       if (w <= 0. || h.z < 1e-4) return 0.;
       vec2 u = h.xy / h.z, e = min(u, 1. - u);
-      float edge = smoothstep(0., .2, min(e.x, e.y));
-      float res = vSky > .5 ? 1. : px * max(f, 0.) / (d * d);
-      return w * (edge + 1e-5) * pow(res, 1.6) + 1e-12 * w;
+      float edge = smoothstep(0., .24, min(e.x, e.y));
+      edge = vSky > .5 ? edge : edge * edge * edge;                                       // a soft seam even where this one is far sharper than the next (its frame showed as a line on the road)
+      if (vSky > .5) return w * (edge + 1e-5);
+      float res = px * max(f, 0.) / (d * d), v = 1.;
+      #ifdef SEEN
+      if (hid < .99 && edge > 0. && f > 0.) v = max(seen(t, u, h.z, f, d, px), hid);
+      #endif
+      if (air > .5) v *= smoothstep(.01, .14, f / d) + 1e-4;                              // a wall seen almost edge-on from the air: its picture is a smear
+      return w * v * (edge + 1e-7) * pow(res, 1.6) + 1e-12 * w;
     }
-    vec3 look(vec3 w, vec3 h0, vec3 h1, vec3 h2, float fog) {
+    vec3 look(vec${n} w, ${all(n, (i) => `vec3 h${i}`, ', ')}, float fog) {
       vec3 c = vec3(0.);
-      if (w.x > 0.) c += w.x * mix(texture2D(uT0, h0.xy / h0.z).rgb, uFog, fog * uAir.x);
-      if (w.y > 0.) c += w.y * mix(texture2D(uT1, h1.xy / h1.z).rgb, uFog, fog * uAir.y);
-      if (w.z > 0.) c += w.z * mix(texture2D(uT2, h2.xy / h2.z).rgb, uFog, fog * uAir.z);
+      ${all(n, (i, c) => `if (w.${c} > 0.) c += w.${c} * mix(texture2D(uT${i}, h${i}.xy / h${i}.z).rgb, uFog, fog * uAir.${c});`, '\n      ')}
       return c;
     }
     void main() {
@@ -147,10 +169,11 @@ if (root && canvas && gl) {
         else { float y = abs(t.y - .5) * 2., s = mix(.1, .88, t.x); a = .62 * pow(1. - t.x, 1.7) * smoothstep(s, s * .35, y) * smoothstep(0., .05, t.x); }   // a headlight's cone
         a = min(a, 1.) * uDim * (uKind > 6.5 ? uFade : 1.); gl_FragColor = vec4((id > 1.5 ? vec3(1., .26, .16) : mix(vec3(1., .88, .68), vec3(.92, .96, 1.), cool)) * a, a); return;
       }
-      vec3 w = vec3(weight(vH0, vF.x, distance(vP, uC[0]), uW.x, uPx.x), weight(vH1, vF.y, distance(vP, uC[1]), uW.y, uPx.y), weight(vH2, vF.z, distance(vP, uC[2]), uW.z, uPx.z));
-      float s = w.x + w.y + w.z, fog = vSky > .5 ? 1. : 1. - exp(-distance(vP, uE) * uFd);
-      vec3 c; w = s > 0. ? w / s : vec3(0.);
-      c = s > 0. ? look(w, vH0, vH1, vH2, fog) : uFog;
+      vec${n} w = vec${n}(${all(n, (i, c) => `weight(uD${i}, vH${i}, vF.${c}, distance(vP, uC[${i}]), uW.${c}, uPx.${c}, uAir.${c}, uHid.${c})`, ',\n        ')}), one = vec${n}(1.);
+      float s = dot(w, one), fog = vSky > .5 ? 1. : 1. - exp(-distance(vP, uE) * uFd);
+      vec3 c; w = s > 0. ? w / s : vec${n}(0.);
+      w *= step(.004, w); w /= max(dot(w, one), 1e-6);                         // what nobody could see in the mix isn't read
+      c = s > 0. ? look(w, ${all(n, (i) => `vH${i}`, ', ')}, fog) : uFog;
       float a = 1.;
       vec3 own = vec3(.6, .52, .37) * (1. + .55 * vU.z) + vU.z * vec3(.16, .1, .03);     // a partner's own lamp, brighter as the drone passes
       if (uKind > 5.5) { gl_FragColor = vec4(dusk(c) * own * (1. - fog) * uDim, 0.); return; }   // added to what the yard's lamps give
@@ -160,8 +183,8 @@ if (root && canvas && gl) {
         if (uKind > 1.5) k = clamp(l / .52, .5, 1.15);                                  // the road: the photograph's light and shadows on it
         else {
           // the steel's ribs: this point against the steel beside it, along the box
-          vec3 x0 = uH[0][0].xyw, x1 = uH[1][0].xyw, x2 = uH[2][0].xyw; float n = 0.;
-          for (int i = 0; i < 4; i++) { float o = i == 0 ? -10. : i == 1 ? -4.5 : i == 2 ? 4. : 9.5; n += dot(look(w, vH0 + x0 * o, vH1 + x1 * o, vH2 + x2 * o, fog), LU); }
+          ${all(n, (i) => `vec3 x${i} = uH[${i}][0].xyw;`)} float n = 0.;
+          for (int i = 0; i < 4; i++) { float o = i == 0 ? -10. : i == 1 ? -4.5 : i == 2 ? 4. : 9.5; n += dot(look(w, ${all(n, (i) => `vH${i} + x${i} * o`, ', ')}, fog), LU); }
           k = (1. + (clamp(l / max((n + l) / 5., .02), .6, 1.4) - 1.) * .7) * .93;
         }
         a = m.a * uFade * .97;
@@ -177,9 +200,23 @@ if (root && canvas && gl) {
       gl_FragColor = vec4(c * uDim, 1.);
     }`;
   const sh = (t: number, src: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, src); gl.compileShader(o); return o; };
-  const pr = gl.createProgram()!;
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
-  const u: Record<string, WebGLUniformLocation | null> = {};
+  type Prog = { n: number; pr: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; set: boolean };
+  const program = (n: number): Prog => {
+    const pr = gl.createProgram()!;
+    gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS(n))); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS(n)));
+    ['aP', 'aN', 'aU'].forEach((a, i) => gl.bindAttribLocation(pr, i, a)); gl.linkProgram(pr);
+    return { n, pr, u: {}, set: false };
+  };
+  const lean = program(2), full = program(4);
+  let u = lean.u;
+  const use = (g: Prog) => {
+    gl.useProgram(g.pr); u = g.u;
+    if (g.set) return;
+    g.set = true;
+    for (let i = 0; i < gl.getProgramParameter(g.pr, gl.ACTIVE_UNIFORMS); i++) { const n = gl.getActiveUniform(g.pr, i)!.name.replace('[0]', ''); u[n] = gl.getUniformLocation(g.pr, n); }
+    for (let i = 0; i < g.n; i++) { if (u[`uT${i}`]) gl.uniform1i(u[`uT${i}`], [0, 1, 2, 6][i]); if (u[`uD${i}`]) gl.uniform1i(u[`uD${i}`], 7 + i); }
+    gl.uniform1i(u.uS, 3); gl.uniform1i(u.uLx, 5); gl.uniform4f(u.uLB, LX0, LZ0, 1 / (LX1 - LX0), 1 / (LZ1 - LZ0));
+  };
   let ok = false;
   /* every lamp's pool on one map over the whole area, painted the first time the night is seen */
   const LX0 = -7600, LX1 = 5200, LZ0 = -5200, LZ1 = 4600;
@@ -188,7 +225,7 @@ if (root && canvas && gl) {
     if (lux) return;
     const n = 512, c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = c.height = n;
     x.fillStyle = '#000'; x.fillRect(0, 0, n, n); x.globalCompositeOperation = 'lighter';
-    for (const [lx, lz, r, i, cool] of LIGHTS.lamps) {
+    for (const [lx, lz, r, i, cool] of lampsOn) {
       const g = x.createRadialGradient(0, 0, 0, 0, 0, 1), col = cool ? '235,245,255' : '255,214,153';
       for (const [t, k] of [[0, 1], [0.18, 0.82], [0.42, 0.36], [0.68, 0.08], [1, 0]]) g.addColorStop(t, `rgba(${col},${(i * k).toFixed(3)})`);
       x.save(); x.translate(((lx - LX0) * n) / (LX1 - LX0), ((lz - LZ0) * n) / (LZ1 - LZ0)); x.scale((r * n) / (LX1 - LX0), (r * n) / (LZ1 - LZ0)); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore();
@@ -220,13 +257,11 @@ if (root && canvas && gl) {
     }
   };
   const startGl = () => {
-    if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn('yard:', gl.getProgramInfoLog(pr)); return; }
-    ok = true; gl.useProgram(pr);
-    for (const n of ['uM', 'uI', 'uH', 'uC', 'uGl', 'uT0', 'uT1', 'uT2', 'uS', 'uE', 'uW', 'uPx', 'uAir', 'uFog', 'uDim', 'uNight', 'uFd', 'uKind', 'uFade', 'uLx', 'uLB', 'uDL']) u[n] = gl.getUniformLocation(pr, n);
+    for (const { pr } of [lean, full]) if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn('yard:', gl.getProgramInfoLog(pr)); return; }
+    ok = true;
     farLights();
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
-    (['aP', 'aN', 'aU'] as const).forEach((n, i) => { const l = gl.getAttribLocation(pr, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 36, i * 12); });
-    gl.uniform1i(u.uT0, 0); gl.uniform1i(u.uT1, 1); gl.uniform1i(u.uT2, 2); gl.uniform1i(u.uS, 3); gl.uniform1i(u.uLx, 5); gl.uniform4f(u.uLB, LX0, LZ0, 1 / (LX1 - LX0), 1 / (LZ1 - LZ0));
+    for (let i = 0; i < 3; i++) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 3, gl.FLOAT, false, 36, i * 12); }
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.polygonOffset(-1, -2);
   };
 
@@ -243,13 +278,33 @@ if (root && canvas && gl) {
   const half = new Float32Array([0.5, 0, 0, 0, 0, -0.5, 0, 0, 0, 0, 1, 0, 0.5, 0.5, 0, 1]);
   const photoM = (p: Photo) => mul(half, mul(persp(p.P, p.w, p.h, 20, 60000), mul(turn(p), tr(-p.x, -p.y, -p.z))));
 
+  /* round 20: how far the model stands from a photograph's camera, in every second pixel of it (WebGL 2) */
+  let depthPr: WebGLProgram | null = null, fbo: WebGLFramebuffer | null = null;
+  const depthOf = (p: Photo): WebGLTexture | null => {
+    if (!gl2) return null;
+    if (!depthPr) {
+      depthPr = gl2.createProgram()!;
+      gl2.attachShader(depthPr, sh(gl2.VERTEX_SHADER, 'attribute vec3 aP; uniform mat4 uM; void main() { gl_Position = uM * vec4(aP, 1.); }')); gl2.attachShader(depthPr, sh(gl2.FRAGMENT_SHADER, 'precision lowp float; void main() { gl_FragColor = vec4(1.); }'));
+      gl2.bindAttribLocation(depthPr, 0, 'aP'); gl2.linkProgram(depthPr); fbo = gl2.createFramebuffer();
+    }
+    const w = Math.round(p.w / 2), h = Math.round(p.h / 2), t = gl2.createTexture()!;
+    gl2.activeTexture(gl2.TEXTURE4); gl2.bindTexture(gl2.TEXTURE_2D, t); gl2.texStorage2D(gl2.TEXTURE_2D, 1, gl2.DEPTH_COMPONENT24, w, h);
+    for (const f of [gl2.TEXTURE_MIN_FILTER, gl2.TEXTURE_MAG_FILTER]) gl2.texParameteri(gl2.TEXTURE_2D, f, gl2.NEAREST);
+    for (const f of [gl2.TEXTURE_WRAP_S, gl2.TEXTURE_WRAP_T]) gl2.texParameteri(gl2.TEXTURE_2D, f, gl2.CLAMP_TO_EDGE);
+    gl2.bindFramebuffer(gl2.FRAMEBUFFER, fbo); gl2.framebufferTexture2D(gl2.FRAMEBUFFER, gl2.DEPTH_ATTACHMENT, gl2.TEXTURE_2D, t, 0);
+    gl2.viewport(0, 0, w, h); gl2.useProgram(depthPr); gl2.clear(gl2.DEPTH_BUFFER_BIT); gl2.disable(gl2.BLEND);
+    gl2.uniformMatrix4fv(gl2.getUniformLocation(depthPr, 'uM'), false, mul(persp(p.P, p.w, p.h, 20, 60000), mul(turn(p), tr(-p.x, -p.y, -p.z))));
+    gl2.drawArrays(gl2.TRIANGLES, 0, N0); gl2.bindFramebuffer(gl2.FRAMEBUFFER, null); gl2.bindTexture(gl2.TEXTURE_2D, null);
+    return t;
+  };
+
   let P = 900, sw = 1, sh2 = 1, dpr = 1, tall = false, kAir = 1, ready = false, MVP: M4 = new Float32Array(16);
   let night = html.dataset.theme === 'dark';
   const FOG: [number, number, number] = [0.93, 0.76, 0.66];
   const glow = new Float32Array(16);
 
   /* ================================================================ the photographs' files, one after another, in the order they are seen */
-  type Tex = { t: WebGLTexture; m: M4; p: Photo };
+  type Tex = { t: WebGLTexture; d: WebGLTexture | null; m: M4; p: Photo };
   const texs = new Map<string, Tex>(), lost = new Set<string>();                         // lost: a file that would not come
   const still = root.querySelector<HTMLImageElement>('.ys__still')!;
   const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
@@ -290,7 +345,7 @@ if (root && canvas && gl) {
       const f = fileOf(k), p = PHOTOS[f], src = await photo(f);
       await calm(soon, 200);
       if (mine !== round) return;
-      texs.set(k, { t: upload(src, false), m: photoM(p), p });
+      texs.set(k, { t: upload(src, false), d: depthOf(p), m: photoM(p), p });
       if ('close' in src) src.close();
       if (ready) { await breathe(); warm([SEQ.find(([v]) => v === k)?.[1] ?? 0.9]); }
     };
@@ -313,6 +368,10 @@ if (root && canvas && gl) {
     warm([0.435, 0.2]); ready = true; root.classList.add('is-ready'); calmStill?.(600); calmStill = null; readScroll(); q = qT; kick();
     await moved;
     for (const k of ORDER.slice(1)) { if (mine !== round) return; await put(k).catch(() => { lost.add(k); }); kick(); }
+    // round 20: the climb's pictures read four photographs at once; each set's first use stopped a weak phone as the climb began
+    for (const v of [0.4, 0.43, 0.48, 0.53]) { await calm(); if (mine !== round) return; warm([v]); }
+    sizeGlow();
+    if (await air.paint([...pinEls.filter((_, k) => pinWH[k][0]), glowEl], () => mine !== round)) primed = true;
   };
 
   /* ================================================================ the flight (option 1's, through the photographs' cameras) */
@@ -333,7 +392,7 @@ if (root && canvas && gl) {
     const l: [K6, number][] = [[i, 1 - smooth((t - 0.72) / 0.28)], [j, smooth(t / 0.5) ** 2]];
     // climbing: what neither sees (the far blocks) from the photograph of the whole terminal, faintly, so only there
     // (and as the climb starts, the walls beside the drone, outside c's frame, from m, which looked along them)
-    if (q > QC && j !== 'e') l.push(q < 0.436 ? ['m', 0.03 * (1 - smooth(span(q, 0.42, 0.436)))] : ['e', 0.004 * smooth(span(q, 0.436, 0.45))]);
+    if (q > QC && j !== 'e') l.push(['m', 0.03 * (1 - smooth(span(q, 0.47, 0.495)))], ['e', 0.004 * smooth(span(q, QC, QC + 0.02))]);
     return l;
   };
 
@@ -381,17 +440,7 @@ if (root && canvas && gl) {
       { q: Q.end, x: END.x, z: END.z, s: END.s },
     ];
   };
-  /* monotone cubic through the keys (Fritsch-Carlson), as option 1 */
-  const curve = (q: number, get: (k: Key) => number) => {
-    const n = KEY.length, xs = KEY.map((k) => k.q), ys = KEY.map(get);
-    if (q <= xs[0]) return ys[0];
-    if (q >= xs[n - 1]) return ys[n - 1];
-    const d = xs.slice(1).map((x, i) => (ys[i + 1] - ys[i]) / (x - xs[i]));
-    const m = ys.map((_, i) => (i === 0 || i === n - 1 ? 0 : d[i - 1] * d[i] <= 0 ? 0 : (3 * (xs[i + 1] - xs[i - 1])) / ((2 * xs[i + 1] - xs[i] - xs[i - 1]) / d[i - 1] + (xs[i + 1] + xs[i] - 2 * xs[i - 1]) / d[i])));
-    let i = 0; while (q > xs[i + 1]) i++;
-    const hh = xs[i + 1] - xs[i], t = (q - xs[i]) / hh, t2 = t * t, t3 = t2 * t;
-    return (2 * t3 - 3 * t2 + 1) * ys[i] + (t3 - 2 * t2 + t) * hh * m[i] + (-2 * t3 + 3 * t2) * ys[i + 1] + (t3 - t2) * hh * m[i + 1];
-  };
+  const curve = (q: number, get: (k: Key) => number) => mono(q, KEY.map((k) => k.q), KEY.map(get));
   let hv = 0;
   const camAt = (q: number): Cam => {
     if (q <= Q.rise[0]) {
@@ -419,6 +468,8 @@ if (root && canvas && gl) {
     drawn = -1; kick();
   };
   const render = (c: Cam, q: number, dim: number) => {
+    const climbing = q > QC && q < Q.top;
+    use(climbing ? full : lean);
     const T = turn(c), near = c.pitch > 60 ? 120 : 20, pj = persp(P * (c.zoom ?? 1), sw, sh2, near, 60000);
     MVP = mul(pj, mul(T, tr(-c.x, -c.y, -c.z)));
     gl.viewport(0, 0, canvas.width, canvas.height); gl.clear(gl.DEPTH_BUFFER_BIT | gl.COLOR_BUFFER_BIT);
@@ -431,12 +482,18 @@ if (root && canvas && gl) {
       const at = Math.max(0, SEQ.findIndex(([, v]) => v >= q)), here = ORDER.filter((k) => texs.has(k)), k = [...here].reverse().find((v) => ORDER.indexOf(v) <= at) ?? here[0];
       on = [[texs.get(k), 1, k]];
     }
-    const H3 = new Float32Array(48), C3 = new Float32Array(9), w3 = [0, 0, 0], p3 = [1, 1, 1], a3 = [0, 0, 0];
+    const H3 = new Float32Array(64), C3 = new Float32Array(12), w3 = [0, 0, 0, 0], p3 = [1, 1, 1, 1], a3 = [0, 0, 0, 0], h4 = [0, 0, 0, 0];
+    // only the climb needs to know what each photograph can't see: in the aisle and from straight above it changes nothing, and each
+    // look costs a weak phone time. e is the one that answers where no other sees
+    const dim4 = 10 ** (-6 * span(q, QC, QC + 0.03)), N = climbing ? 4 : 2;
+    on.length = Math.min(on.length, N);
     on.forEach(([x, w, k], i) => {
-      gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, x!.t);
-      H3.set(x!.m, i * 16); C3.set([x!.p.x, x!.p.y, x!.p.z], i * 3); w3[i] = w; p3[i] = x!.p.P; a3[i] = AIR.includes(k) ? 1 : 0;
+      gl.activeTexture(gl.TEXTURE0 + [0, 1, 2, 6][i]); gl.bindTexture(gl.TEXTURE_2D, x!.t);
+      if (x!.d) { gl.activeTexture(gl.TEXTURE7 + i); gl.bindTexture(gl.TEXTURE_2D, x!.d); }
+      H3.set(x!.m, i * 16); C3.set([x!.p.x, x!.p.y, x!.p.z], i * 3); w3[i] = w; p3[i] = x!.p.P; a3[i] = AIR.includes(k) ? 1 : 0; h4[i] = k === 'e' ? 1 : a3[i] ? 1e-6 : dim4;
     });
-    gl.uniformMatrix4fv(u.uH, false, H3); gl.uniform3fv(u.uC, C3); gl.uniform3f(u.uW, w3[0], w3[1], w3[2]); gl.uniform3f(u.uPx, p3[0], p3[1], p3[2]); gl.uniform3f(u.uAir, a3[0], a3[1], a3[2]);
+    gl.uniformMatrix4fv(u.uH, false, H3.subarray(0, 16 * N)); gl.uniform3fv(u.uC, C3.subarray(0, 3 * N));
+    for (const [n, v] of [['uW', w3], ['uPx', p3], ['uAir', a3], ['uHid', h4]] as const) if (u[n]) gl[climbing ? 'uniform4fv' : 'uniform2fv'](u[n], v.slice(0, N));
     gl.uniform3f(u.uFog, ...FOG); gl.uniform1f(u.uFd, 0.00042 * (1 - smooth((c.pitch - 15) / 40)));
     gl.uniform1f(u.uDim, 1 - dim); gl.uniform1f(u.uNight, night ? 1 : 0); gl.uniform1f(u.uKind, 0);
     if (night) { lightMap(); gl.uniform4f(u.uDL, c.x - 440, c.z, 1 / 500, 0.65 * (1 - smooth(span(q, Q.rise[0], Q.top - 0.03)))); }
@@ -471,6 +528,12 @@ if (root && canvas && gl) {
   };
 
   const pinWH = pinEls.map(() => [0, 0]);
+  const air = ahead();
+  let primed = false;
+  const sizeGlow = () => {
+    const fs = clamp(sw * 0.036, 30, 54), gy = fs * (sw < 700 ? 1.25 : 0.8) + 16, v = `${fs.toFixed(0)}|${gy.toFixed(0)}`;
+    if (glowEl.dataset.v !== v) { glowEl.dataset.v = v; glowEl.style.setProperty('--gs', `${fs.toFixed(0)}px`); glowEl.style.setProperty('--gy', `${gy.toFixed(0)}px`); }
+  };
   // the products' boxes wear their tiles' own picture and colour, through every filter the page has on them
   const dress = () => load.forEach((el, i) => {
     const f: string[] = [];
@@ -486,7 +549,7 @@ if (root && canvas && gl) {
     const a = PHOTOS[tall ? 'pa' : 'a'], fit = (p: Photo, z = 1) => Math.max((sw * p.P) / p.w, (sh2 * p.P) / p.h) / z;
     P = fit(a) * 1.035;
     kAir = tall ? (fit(PHOTOS[sw < 700 ? 'ds' : 'd']) * 1.02) / P : 1;
-    if (round && was !== tall) { for (const t of texs.values()) gl.deleteTexture(t.t); texs.clear(); ready = false; void getAll(); }
+    if (round && was !== tall) { for (const t of texs.values()) { gl.deleteTexture(t.t); gl.deleteTexture(t.d); } texs.clear(); ready = false; void getAll(); }
     handin = false;
     let rs: SRect[] | null = null;
     if (suSection && suTrack && suStage && suSlots.length && su!.classList.contains('is-pin')) {
@@ -572,19 +635,14 @@ if (root && canvas && gl) {
     pinEls.forEach((el, k) => {
       const a = gT * smooth(span(q, Q.top - 0.035 + 0.0022 * k, Q.top - 0.012 + 0.0022 * k)), p = pinAt[k];
       const pt = a > 0.01 && p ? project(p[0], p[1] - 2, p[2]) : null;
-      if (!pt || !pinWH[k][0] || pt[0] < pinWH[k][0] / 2 + 6 || pt[0] > sw - pinWH[k][0] / 2 - 6 || pt[1] < pinWH[k][1] + 18 || pt[1] > sh2) { if (el.style.opacity !== '0') el.style.opacity = '0'; return; }
+      if (!pt || !pinWH[k][0] || pt[0] < pinWH[k][0] / 2 + 6 || pt[0] > sw - pinWH[k][0] / 2 - 6 || pt[1] < pinWH[k][1] + 18 || pt[1] > sh2) { air.gone(el); return; }
       el.style.transform = `translate(${(pt[0] - pinWH[k][0] / 2).toFixed(1)}px,${(pt[1] - pinWH[k][1] - 16).toFixed(1)}px)`;
-      el.style.opacity = a.toFixed(3);
+      el.style.opacity = a.toFixed(3); el.style.visibility = 'visible'; delete el.dataset.faint;
     });
     // the yard from the air: the claim glows across the top of the frame, over the quay apron (round 13: there is no
     // band of water any more)
     const ga = gT * smooth(span(q, Q.top - 0.012, Q.top + 0.01));
-    if (ga > 0.01) {
-      const fs = clamp(sw * 0.036, 30, 54), gy = fs * (sw < 700 ? 1.25 : 0.8) + 16;
-      const v = `${fs.toFixed(0)}|${gy.toFixed(0)}`;
-      if (glowEl.dataset.v !== v) { glowEl.dataset.v = v; glowEl.style.setProperty('--gs', `${fs.toFixed(0)}px`); glowEl.style.setProperty('--gy', `${gy.toFixed(0)}px`); }
-    }
-    glowEl.style.opacity = ga.toFixed(3); glowEl.style.visibility = ga > 0.01 ? 'visible' : 'hidden';
+    if (ga > 0.01) { sizeGlow(); glowEl.style.opacity = ga.toFixed(3); glowEl.style.visibility = 'visible'; delete glowEl.dataset.faint; } else air.gone(glowEl);
     const tw = smooth(span(q, 0.05, 0.085)) * (1 - smooth(span(q, Q.rise[0] + 0.005, Q.rise[0] + 0.035)));
     trust.style.opacity = tw.toFixed(3); trust.style.visibility = tw > 0.01 ? 'visible' : 'hidden';
     head.style.opacity = (1 - smooth((q - 0.02) / 0.06)).toFixed(3);
@@ -616,7 +674,7 @@ if (root && canvas && gl) {
   };
   const readScroll = () => {
     const past = (parseFloat(getComputedStyle(stage).top) || 0) - track.getBoundingClientRect().top, len = LEN * innerHeight;
-    qT = clamp(past / len); o = clamp((past - len) / WIN);
+    qT = paced(clamp(past / len)); o = clamp((past - len) / WIN);
   };
   /* the page's steps (steps.ts): option 1's */
   // (round 16: each stop waits for the photographs on the way to it)
@@ -624,7 +682,7 @@ if (root && canvas && gl) {
   const stopsAt = () => {
     const base = scrollY + track.getBoundingClientRect().top - (parseFloat(getComputedStyle(stage).top) || 0), len = LEN * innerHeight, at = (qq: number) => base + qq * len;
     return [{ y: at(0), need: () => true }, { y: at(bayQ(0)), dur: 1.5, need: has('ab') }, { y: at(QB), dur: 1.3, need: has('abm') }, { y: at(QC), dur: 3.7, need: has('bmc') },
-      { y: at(Q_AIR), ch: 'partners', dur: 2.8, need: has('cgde') }];
+      { y: at(Q_AIR), ch: 'partners', dur: CLIMB, need: has('cgde') }];
   };
   addStops('partners', stopsAt, { el: root, ready: has(ORDER.join('')), stages: () => [stage], glow: () => (q > Q.top - 0.02 ? glowEl : q < 0.05 ? head.querySelector<HTMLElement>('h2') : null) });
   const snap = () => { readScroll(); q = qT; kick(); };
@@ -657,5 +715,5 @@ if (root && canvas && gl) {
   requestAnimationFrame(() => { measure(); kick(); });
   // review hooks: the flight drawn at q; the state
   (window as unknown as { __vzAt: unknown }).__vzAt = (v: number) => render(camAt(v), v, 0.45 * smooth(span(v, Q.drift + 0.01, Q.focus - 0.01)));
-  (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, kAir, tall, handin, ready, photos: [...texs.keys()].join(''), cam: camAt(q), keys: KEY, PB, END, GC, verts: N1, gl2: !!gl2 });
+  (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, kAir, tall, handin, ready, primed, photos: [...texs.keys()].join(''), cam: camAt(q), keys: KEY, PB, END, GC, verts: N1, gl2: !!gl2 });
 }
