@@ -486,6 +486,7 @@ export function initDock(root: HTMLElement, opts: DockOpts) {
   if (endStill) lastP = 1;
   const redraw = () => draw(lastP, lastT);
   let isReady = false;
+  const came: boolean[] = [];                                         // which of the closer photographs are in (or failed)
   const ready = () => { isReady = true; root.classList.add('is-ready'); redraw(); opts.onReady?.(); };
   // the closer photographs, for the current light; a newer call (a theme switch) makes an older one's arrivals stale
   let gen = 0;
@@ -512,7 +513,7 @@ export function initDock(root: HTMLElement, opts: DockOpts) {
         if (g !== gen) return;
         (hold ? into : feath)[j + 1] = feathered(im, im.naturalWidth || L.w, im.naturalHeight || L.h, L.feather);   // late arrivals go straight in
         if (isReady && !hold) redraw();
-      }).catch(() => {});
+      }).catch(() => {}).then(() => { if (g === gen) came[j + 1] = true; });
   };
   (l0ok() ? Promise.resolve() : l0.decode().catch(() => {})).then(() => {
     if (!endStill) ready();
@@ -552,7 +553,9 @@ export function initDock(root: HTMLElement, opts: DockOpts) {
     Promise.all([l0in, ...loadMore(next)]).then(done);
     setTimeout(done, 2500);
   });
-  const api = { redraw, cam: () => cam };
+  // the descent can start: the first photograph and the next two (the closest is fetched at the first move, and is seen last)
+  const set = () => isReady && LAY.slice(1, last + 1).every((_, j) => j + 1 >= 3 || came[j + 1]);
+  const api = { redraw, cam: () => cam, set };
   if (!animate) return api;
   run(root, (f) => { lastP = f.p; lastT = f.t; draw(f.p, f.t); }, { tau: 0.32, idle: true });
   return api;

@@ -1,0 +1,85 @@
+---
+/*
+  Lab: the three partners' yards on the real home page (/lab/yard/), one switch each, and what the automatic choice (pick.ts)
+  picks on this device. Changing the yard loads the page again and comes back to the same stop. "Show the waiting" makes
+  every chapter keep the visitor about 3 s (steps.ts, ?wait), to see on a fast line what a slow one sees.
+*/
+const yards = [{ k: 'old', label: 'Before' }, { k: 'new', label: 'Option 1' }, { k: '2', label: 'Option 2' }];
+---
+<nav class="ylab" data-ylab aria-label="Compare the yards">
+  <div class="ylab__row">
+    {yards.map((y) => <a class="ylab__sw" href={`?yard=${y.k}`} data-yard={y.k}>{y.label}</a>)}
+    <a class="ylab__wait" href="?wait" data-ylab-wait>Show the waiting</a>
+  </div>
+  <p class="ylab__auto" data-ylab-auto>Automatic choice: checking this connection</p>
+</nav>
+
+<script>
+  import { JUMP } from '../../../scripts/steps';
+  import type { Pick } from './pick';
+  type S = { y: number; stops: { g: string; y: number; ready: boolean }[] };
+  const w = window as unknown as { __yard?: Pick; __steps?: () => S };
+  const bar = document.querySelector<HTMLElement>('[data-ylab]')!, line = bar.querySelector<HTMLElement>('[data-ylab-auto]')!;
+  const q = new URLSearchParams(location.search), KEY = 'yard-at', waiting = q.has('wait');
+  const NAME = { old: 'Before', new: 'Option 1', '2': 'Option 2' } as const;
+  const wait = bar.querySelector<HTMLAnchorElement>('[data-ylab-wait]')!;
+  const address = (yard: string | null, wt: boolean) => { const s = [yard ? `yard=${yard}` : '', wt ? 'wait' : ''].filter(Boolean).join('&'); return location.pathname + (s ? `?${s}` : ''); };
+  const own = () => (w.__steps?.().stops ?? []).filter((s) => s.g === 'partners' || s.g === 'cargo');
+  const keep = () => {
+    const l = own(), y = scrollY;
+    if (!l.length) return;
+    try { sessionStorage.setItem(KEY, String(l.reduce((b, s, i) => (Math.abs(s.y - y) < Math.abs(l[b].y - y) ? i : b), 0))); } catch { /* private mode: from the yard's start */ }
+  };
+  const asked = q.get('yard');
+  for (const a of bar.querySelectorAll<HTMLAnchorElement>('[data-yard]')) { a.href = address(a.dataset.yard!, waiting); a.addEventListener('click', keep); }
+  wait.href = address(asked, !waiting); wait.addEventListener('click', keep); if (waiting) wait.setAttribute('aria-current', 'true');
+  const say = () => {
+    const p = w.__yard;
+    if (!p) return;
+    bar.querySelector(`[data-yard="${asked ?? p.yard}"]`)?.setAttribute('aria-current', 'true');
+    const net = p.mbps ? `${p.mbps >= 9.95 ? `${Math.round(p.mbps)}${p.from === 'browser' ? ' or more' : ''}` : p.mbps.toFixed(1)} Mbit/s, photographs in ${p.seconds! < 0.1 ? 'under 0.1' : p.seconds!.toFixed(1)} s` : 'connection speed unknown';
+    line.textContent = `Automatic choice here: ${NAME[p.yard]} (${net}${p.weak ? ', lighter device' : ''})`;
+  };
+  addEventListener('helen-yard', say); say();
+
+  // open at the yard, or at the stop the switch was used on, once that is ready to be seen
+  let at = 0, t0 = performance.now();
+  try { at = parseInt(sessionStorage.getItem(KEY) ?? '0', 10) || 0; sessionStorage.removeItem(KEY); } catch { /* none */ }
+  const go = () => {
+    if (scrollY > 4) return;                                           // the visitor is already on the way
+    const s = own()[at];
+    if (!s || document.readyState !== 'complete' || (!s.ready && performance.now() - t0 < 15000)) { setTimeout(go, 100); return; }
+    scrollTo({ top: s.y, behavior: 'instant' });
+    requestAnimationFrame(() => requestAnimationFrame(() => dispatchEvent(new CustomEvent(JUMP))));
+    document.documentElement.dataset.ylab = 'in';
+  };
+  if (!q.has('top')) setTimeout(go, 200);                              // ?top: from the top of the page, the hero first
+  // only over the yard and the boxes on show: further on it would cover the scenes' own panels
+  const show = () => {
+    const l = own();
+    const end = l.find((s) => s.g === 'cargo') ?? l[l.length - 1];
+    if (end) bar.classList.toggle('is-away', scrollY > 60 && (scrollY < l[0].y - 1.2 * innerHeight || scrollY > end.y + 0.1 * innerHeight));
+  };
+  addEventListener('scroll', show, { passive: true }); show();
+</script>
+
+<style>
+  .ylab { position: fixed; z-index: 49; right: var(--gutter); bottom: 1.1rem; display: grid; justify-items: center; gap: 0.4rem; padding: 0.45rem 0.45rem 0.55rem; border-radius: 1.6rem;
+    background: rgb(8 14 28 / 0.88); border: 1px solid rgb(255 255 255 / 0.22); box-shadow: 0 10px 30px rgb(0 0 0 / 0.3); color: #F3EEE2; transition: opacity 0.3s ease; }
+  .ylab.is-away { opacity: 0; pointer-events: none; }
+  .ylab__row { display: flex; gap: 2px; }
+  .ylab a { display: flex; align-items: center; min-height: 42px; padding: 0 1.05rem; border-radius: 999px; color: #fff; font-weight: 600; font-size: 0.92rem; text-decoration: none; white-space: nowrap; }
+  .ylab a:hover { background: rgb(255 255 255 / 0.12); }
+  .ylab a:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
+  .ylab__sw[aria-current] { background: var(--signal) !important; color: var(--ink-fixed); }
+  .ylab__wait { margin-left: 0.5rem; border: 1px solid rgb(255 255 255 / 0.28); font-weight: 500 !important; }
+  .ylab__wait[aria-current] { border-color: var(--signal); color: var(--signal); }
+  .ylab__auto { margin: 0; padding: 0 0.9rem; font-size: 0.78rem; line-height: 1.35; text-align: center; color: rgb(243 238 226 / 0.8); }
+  @media (max-width: 699px) {
+    .ylab { right: var(--gutter); bottom: 5.6rem; width: calc(100% - 2 * var(--gutter)); border-radius: 1.2rem; }
+    .ylab__row { width: 100%; justify-content: space-between; }
+    .ylab a { padding: 0 0.62rem; font-size: 0.8rem; }
+    .ylab__wait { margin-left: 0; }
+    .ylab__auto { font-size: 0.72rem; }
+  }
+</style>

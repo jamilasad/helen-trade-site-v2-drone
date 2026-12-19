@@ -1,5 +1,6 @@
 ---
-/* The home page. yard: the partners' section as the 3D yard (option 1) or as photographs (option 2, /option-2/) */
+/* The home page. yard: the partners' section. 'visit': the 3D yard (option 1). 'auto': both are on the page and the visitor's
+   connection and device decide which one starts (lab/partners/pick.ts; ?yard=old, new or 2 asks for one). */
 import Base from '../layouts/Base.astro';
 import HeroDock from '../components/lab/hero/HeroDock.astro';
 import ProofStrip from '../components/ProofStrip.astro';
@@ -15,7 +16,7 @@ import Guide from '../components/Guide.astro';
 import Contact from '../components/Contact.astro';
 import RouteLine from '../components/RouteLine.astro';
 import StepRail from '../components/StepRail.astro';
-const { yard = 'visit' } = Astro.props as { yard?: 'visit' | 'stills' };
+const { yard = 'visit' } = Astro.props as { yard?: 'visit' | 'auto' };
 ---
 <Base
   title="Helen Trade International · Customs clearing and transport, Bangladesh"
@@ -44,7 +45,8 @@ const { yard = 'visit' } = Astro.props as { yard?: 'visit' | 'stills' };
   <!-- Clients and partners (partners lab round 3, F · Yard visit): a drone visit down the container yard aisle, past
        the partners' boxes, up over the terminal and down onto one ship's load, which becomes the products section's
        ship. Replaces the Clients.astro logo board (kept, unused). Logos are demo only, pending permission. -->
-  {yard === 'stills' ? <PartnersStills /> : <PartnersVisit />}
+  <PartnersVisit />
+  {yard === 'auto' && <template data-yard-alt><PartnersStills /></template>}
   <!-- What we clear (products lab round 5; round 8: three boxes on show, the rest stowed and on /what-we-clear/): example boxes stowed on the journey's ship, which then glides
        straight into the journey's first frame (<Journey handin />). PartnersVisit pulls this section up under itself
        (inline margin-top) so its flight ends on this ship. -->
@@ -72,6 +74,7 @@ const { yard = 'visit' } = Astro.props as { yard?: 'visit' | 'stills' };
     { id: 'about', label: 'About us', el: '#about' },
     { id: 'contact', label: 'Contact', el: '#contact' },
   ]} />
+  <slot />
 </Base>
 
 <script>

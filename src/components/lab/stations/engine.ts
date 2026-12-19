@@ -16,6 +16,7 @@
   Without html.motion (reduced motion, Save-Data) nothing here runs and each lab section is its plain final layout.
 */
 import { stepsOn, JUMP } from '../../../scripts/steps';
+import { near } from '../../../scripts/near';
 
 export const WINDOW = 200;
 
@@ -178,12 +179,9 @@ export function initStage(root: HTMLElement, o: Opts) {
 
 /** Load images marked data-src once the section is within two screens. */
 export function lazyNear(root: HTMLElement) {
-  const io = new IntersectionObserver((es) => {
-    if (!es.some((e) => e.isIntersecting)) return;
-    io.disconnect();
+  void near(root, 2).then(() => {
     root.querySelectorAll<HTMLImageElement>('img[data-src]').forEach((i) => { i.src = i.dataset.src!; i.removeAttribute('data-src'); });
     root.querySelectorAll<HTMLSourceElement>('source[data-srcset]').forEach((s) => { s.srcset = s.dataset.srcset!; s.removeAttribute('data-srcset'); });
     root.classList.add('is-near');
-  }, { rootMargin: '200% 0px' });
-  io.observe(root);
+  });
 }

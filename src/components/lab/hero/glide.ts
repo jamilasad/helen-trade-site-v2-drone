@@ -11,6 +11,7 @@
 */
 import { motion } from './scrub';
 import { magnified, zooming, zoomWheel } from '../../../scripts/zoom';
+import { holdOn, holdOff } from '../../../scripts/hold';
 
 type Opts = {
   /* the share of the pinned scroll the descent takes; past it the landed frame holds, so the glide skips it */
@@ -18,6 +19,8 @@ type Opts = {
   /* seconds for the whole descent, and for the climb back */
   down: number;
   up: number;
+  /* round 16: the photographs the descent starts with are in. Until then a push is held: the view drifts, the title glows */
+  ready?: () => boolean;
 };
 
 const ease = (x: number) => x + (0.5 - 0.5 * Math.cos(Math.PI * x) - x) * 0.4;
@@ -52,7 +55,25 @@ export function glide(section: HTMLElement, o: Opts) {
     put(y0 + (y1 - y0) * ease(x));
     raf = requestAnimationFrame(step);
   };
+  let held = 0;
   const go = (k: number) => {
+    if (held && k < 0) { clearTimeout(held); held = 0; section.classList.remove('is-waiting'); holdOff(500); return; }
+    if (held) return;
+    if (k > 0 && !dir && o.ready && !o.ready()) {
+      const t0 = performance.now(), y = scrollY, scene = section.querySelector<HTMLElement>('.dk__scene');
+      section.classList.add('is-waiting');
+      holdOn({ stages: scene ? [scene] : [], glow: section.querySelector<HTMLElement>('h1') });
+      const look = () => {
+        if (Math.abs(scrollY - y) > 4) { held = 0; section.classList.remove('is-waiting'); holdOff(500); return; }
+        if (!o.ready!() && performance.now() - t0 < 5000) { held = window.setTimeout(look, 50); return; }
+        held = 0; section.classList.remove('is-waiting'); holdOff(1400); fly(1);
+      };
+      held = window.setTimeout(look, 40);
+      return;
+    }
+    fly(k);
+  };
+  const fly = (k: number) => {
     const g = geo();
     // down: to the landing (the held frames after it are skipped at the end); up: from the landing to the top
     y0 = k > 0 ? scrollY : Math.min(scrollY, g.land);
@@ -66,7 +87,7 @@ export function glide(section: HTMLElement, o: Opts) {
   };
 
   /* wheel and trackpad */
-  let wheelT = -1e9, wheelK = 0, held = 0, acc = 0, accT = -1e9;
+  let wheelT = -1e9, wheelK = 0, mine = 0, acc = 0, accT = -1e9;
   addEventListener('wheel', (e) => {
     if (zoomWheel(e) || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // a pinch or a magnified page (zoom.ts), sideways
     const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
@@ -76,18 +97,18 @@ export function glide(section: HTMLElement, o: Opts) {
     wheelT = now; wheelK = k;
     if (dir) {
       e.preventDefault();
-      if (k !== dir && Math.abs(dy) >= 4) { held = k; go(k); }
+      if (k !== dir && Math.abs(dy) >= 4) { mine = k; go(k); }
       return;
     }
-    if (stream && held === k) { e.preventDefault(); return; }         // the tail of the flick that ran a glide
-    held = 0;
+    if (stream && mine === k) { e.preventDefault(); return; }         // the tail of the flick that ran a glide
+    mine = 0;
     if (!takes(k)) return;
     e.preventDefault();
     // a deliberate push, not a trackpad's twitch
     acc = now - accT < 250 && Math.sign(acc) === k ? acc + dy : dy;
     accT = now;
     if (Math.abs(acc) < 12) return;
-    acc = 0; held = k; go(k);
+    acc = 0; mine = k; go(k);
   }, { passive: false });
 
   /* keys: Down, Page Down, Space; Up, Page Up, Shift+Space. Home and End stay the browser's. */

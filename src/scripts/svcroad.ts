@@ -17,6 +17,7 @@ import { zoomWheel } from './zoom';
 import gen from '../data/drone.gen.json';
 import { WINDOW, roadFrame, journeyCam, roadIdle, TRUCK_LEN, DOCK_X, LANE_Y, DRIVE, STRIP, STRIP_PHASE } from './handoff';
 import { addStops, stepsOn, JUMP } from './steps';
+import { onUrge } from './near';
 
 const clamp = (v: number, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const lerp = (a: number, b: number, u: number) => a + (b - a) * u;
@@ -49,9 +50,19 @@ export function initServiceRoad() {
   if (!root || !html.classList.contains('motion')) return;
   // fetch the road picture two screens ahead of the section (the journey's hand-off has it cached by then anyway)
   const near = new IntersectionObserver((es) => {
-    if (es.some((e) => e.isIntersecting)) { root.classList.add('is-near'); near.disconnect(); }
+    if (es.some((e) => e.isIntersecting)) begin();
   }, { rootMargin: '200% 0px' });
+  let roadIn = false;                                                    // the road picture is in (round 16: the steps wait for it)
+  const begin = () => {
+    if (root.classList.contains('is-near')) return;
+    root.classList.add('is-near'); near.disconnect();
+    const im = new Image(), done = () => { roadIn = true; };
+    im.onload = () => void im.decode().catch(() => {}).then(done);
+    im.onerror = () => { if (im.src.endsWith('.avif')) im.src = `${STRIP.base}.webp`; else done(); };
+    im.src = `${STRIP.base}.avif`;
+  };
   near.observe(root);
+  onUrge(root, begin);
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   root.classList.add('is-road');
   const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
@@ -381,7 +392,9 @@ export function initServiceRoad() {
   for (const ev of ['wheel', 'keydown', 'pointerdown'] as const) addEventListener(ev, yours, { passive: true });
 
   // the page's steps: the heading, then each service docked (the last, all five in the stack, is the chapter's overview)
-  addStops('services', () => states().map((y, k, a) => (k === a.length - 1 ? { y, ch: 'services' } : { y })));
+  addStops('services', () => states().map((y, k, a) => (k === a.length - 1 ? { y, ch: 'services' } : { y })), {
+    el: root, ready: () => roadIn, stages: () => [mapLayer, roadLayer],
+  });
   addEventListener(JUMP, () => { onScroll(); shown = target; apply(shown, performance.now() / 1000); });
 
   measure(); onScroll(); shown = target;

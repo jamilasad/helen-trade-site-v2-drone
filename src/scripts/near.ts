@@ -1,10 +1,17 @@
+/* round 16: a scene can also be asked for, whatever its distance. The steps (steps.ts) ask for the next scene as soon as the
+   one on show has all it needs, so it loads while the visitor is reading and not during the flight to it. */
+const asks = new Set<{ el: Element; go: () => void }>();
+export const onUrge = (el: Element, go: () => void) => { const a = { el, go }; asks.add(a); return () => { asks.delete(a); }; };
+export const urge = (el: Element | null | undefined) => {
+  if (el) for (const a of [...asks]) if (el.contains(a.el) || a.el.contains(el)) { asks.delete(a); a.go(); }
+};
 /* Loading by distance (PERFORMANCE-options.md, A1): a scene fetches its pictures only once the visitor comes within
    `screens` screens of it, so a phone on a slow connection downloads the page it is looking at first. A page opened
    or restored further down starts at once. */
 export const near = (el: Element, screens = 1) => new Promise<void>((ok) => {
-  const io = new IntersectionObserver((es) => {
-    if (es.some((e) => e.isIntersecting)) { io.disconnect(); ok(); }
-  }, { rootMargin: `${Math.round(screens * 100)}% 0px` });
+  const done = () => { io.disconnect(); off(); ok(); };
+  const off = onUrge(el, done);
+  const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) done(); }, { rootMargin: `${Math.round(screens * 100)}% 0px` });
   io.observe(el);
 });
 /* a breath between pieces of start-up work (PERFORMANCE-options.md, B4): one long task becomes many short ones, so

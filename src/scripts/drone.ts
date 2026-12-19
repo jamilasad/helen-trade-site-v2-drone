@@ -13,6 +13,7 @@ import { TRUCK_LIGHTS, TRUCK_LIGHTS_BG } from './trucklights';
 import { TAIL, ZOOM, DRIVE_T, DRIVE, STRIP, ROAD_START, ROAD_COPIES, ROAD_SUN, roadFrame, journeyCam } from './handoff';
 import { createSky } from './dronesky';
 import { addStops, stepsOn, stepGliding, JUMP } from './steps';
+import { onUrge } from './near';
 import { calm } from './near';
 
 type Kf = C.Kf;
@@ -168,7 +169,10 @@ export function initDrone() {
     const ld = parseFloat(body.dataset.lead || '') || 0, rg = Math.max(1, body.offsetHeight - sticky.offsetHeight - ld);
     return scrollY + body.getBoundingClientRect().top - hp + ld + (tt / TOTAL) * rg;
   };
-  addStops('journey', () => C.STOPS.map((tt, i) => ({ y: stopY(tt), ...(i === 0 ? { dur: 4.6 } : {}), ...(i === C.STOPS.length - 1 ? { ch: 'journey' } : {}) })));
+  addStops('journey', () => C.STOPS.map((tt, i) => ({ y: stopY(tt), ...(i === 0 ? { dur: 4.6 } : {}), ...(i === C.STOPS.length - 1 ? { ch: 'journey' } : {}) })), {
+    el: root, ready: () => root.classList.contains('is-ready') || root.classList.contains('is-failed'),
+    stages: () => [...scene.querySelectorAll<HTMLElement>('.jgrade, .jlamps')], glow: () => root.querySelector<HTMLElement>('.stage.is-active h3'),
+  });
 
   let started = false;
   /* warm the cache: once the page has loaded and gone quiet, fetch the first view's pictures at low priority, so the
@@ -176,7 +180,7 @@ export function initDrone() {
      when the visitor asked to save data or is on a 2G connection. */
   const warmed: HTMLImageElement[] = [];
   const warm = () => {
-    if (started) return;
+    if (started || warmed.length) return;
     const nc = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
     if (nc?.saveData || /2g/.test(nc?.effectiveType ?? '')) return;
     const res = cinema ? 1536 : 1024, use = cinema ? 'cinema' : 'phone';
@@ -199,11 +203,16 @@ export function initDrone() {
      (PRELOAD_MARGIN, two screens) whatever the page is doing */
   const urgent = () => root.getBoundingClientRect().top < innerHeight * (1 + parseFloat(C.PRELOAD_MARGIN) / 100);
   const io = new IntersectionObserver((es) => {
-    if (!es.some((e) => e.isIntersecting) || started) return;
-    io.disconnect();
-    void calm(urgent).then(() => { if (!started) { started = true; start().catch(fail); } });
+    if (es.some((e) => e.isIntersecting)) begin();
   }, { rootMargin: '400% 0px' });
+  let begun = false;
+  const begin = () => {
+    if (begun) return;
+    begun = true; io.disconnect();
+    void calm(urgent).then(() => { if (!started) { started = true; start().catch(fail); } });
+  };
   io.observe(root);
+  onUrge(root, () => { warm(); begin(); });                             // (round 16) asked for by the steps
   const fail = (e: unknown) => { console.warn('journey failed, showing the static version', e); root.classList.add('is-failed'); };
 
   async function start() {

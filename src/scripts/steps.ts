@@ -15,17 +15,30 @@
   Zooming never scrolls (round 15): a pinch, and any panning while the page is magnified, is left to the browser; a new
   size (the browser's own zoom, the window, a turned phone) puts the page back on the stop it was on, with no glide.
 
+  No flight into a scene that is not there yet (round 16): while the visitor reads, the next scene is asked to load (near.ts
+  urge); if a push comes before it is ready, the scene on show keeps moving (hold.ts) and the glide starts the moment it is.
+
   Off with reduced motion, in lite mode and with ?nosteps.
 */
 import { magnified, zooming, zoomWheel } from './zoom';
+import { holdOn, holdOff } from './hold';
+import { urge } from './near';
 /* out: the way out of the scenes, at the top of the plain page after them. One push from the last scene glides there; but
    the page below it is the visitor's own, so a push up from further down is not caught (round 14) */
-export type Stop = { y: number; dur?: number; ch?: string; out?: boolean };
+/* need: what this one stop waits for, where that is less than its whole scene */
+export type Stop = { y: number; dur?: number; ch?: string; out?: boolean; need?: () => boolean };
 type Found = Stop & { g: string };
+/* el: the scene's section; ready: everything it shows is in; stages: what drifts while the page waits on this scene for the
+   next one, and glow: the line that lights up meanwhile (hold.ts) */
+export type Scene = { el?: Element | null; ready?: () => boolean; stages?: () => HTMLElement[]; glow?: () => HTMLElement | null };
 
-const groups = new Map<string, () => Stop[]>();
+const groups = new Map<string, Scene & { get: () => Stop[] }>();
 /** A scene's stops: a function, called whenever they are needed (they move with the layout). */
-export const addStops = (id: string, get: () => Stop[]) => { groups.set(id, get); invalidate(); };
+export const addStops = (id: string, get: () => Stop[], scene: Scene = {}) => {
+  groups.set(id, { ...scene, get });
+  for (const s of scene.stages?.() ?? []) if (s.parentElement) s.parentElement.style.overflowX = 'clip';   // the drift never widens the page
+  invalidate();
+};
 export const stepsOn = () => document.documentElement.classList.contains('steps');
 export const JUMP = 'helen-jump';
 /* true while a step's glide is running: the scenes then follow the page exactly, with no easing of their own (the glide
@@ -48,14 +61,14 @@ const all = (): Found[] => {
   const now = performance.now();
   if (cache && now - cacheT < 1500) return cache;
   const out: Found[] = [];
-  for (const [g, get] of groups) {
+  for (const [g, { get }] of groups) {
     try { for (const s of get()) if (Number.isFinite(s.y)) out.push({ ...s, g }); } catch { /* a scene not ready yet */ }
   }
   out.sort((a, b) => a.y - b.y);
   const m: Found[] = [];
   for (const s of out) {
     const p = m[m.length - 1];
-    if (p && s.y - p.y < 6) { p.dur = s.dur ?? p.dur; p.ch = p.ch ?? s.ch; } else m.push(s);
+    if (p && s.y - p.y < 6) { p.dur = s.dur ?? p.dur; p.ch = p.ch ?? s.ch; p.need = p.need ?? s.need; } else m.push(s);
   }
   cache = m; cacheT = now;
   return m;
@@ -124,11 +137,46 @@ export function startSteps(chapters: Chapter[]) {
     note(to.y);
     requestAnimationFrame(tick);
   };
+  /* ---- the next scene not in yet: hold on this one, moving, and go the moment it is (or after HOLD ms, as it is) ---- */
+  const HOLD = 9000, PRETEND = /[?&]wait\b/.test(location.search) ? 2800 : 0;     // ?wait: show the waiting on a fast line too
+  let held: { to: Found; d: number; t0: number; y: number; from: string } | null = null, heldMs = 0;
+  const groupAt = (y: number) => { let g = ''; for (const s of all()) if (s.y <= y + 3) g = s.g; return g; };
+  const missing = (to: Found) => { const r = to.need ?? groups.get(to.g)?.ready; return !!r && !r(); };
+  const waits = (to: Found, from: string, since = 0) => missing(to) || (since < PRETEND && to.g !== from && !to.out);
+  const hold = (to: Found, d: number) => {
+    const from = groupAt(scrollY), s = groups.get(from);
+    held = { to, d, t0: performance.now(), y: scrollY, from };
+    urge(groups.get(to.g)?.el);
+    holdOn({ stages: s?.stages?.(), glow: s?.glow?.(), next: to.g === from ? undefined : chapters.find((c) => c.id === to.g)?.label });
+    setTimeout(look, 40);
+  };
+  const look = () => {
+    if (!held) return;
+    const { to, d, t0, from } = held, t = performance.now() - t0;
+    if (waits(to, from, t) && t < HOLD) { setTimeout(look, 50); return; }
+    heldMs = t; held = null;
+    const next = stepFrom(scrollY, d);                                // (the layout may have settled meanwhile)
+    holdOff(next ? Math.min(1400, 0.45 * durFor(scrollY, next, d)) : 500);
+    if (next) glide(next, d);
+  };
+  const drop = () => { if (held) { held = null; holdOff(500); } };
   const step = (d: number) => {
     if (tw) { want(d); return; }
+    if (held) { if (d === held.d) return; drop(); }
     const to = stepFrom(scrollY, d);
-    if (to) glide(to, d);
+    if (!to) return;
+    if (waits(to, groupAt(scrollY))) hold(to, d); else glide(to, d);
   };
+  /* ---- the scene after this one starts loading once this one has everything (its heavy work waits for a still page: near.ts calm) ---- */
+  const asked = new Set<string>();
+  const ahead = setInterval(() => {
+    if (document.hidden) return;
+    const at = groupAt(scrollY), gs = [...new Set(all().map((s) => s.g))], k = gs.indexOf(at);
+    if (k < 0 || (groups.get(at)?.ready?.() ?? true) === false) return;
+    const n = gs[k + 1];
+    if (n && !asked.has(n)) { asked.add(n); urge(groups.get(n)?.el); }
+    if (k >= gs.length - 2) clearInterval(ahead);
+  }, 400);
   // a fresh push while gliding: on the same way, one more stop after this one; the other way, back where it came from
   const want = (d: number) => {
     if (!tw) { step(d); return; }
@@ -173,7 +221,7 @@ export function startSteps(chapters: Chapter[]) {
     const now = `${innerWidth}|${devicePixelRatio}`;
     if (now === sizes) return;                                       // a phone's address bar, or a scene asking for a re-measure
     sizes = now; sized = performance.now();
-    tw = null; queued = 0; clearTimeout(restT);                      // (a glide under way: note() has where it was going)
+    drop(); tw = null; queued = 0; clearTimeout(restT);              // (a glide under way: note() has where it was going)
     later.forEach(clearTimeout);
     later = [0, 60, 250, 600].map((t) => window.setTimeout(() => requestAnimationFrame(place), t));   // as the scenes re-measure
   }, { passive: true });
@@ -271,7 +319,7 @@ export function startSteps(chapters: Chapter[]) {
   addEventListener('pointerup', () => { if (dragging) { dragging = false; clearTimeout(restT); restT = window.setTimeout(rest, 160); } }, { passive: true });
   const rest = () => {
     if (!tw && !jumping && performance.now() - sized > 900) note();
-    if (tw || touching || dragging || jumping || !dir || zooming() || performance.now() - armed > 3000) return;
+    if (tw || held || touching || dragging || jumping || !dir || zooming() || performance.now() - armed > 3000) return;
     const y = scrollY;
     if (!inside(y) || atStop(y)) return;
     const to = stepFrom(y, dir);
@@ -279,6 +327,7 @@ export function startSteps(chapters: Chapter[]) {
   };
   addEventListener('scroll', () => {
     const y = scrollY;
+    if (held && Math.abs(y - held.y) > 4) drop();                    // the scrollbar, find in page: no waiting any more
     if (performance.now() - sized < 900) { lastY = y; dir = 0; return; }   // the browser keeping its place in the new size, or place()
     if (Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY);
     lastY = y;
@@ -294,17 +343,25 @@ export function startSteps(chapters: Chapter[]) {
   let jumping = false;
   const jumpTo = (y: number) => {
     if (jumping) return;
-    tw = null; queued = 0;
+    drop(); tw = null; queued = 0;
     if (Math.abs(scrollY - y) < 2) return;
     jumping = true;
     veil.classList.add('is-on');
     setTimeout(() => {
       put(y);
       dispatchEvent(new CustomEvent(JUMP));
-      requestAnimationFrame(() => requestAnimationFrame(() => {
+      // into a scene that has not loaded: its name glows on the dark until it has (4 s at most)
+      const s = all().find((v) => Math.abs(v.y - scrollY) < 4), t0 = performance.now(), scene = s && groups.get(s.g);
+      urge(scene?.el);
+      const cold = !!scene?.ready && !scene.ready();
+      if (cold) holdOn({ next: chapters.find((c) => c.id === s!.g)?.label });
+      const lift = () => {
+        if (cold && !scene!.ready!() && performance.now() - t0 < 4000) { setTimeout(lift, 60); return; }
+        if (cold) holdOff(500);
         dispatchEvent(new CustomEvent(JUMP));                        // and once more, after the scenes' own scroll handlers
         setTimeout(() => { veil.classList.remove('is-on'); jumping = false; rail?.sync(); }, 140);
-      }));
+      };
+      requestAnimationFrame(() => requestAnimationFrame(lift));
     }, 240);
   };
 
@@ -341,7 +398,7 @@ export function startSteps(chapters: Chapter[]) {
     bindRail: (r: { sync: () => void }) => { rail = r; r.sync(); },
   };
   // review: window.__steps() lists the stops and where the page is
-  (window as unknown as { __steps?: () => object }).__steps = () => ({ y: scrollY, stops: all().map((s) => ({ g: s.g, y: Math.round(s.y), ch: s.ch, dur: s.dur })), tw, where: where() });
+  (window as unknown as { __steps?: () => object }).__steps = () => ({ y: scrollY, stops: all().map((s) => ({ g: s.g, y: Math.round(s.y), ch: s.ch, dur: s.dur, ready: !missing(s) })), tw, wait: held ? Math.round(performance.now() - held.t0) : 0, held: Math.round(heldMs), where: where() });
   return api;
 }
 export type Steps = NonNullable<ReturnType<typeof startSteps>>;

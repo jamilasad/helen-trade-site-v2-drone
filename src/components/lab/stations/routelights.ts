@@ -993,7 +993,7 @@ export function initRouteLights() {
     { y: stage.yAt(0.405), dur: 2.4 },
     ...[0, 1, 2, 3].map((i) => ({ y: stage.yAt(zArr(i) + 0.028) })),
     { y: stage.yAt(1) - 1, ch: 'stations', dur: 2.6 },
-  ]);
+  ], { el: root, ready: () => root.classList.contains('is-near') && all<HTMLImageElement>('.rl__satimg, .rl__tile img').every((im) => im.complete) });
   if (stage && isTree) addStops('after', () => {
     const hd = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, st = root.querySelector<HTMLElement>('.rl__sticky');
     const top = st ? parseFloat(getComputedStyle(st).top) || 0 : hd;

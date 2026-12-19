@@ -226,7 +226,7 @@ const few = items.length < categories.length;
 <script>
   import { createLabSea, type LabSea } from '../../../scripts/lab/sea';
   import { dprFor, onLowFps } from '../../../scripts/dpr';
-  import { near, breathe, calm, fileBitmap } from '../../../scripts/near';
+  import { near, calm, fileBitmap } from '../../../scripts/near';
   import { addStops, stepsOn, stepGliding, JUMP } from '../../../scripts/steps';
   import { shipAtStart } from '../../../scripts/drone';
   import { createLife, type LifeCtx } from '../../../scripts/dronelife';
@@ -248,7 +248,12 @@ const few = items.length < categories.length;
     root.classList.add('is-js');
     if (motion) root.classList.add('is-pin');
     // its background pictures (the sea plate, the box interiors) wait until the visitor is two screens away (CSS)
-    near(root, 2).then(() => root.classList.add('is-near'));
+    // (round 16: or as soon as the yard has all it needs (steps.ts urge): they used to be asked for in the middle of the flight
+    //  here, and the ship and the sea dropped in on the way)
+    near(root, 2).then(() => {
+      root.classList.add('is-near');
+      for (const im of all<HTMLImageElement>('img[loading="lazy"]')) im.loading = 'eager';
+    });
     const idx = (id: string) => Math.max(0, tks.findIndex((b) => b.dataset.id === id));
     const HERO = idx('ceramic');                                       // amber, tint none: the journey's own hero box
 
@@ -299,6 +304,7 @@ const few = items.length < categories.length;
     type Box = { x: number; y: number; w: number; h: number };
     let geo: { sx: number; sy: number; rx: number; ry: number; s: number }[] = [];
     let sailDist = 0, speed = 0.55, drift = 0, unit = 1, stageTop = 0;
+    let lead = 0;                                                      // round 16, from the yard (data-lead): px this stage waits under the yard's fade, so it can be slower
     let shipBox: Box = { x: 0, y: 0, w: 1, h: 1 };                    // the moored hull, css px in the stage
     let mv = { dx: 0, dy: 0, k: 1, r: 0 };                             // the ship's move: glide (or sail), scale, heading (deg)
     let inDx = 0, lastYard = false;                                    // round 8: her sail-in, through the water (not a camera move)
@@ -557,6 +563,8 @@ const few = items.length < categories.length;
     };
 
     const measure = () => {
+      lead = motion ? parseFloat(root.dataset.lead ?? '') || 0 : 0;
+      root.style.setProperty('--su-lead', `${lead}px`);
       place();
       boxes.forEach((b) => { b.style.transform = ''; });
       ship.style.transform = '';
@@ -571,7 +579,7 @@ const few = items.length < categories.length;
       shipBox = { x: sr.left - st.left, y: sr.top - st.top, w: sr.width, h: sr.height };
       sailDist = stage.clientWidth + sr.width * 0.6;
       stageTop = parseFloat(getComputedStyle(stage).top) || 0;
-      unit = Math.max(1, (track.offsetHeight - stage.offsetHeight - (handin ? WIN : 0)) / LEN);
+      unit = Math.max(1, (track.offsetHeight - stage.offsetHeight - lead - (handin ? WIN : 0)) / LEN);
       // the journey's first frame, from its own camera (drone.ts), moved into this stage's px (both pin at the same top)
       hand = null;
       const j = handin && journey ? shipAtStart(journey) : null;
@@ -732,7 +740,7 @@ const few = items.length < categories.length;
        The water flows past her (the camera drifts with her, so she is under way even while she holds still on
        screen) and the Codex wake lies under her, hull on hull. */
     const canvas = $<HTMLCanvasElement>('.su__gl');
-    let gl: LabSea | null = null;
+    let gl: LabSea | null = null, seaIn = false;                       // seaIn: drawn once, or there will be none
     let tex = { w: 1536, h: 1024 }, cam: [number, number, number] = [0, 0, 1];
     const resizeSea = () => {
       if (!gl) return;
@@ -786,17 +794,19 @@ const few = items.length < categories.length;
       // (round 12, speed: decoded off the main thread first, so only the shaders and the upload are left in the task)
       img.onload = () => void img.decode().catch(() => {}).then(() => createLabSea(canvas, img)).then((sea) => {
         tex = { w: img.naturalWidth, h: img.naturalHeight };
-        gl = sea;
+        gl = sea; seaIn = true;
         if (!gl) return;
         root.classList.add('is-gl');
         wakeIn();
         resizeSea();
         drawSea(0);
       });
+      img.onerror = () => { seaIn = true; };
       img.src = canvas.dataset.src!;
       wake.onload = wakeIn;
       wake.src = `/images/lab/wake-${phone.matches ? 1024 : 1536}.webp`;
     });
+    else seaIn = true;
 
     /* ---------------------------------------------------------------- the hand-in dissolve
        round 7 (the blink): the journey's frame used to stay hidden until the dissolve and then fade in over this stage.
@@ -860,7 +870,7 @@ const few = items.length < categories.length;
         raf = 0;
         const dt = Math.min(0.1, (now - t0) / 1000 || 0.016);
         t0 = now;
-        const end = (uEnd = LEN + WIN / unit), uRaw = (stageTop - track.getBoundingClientRect().top) / unit;
+        const end = (uEnd = LEN + WIN / unit), uRaw = (stageTop - track.getBoundingClientRect().top - lead) / unit;
         uT = Math.max(0, Math.min(end, uRaw));
         let nu = u + (uT - u) * (1 - Math.exp(-dt / 0.16));
         // the page's steps (steps.ts) pace the story themselves: the limits here only keep it from a blink
@@ -918,7 +928,7 @@ const few = items.length < categories.length;
       }, { rootMargin: '20% 0px' }).observe(track);
       // the port is built in a quiet moment a screen and a half ahead, not on the first scroll into the stage
       // (PERFORMANCE-options.md, B4)
-      near(track, 1.5).then(() => breathe()).then(buildPort);
+      near(track, 1.5).then(() => calm(() => root.getBoundingClientRect().top < innerHeight)).then(buildPort);
     }
     let rzT = 0;
     const later2 = () => { clearTimeout(rzT); rzT = window.setTimeout(measure, 120); };
@@ -933,17 +943,21 @@ const few = items.length < categories.length;
        claim under it); the demo's first box open; its second (each mid-way through its stretch, DEMO). From there one
        long glide stows them and berths: the journey's first stop names its length. */
     if (motion) addStops('cargo', () => {
-      const y0 = scrollY + track.getBoundingClientRect().top - stageTop;
+      const y0 = scrollY + track.getBoundingClientRect().top - stageTop + lead;
       const f0 = 'yard' in root.dataset ? Math.max(0.1, Math.min(0.3, (parseFloat(root.dataset.yard!) || 150) / unit)) : 0;
       const at = (uu: number) => y0 + uu * unit;
-      return [{ y: at(Math.min(DEMO[0][0] - 0.06, f0 + ROOFS[1] + 0.08)), ch: 'cargo', dur: 3.8 },
+      return [{ y: at(Math.min(DEMO[0][0] - 0.06, f0 + ROOFS[1] + 0.08)), ch: 'cargo', dur: 4.4 },
         { y: at((DEMO[0][0] + DEMO[0][1]) / 2), dur: 1.2 }, { y: at((DEMO[1][0] + DEMO[1][1]) / 2), dur: 2.4 }];
+    }, {
+      // round 16: the water drawn, the ship and the first boxes' pictures in (or given up on)
+      el: root, ready: () => seaIn && root.classList.contains('is-hull') && root.classList.contains('is-near'),
+      stages: () => [stage], glow: () => (claimO > 0.5 ? claim : open >= 0 ? heads[open] : null),
     });
     if (motion) addEventListener(JUMP, () => { (window as unknown as { __stow?: () => object }).__stow?.(); });
     // review: window.__stow() jumps the eased scroll to where the page is (a hidden tab barely runs frames)
     (window as unknown as { __stow?: () => object }).__stow = () => {
       buildPort();
-      uT = Math.max(0, Math.min(LEN + WIN / unit, (stageTop - track.getBoundingClientRect().top) / unit)); u = uT;
+      uT = Math.max(0, Math.min(LEN + WIN / unit, (stageTop - track.getBoundingClientRect().top - lead) / unit)); u = uT;
       wallNow = performance.now() / 1000; last = -1; render(); if (portOn && life) life(0, wallNow, lifeCtx); demo(); drawSea(wallNow); fadeOut(); claimFx();
       return { u, open, byDemo, took, handin, hand, mv, shipBox, berth, pcam };
     };
@@ -1217,8 +1231,8 @@ const few = items.length < categories.length;
   .su__stage { position: relative; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); row-gap: clamp(1.25rem, 3vh, 2.5rem); overflow: clip;
     padding: clamp(1.5rem, 4vh, 3rem) var(--gutter) clamp(3.2rem, 8vh, 5rem); }
   /* pinned: the stage sits below the header, exactly like the journey's frame (so the hand-in matches), for 4.15 screens
-     plus the hand-in's overlap (--su-win, px). The phases are in the script (LEN, DEMO, STOW, GLIDE). */
-  :global(html.motion) :global(.su.is-pin) .su__track { height: calc(100svh - var(--header-h) + 415svh + var(--su-win, 0px)); }
+     plus the yard's slower fade (--su-lead, px) and the hand-in's overlap (--su-win, px). The phases are in the script (LEN, DEMO, STOW, GLIDE). */
+  :global(html.motion) :global(.su.is-pin) .su__track { height: calc(100svh - var(--header-h) + 415svh + var(--su-lead, 0px) + var(--su-win, 0px)); }
   :global(html.motion) :global(.su.is-pin) .su__stage { --su-top: 0px; position: sticky; top: var(--header-h);
     height: calc(100svh - var(--header-h)); height: calc(100dvh - var(--header-h)); padding-top: 1.25rem; }
   /* (PERFORMANCE-options.md, A1) nothing here is on screen before .is-near: no background picture is fetched */
