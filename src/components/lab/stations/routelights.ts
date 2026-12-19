@@ -984,11 +984,19 @@ export function initRouteLights() {
   else { document.fonts?.ready.then(() => stage.remeasure()); onLowFps(() => stage.remeasure()); }
   /* the page's steps (steps.ts), the light tree only: from the services road's last card one long glide climbs to the
      Dhaka glow and the film title (S4); then the country with its four stations (S5); then each station's card in
-     turn (mid-hold, after its flight); then all four with the table, the chapter's overview */
+     turn (mid-hold, after its flight); then all four with the table, the chapter's overview.
+     Round 14: the overview rests at the very end of the pinned stretch (the scene is done at 0.915). It used to rest at
+     0.925, and the 870 px left over scrolled by with nothing moving: the page felt stuck. And one push from there
+     glides on to the next section, like every other step */
   if (stage && isTree) addStops('stations', () => [
     { y: stage.yAt(0.258), dur: 4.4 },
     { y: stage.yAt(0.405), dur: 2.4 },
     ...[0, 1, 2, 3].map((i) => ({ y: stage.yAt(zArr(i) + 0.028) })),
-    { y: stage.yAt(0.925), ch: 'stations', dur: 2.2 },
+    { y: stage.yAt(1) - 1, ch: 'stations', dur: 2.6 },
   ]);
+  if (stage && isTree) addStops('after', () => {
+    const hd = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0, st = root.querySelector<HTMLElement>('.rl__sticky');
+    const top = st ? parseFloat(getComputedStyle(st).top) || 0 : hd;
+    return [{ y: scrollY + root.getBoundingClientRect().bottom - top, dur: 1.5, out: true }];
+  });
 }

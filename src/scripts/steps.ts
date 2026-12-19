@@ -14,7 +14,9 @@
 
   Off with reduced motion, in lite mode and with ?nosteps.
 */
-export type Stop = { y: number; dur?: number; ch?: string };
+/* out: the way out of the scenes, at the top of the plain page after them. One push from the last scene glides there; but
+   the page below it is the visitor's own, so a push up from further down is not caught (round 14) */
+export type Stop = { y: number; dur?: number; ch?: string; out?: boolean };
 type Found = Stop & { g: string };
 
 const groups = new Map<string, () => Stop[]>();
@@ -77,7 +79,7 @@ export function startSteps(chapters: Chapter[]) {
       for (const s of ys) if (s.y > y + 2) return s;
       return null;
     }
-    if (y <= first + 2 || y > last + CATCH()) return null;
+    if (y <= first + 2 || y > last + (ys[ys.length - 1].out ? 2 : CATCH())) return null;
     for (let k = ys.length - 1; k >= 0; k--) if (ys[k].y < y - 2) return ys[k];
     return null;
   };

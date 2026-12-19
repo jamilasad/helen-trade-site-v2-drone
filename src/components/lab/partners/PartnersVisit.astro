@@ -30,7 +30,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
   <div class="vz__track">
     <div class="vz__stage">
       <div class="vz__skyrig" aria-hidden="true">
-        <img class="vz__sky" src="/images/band-quay-wide-1920.webp" width="1920" height="823" alt="" loading="lazy" decoding="async" />
+        <img class="vz__sky" src="/images/lab/yard/sky-1840.webp" width="1840" height="724" alt="" loading="lazy" decoding="async" />
         <i class="vz__haze"></i>
       </div>
       <img class="vz__still" src="/images/guide-port-yard-1280.webp" srcset="/images/guide-port-yard-960.webp 960w, /images/guide-port-yard-1280.webp 1280w" sizes="100vw" width="1280" height="853" alt="" loading="lazy" decoding="async" />
@@ -110,7 +110,16 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
        +x and -z, SUN per unit of height */
     const LUX = { pz: 1.06, nz: 0.66, px: 0.56, nx: 0.95, top: 1 };
     const SUN = { x: 0.32, z: -0.78 };
-    const SAT = 0.8;                               // the yard's paint, a little weathered (the partners' marks keep theirs)
+    /* round 14: the yard's surfaces are Codex photographs now (art-src/yard, cut by scripts/yard_photo.py): ten weathered
+       containers (walls, doors, roofs), the pavement, its stains, worn road paint, the sky. ?yard=old brings the earlier
+       look back to compare; with ?yard in the address a button switches between the two on the spot */
+    const askLook = new URLSearchParams(location.search).get('yard'), PHOTO = askLook !== 'old';
+    if (!PHOTO) { sky.width = 1920; sky.height = 823; sky.src = '/images/band-quay-wide-1920.webp'; }
+    const SAT = PHOTO ? 0.94 : 0.8;                // the yard's paint, a little weathered (the partners' marks keep theirs)
+    // the low sun's colour on the faces it reaches, the sky's on those it does not
+    const TONE: Record<string, RGB> = PHOTO ? { pz: [1.07, 1, 0.9], nx: [1.05, 1, 0.93], nz: [0.94, 0.98, 1.07], px: [0.94, 0.98, 1.07], top: [1.03, 1, 0.95] } : { pz: [1, 1, 1], nx: [1, 1, 1], nz: [1, 1, 1], px: [1, 1, 1], top: [1, 1, 1] };
+    let seed3 = 90210;                             // (a stream of its own: the layout stays as it was)
+    const rnd3 = () => { seed3 = (seed3 * 1664525 + 1013904223) >>> 0; return seed3 / 4294967296; };
 
     /* the block the drone comes down on, in the far blocks on the quay side: columns CJ..CJ+7, bays 1-6, three tiers,
        the top one in the colours of a ship's deck cargo (DECK). PLANE: the roofs of the products' boxes on top of it */
@@ -146,12 +155,18 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       if (grp === 'A') { x1 += (rnd2() - 0.5) * 5; z1 += (rnd2() - 0.5) * 3; }
       const k = grp === 'A' ? 0.93 + 0.12 * rnd2() : 1;
       const x2 = x1 + L, z2 = z1 + W, y = -(t + n) * H, h = n * H, r: [number, number] = [1, n];
-      const at = ao(y) * k, ab = ao(-t * H) * k, cc = (lux: number, a: number): RGBA => [lux * a, lux * a, lux * a, 1];
-      quad(sTex, [x1, y, z2], [L, 0, 0], [0, h, 0], 1, r, false, cc(LUX.pz, at), cc(LUX.pz, ab));   // wall facing +z
-      quad(sTex, [x2, y, z1], [-L, 0, 0], [0, h, 0], 1, r, false, cc(LUX.nz, at), cc(LUX.nz, ab));  // wall facing -z
-      quad(eTex, [x2, y, z2], [0, 0, -W], [0, h, 0], 1, r, false, cc(LUX.px, at), cc(LUX.px, ab));  // doors facing +x
-      quad(eTex, [x1, y, z1], [0, 0, W], [0, h, 0], 1, r, false, cc(LUX.nx, at), cc(LUX.nx, ab));   // end facing -x
-      if (rTex) quad(rTex, [x1, y, z1], [L, 0, 0], [0, 0, W], 1, [1, 1], false, cc(LUX.top, k));
+      // no two boxes of a colour alike: turned end for end at random, the paint a touch warmer, cooler or more faded
+      const own = PHOTO && grp === 'A', yard = own && sTex.startsWith('side-');
+      const f1 = yard && rnd3() < 0.5 ? -1 : 1, f2 = yard && rnd3() < 0.5 ? -1 : 1;
+      const vb = yard ? 0.9 + rnd3() * 0.16 : 1, vw = yard ? (rnd3() - 0.5) * 0.07 : 0, v: RGB = [vb * (1 + vw), vb, vb * (1 - vw)];
+      const at = ao(y) * k, ab = ao(-t * H) * k;
+      const cc = (f: keyof typeof LUX, a: number): RGBA => { const w = own ? TONE[f] : [1, 1, 1], l = LUX[f] * a; return [l * w[0] * v[0], l * w[1] * v[1], l * w[2] * v[2], 1]; };
+      const rs: [number, number] = [f1, n];
+      quad(sTex, [x1, y, z2], [L, 0, 0], [0, h, 0], 1, rs, false, cc('pz', at), cc('pz', ab));   // wall facing +z
+      quad(sTex, [x2, y, z1], [-L, 0, 0], [0, h, 0], 1, rs, false, cc('nz', at), cc('nz', ab));  // wall facing -z
+      quad(eTex, [x2, y, z2], [0, 0, -W], [0, h, 0], 1, r, false, cc('px', at), cc('px', ab));   // doors facing +x
+      quad(eTex, [x1, y, z1], [0, 0, W], [0, h, 0], 1, r, false, cc('nx', at), cc('nx', ab));    // end facing -x
+      if (rTex) quad(rTex, [x1, y, z1], [L, 0, 0], [0, 0, W], 1, [f1, f2], false, cc('top', k));
     };
     /* a stack of h boxes, each its own colour; top: a partner's box on top */
     const stack = (x1: number, z1: number, h: number, top?: number) => {
@@ -163,12 +178,13 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     };
     /* plain painted steel (the cranes): y1 the top, y2 the bottom */
     const solid = (x1: number, y1: number, z1: number, x2: number, y2: number, z2: number, col: RGB) => {
-      const h = y2 - y1, dx = x2 - x1, dz = z2 - z1, s = (k: number): RGBA => [col[0] * k, col[1] * k, col[2] * k, 1];
-      quad('white', [x1, y1, z2], [dx, 0, 0], [0, h, 0], 1, [1, 1], false, s(LUX.pz));
-      quad('white', [x2, y1, z1], [-dx, 0, 0], [0, h, 0], 1, [1, 1], false, s(LUX.nz));
-      quad('white', [x2, y1, z2], [0, 0, -dz], [0, h, 0], 1, [1, 1], false, s(LUX.px));
-      quad('white', [x1, y1, z1], [0, 0, dz], [0, h, 0], 1, [1, 1], false, s(LUX.nx));
-      quad('white', [x1, y1, z1], [dx, 0, 0], [0, 0, dz], 1, [1, 1], false, s(LUX.top));
+      const h = y2 - y1, dx = x2 - x1, dz = z2 - z1, s = (f: keyof typeof LUX): RGBA => { const k = LUX[f], w = TONE[f]; return [col[0] * k * w[0], col[1] * k * w[1], col[2] * k * w[2], 1]; };
+      const st = PHOTO ? 'steel' : 'white', R = (a: number, b: number): [number, number] => (PHOTO ? [a / 260, b / 65] : [1, 1]);
+      quad(st, [x1, y1, z2], [dx, 0, 0], [0, h, 0], 1, R(dx, h), false, s('pz'));
+      quad(st, [x2, y1, z1], [-dx, 0, 0], [0, h, 0], 1, R(dx, h), false, s('nz'));
+      quad(st, [x2, y1, z2], [0, 0, -dz], [0, h, 0], 1, R(dz, h), false, s('px'));
+      quad(st, [x1, y1, z1], [0, 0, dz], [0, h, 0], 1, R(dz, h), false, s('nx'));
+      quad(st, [x1, y1, z1], [dx, 0, 0], [0, 0, dz], 1, R(dx, dz), false, s('top'));
     };
     const bayX1 = (b: number, dx = 0) => dx - b * PITCH - L;
     const near = (zc: number, sZ: number) => (sZ > 0 ? zc : -zc - W);     // a column's z1, zc its distance from the aisle's centre line
@@ -315,13 +331,19 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
 
     /* the ground, lane lines, rails, the quay edge and wall, the shadows, the water */
     const GX0 = -7400, GX1 = 5000, GZ1 = ZFAR + 2600;
-    quad('floor', [GX0, 0, ZQ], [GX1 - GX0, 0, 0], [0, 0, GZ1 - ZQ], 1, [(GX1 - GX0) / 360, (GZ1 - ZQ) / 360]);
+    const FT = PHOTO ? 720 : 360;                                       // the pavement's picture covers 30 m (the earlier one 15)
+    quad('floor', [GX0, 0, ZQ], [GX1 - GX0, 0, 0], [0, 0, GZ1 - ZQ], 1, [(GX1 - GX0) / FT, (GZ1 - ZQ) / FT]);
+    // its far end dissolves into the photo's own ground (it used to stop at a hard edge)
+    if (PHOTO) quad('floor', [GX0, 0, GZ1], [0, 0, ZQ - GZ1], [-2600, 0, 0], 1, [(GZ1 - ZQ) / FT, 2600 / FT], false, [1, 1, 1, 1], [1, 1, 1, 0]);
+    if (PHOTO) quad('wear', [GX0, -0.1, ZQ], [GX1 - GX0, 0, 0], [0, 0, GZ1 - ZQ], 1, [(GX1 - GX0) / 2930, (GZ1 - ZQ) / 2930], true);
+    // painted lines: worn paint over the pavement (uv: 1 to PT world px)
+    const PT = 190, line = (o: V3, dx: number, dz: number, c: RGBA) => quad(PHOTO ? 'paint' : 'white', o, [dx, 0, 0], [0, 0, dz], 1, PHOTO ? [dx / PT, dz / PT] : [1, 1], true, c);
     const laneZ = [A / 2 - 30, A / 2 + (BACK + 1) * CP + 30, Z2 - 40];
-    for (const z of laneZ.flatMap((z) => [z, -z])) quad('white', [GX0, -0.3, z - 4], [GX1 - GX0, 0, 0], [0, 0, 8], 1, [1, 1], true, [0.93, 0.72, 0.18, 0.85]);
-    for (const sZ of [1, -1]) for (let x = GX0; x < GX1; x += 150) quad('white', [x, -0.3, sZ * (A / 2 + (BACK + 1) * CP + 150) - 3], [70, 0, 0], [0, 0, 6], 1, [1, 1], true, [0.92, 0.92, 0.9, 0.65]);
-    for (const z of [Z2 - 40, ZFAR + 40]) for (const sZ of [1, -1]) quad('white', [GX0, -0.3, sZ * z - 3], [GX1 - GX0, 0, 0], [0, 0, 6], 1, [1, 1], true, [0.2, 0.2, 0.21, 0.85]);
-    for (const z of [zTop - 0.143 * STS.h, zTop - 0.5 * STS.h]) quad('white', [GX0, -0.3, z - 4], [GX1 - GX0, 0, 0], [0, 0, 8], 1, [1, 1], true, [0.22, 0.22, 0.23, 0.9]);
-    quad('white', [GX0, -0.3, ZQ + 14], [GX1 - GX0, 0, 0], [0, 0, 10], 1, [1, 1], true, [0.93, 0.72, 0.18, 0.9]);
+    for (const z of laneZ.flatMap((z) => [z, -z])) line([GX0, -0.3, z - 4], GX1 - GX0, 8, [0.93, 0.72, 0.18, 0.85]);
+    for (const sZ of [1, -1]) for (let x = GX0; x < GX1; x += 150) line([x, -0.3, sZ * (A / 2 + (BACK + 1) * CP + 150) - 3], 70, 6, [0.92, 0.92, 0.9, 0.65]);
+    for (const z of [Z2 - 40, ZFAR + 40]) for (const sZ of [1, -1]) line([GX0, -0.3, sZ * z - 3], GX1 - GX0, 6, [0.2, 0.2, 0.21, 0.85]);
+    for (const z of [zTop - 0.143 * STS.h, zTop - 0.5 * STS.h]) line([GX0, -0.3, z - 4], GX1 - GX0, 8, [0.22, 0.22, 0.23, 0.9]);
+    line([GX0, -0.3, ZQ + 14], GX1 - GX0, 10, [0.93, 0.72, 0.18, 0.9]);
     quad('white', [GX0, -0.2, ZQ], [GX1 - GX0, 0, 0], [0, 0, 14], 1, [1, 1], true, [0.86, 0.84, 0.8, 1]);
     quad('white', [GX1, 0, ZQ], [GX0 - GX1, 0, 0], [0, YW, 0], 1, [1, 1], false, [0.32, 0.31, 0.3, 1]);
     for (let x = GX0 + 200; x < GX1; x += 420) {                         // bollards
@@ -545,7 +567,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
     };
     const texs = new Map<string, WebGLTexture>();
     // a painted box face not ready yet: the plain grey steel of its kind (round 12)
-    const texOf = (key: string) => { const m = /^[cp]-(side|end|roof)-/.exec(key); return m ? texs.get(`${m[1]}-grey`) : undefined; };
+    const texOf = (key: string) => { const m = /^[cpw]-(side|end|roof)-/.exec(key); return m ? texs.get(`${m[1]}-grey`) : undefined; };
     const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     // (round 13, speed: asked once; getParameter waits for the GPU to catch up, and it was asked on every upload)
     const ANISO = aniso ? Math.min(8, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT) as number) : 1;
@@ -663,8 +685,8 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       return cv;
     };
     const buildTextures = async () => {
-      await calm(soon);                                              // (round 12: not during the hero's descent)
-      const T = '/images/lab/tint/';
+      await calm(soon, 1200);
+      const T = PHOTO ? '/images/lab/yard/' : '/images/lab/tint/', WHOLE: Crop = [0, 0, 1, 1];
       const jobs: Promise<void>[] = [];
       // round 12 (speed): one picture onto the GPU per breath (they used to land several to a frame: 65-86 ms on a phone)
       let line = Promise.resolve();
@@ -685,8 +707,9 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
         return line;
       };
       // walls and ends repeat (a stack of one colour repeats its box up the face); roofs do not
-      for (const n of TINTS) for (const p of ['side', 'end', 'roof']) jobs.push(load(`${T}${p}-${n}.webp`).then((im) => up(`${p}-${n}`, im, p !== 'roof', CROP[p])));
-      jobs.push(load('/images/lab/yard-floor-1024.webp').then((im) => up('floor', im, true)));
+      for (const n of TINTS) for (const p of ['side', 'end', 'roof']) jobs.push(load(`${T}${p}-${n}.webp`).then((im) => up(`${p}-${n}`, im, PHOTO || p !== 'roof', PHOTO ? undefined : CROP[p])));
+      jobs.push(load(PHOTO ? `${T}ground-1024.webp` : '/images/lab/yard-floor-1024.webp').then((im) => up('floor', im, true)));
+      if (PHOTO) jobs.push(load(`${T}paint-256.webp`).then((im) => up('paint', im, true)), load(`${T}wear-512.webp`).then((im) => up('wear', im, true)), load(`${T}steel-512.webp`).then((im) => up('steel', im, true)));
       jobs.push(load('/images/drone/crane-544.webp').then((im) => up('crane', im, false, undefined, [512, 1024])));
       jobs.push(load('/images/drone/truck-660.webp').then((im) => up('truck', im, false, undefined, [512, 128])));
       void up('white', () => flatTex((ctx, w, h) => { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }, 4, 4));
@@ -701,14 +724,22 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       await line;
       upload('road', roadTex(), false, undefined, [512, 2048]); await breathe();
       const [bSide, bEnd, bRoof] = await Promise.all([load('/images/container-side-800.webp'), load('/images/container-end-320.webp'), load('/images/drone/container-600.webp')]);
+      // the partners' boxes in the yard: the photographed steel in one clean hue, which the tints recolour
+      const [cSide, cRoof] = PHOTO ? await Promise.all([load(`${T}base-side.webp`), load(`${T}base-roof.webp`)]) : [bSide, bRoof];
       // the products' boxes: the tiles' own pictures (the roof whole, as .su__roof shows it) in each tile's tint, one
       // box at a time with a breath between (the page's night grade on top is applied at draw time)
       const later: Promise<void>[] = [];
       later.push((async () => {
+        // (photo look: first as weathered as the yard round them; the flight down cleans them up into the tiles, pass C)
+        if (PHOTO) for (let i = 0; i < PN; i++) {
+          const tn = suTiles[i].style.getPropertyValue('--tint').trim();
+          upload(`w-roof-${i}`, await tinted(cRoof, WHOLE, 512, 128, tn)); upload(`w-side-${i}`, await tinted(cSide, WHOLE, 512, 128, tn)); await calm(soon, 150);
+          upload(`w-end-${i}`, await tinted(bEnd, CROP.end, 128, 128, tn)); await calm(soon, 150);
+        }
         for (let i = 0; i < PN; i++) {
           const tn = suTiles[i].style.getPropertyValue('--tint').trim();
-          upload(`p-roof-${i}`, await tinted(bRoof, [0, 0, 1, 1], 1024, 256, tn)); await calm(soon);
-          upload(`p-side-${i}`, await tinted(bSide, CROP.side, 1024, 256, tn)); upload(`p-end-${i}`, await tinted(bEnd, CROP.end, 256, 256, tn)); await calm(soon);
+          upload(`p-roof-${i}`, await tinted(bRoof, [0, 0, 1, 1], 1024, 256, tn)); await calm(soon, 150);
+          upload(`p-side-${i}`, await tinted(bSide, CROP.side, 1024, 256, tn)); upload(`p-end-${i}`, await tinted(bEnd, CROP.end, 256, 256, tn)); await calm(soon, 150);
         }
       })());
       // painted one box face at a time with a breath between (each is a pixel filter pass): no long task mid-scroll
@@ -716,15 +747,15 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       later.push((async () => {
         for (let i = 0; i < clients.length; i++) {
           const c = clients[i], logo = await logos[i];
-          upload(`c-side-${i}`, await paintA(bSide, CROP.side, c, logo, 1024, 256, 'side')); await calm(soon);
-          upload(`c-roof-${i}`, await paintA(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); await calm(soon);
-          upload(`c-end-${i}`, await paintA(bEnd, CROP.end, c, null, 256, 256, 'end')); await calm(soon);
+          upload(`c-side-${i}`, await paintA(cSide, PHOTO ? WHOLE : CROP.side, c, logo, 1024, 256, 'side')); await calm(soon, 150);
+          upload(`c-roof-${i}`, await paintA(cRoof, PHOTO ? WHOLE : CROP.roof600, c, logo, 1024, 204, 'roof')); await calm(soon, 150);
+          upload(`c-end-${i}`, await paintA(bEnd, CROP.end, c, null, 256, 256, 'end')); await calm(soon, 150);
         }
         for (let j = 0; j < extra.length; j++) {
           const c = extra[j], i = XT0 + j, logo = c.logo ? await loadLogo(c.logo).catch(() => null) : null;
           if (c.logo && !logo) c.ink = 'word';                       // its artwork did not load: the name instead
-          upload(`c-side-${i}`, await paintA(bSide, CROP.side, c, logo, 1024, 256, 'side')); await calm(soon);
-          upload(`c-roof-${i}`, await paintA(bRoof, CROP.roof600, c, logo, 1024, 204, 'roof')); upload(`c-end-${i}`, await paintA(bEnd, CROP.end, c, null, 256, 256, 'end')); await calm(soon);
+          upload(`c-side-${i}`, await paintA(cSide, PHOTO ? WHOLE : CROP.side, c, logo, 1024, 256, 'side')); await calm(soon, 150);
+          upload(`c-roof-${i}`, await paintA(cRoof, PHOTO ? WHOLE : CROP.roof600, c, logo, 1024, 204, 'roof')); upload(`c-end-${i}`, await paintA(bEnd, CROP.end, c, null, 256, 256, 'end')); await calm(soon, 150);
         }
       })());
       await Promise.all(jobs);
@@ -852,15 +883,15 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     const html = document.documentElement;
     let night = html.dataset.theme === 'dark', lastGrade: Grade | null = null;
     // the products' boxes: each one's grade (its tile's roof on the page) and, at night, how far into the drone's light
-    let pGrade: Grade[] = [], pLit = 0;
+    let pGrade: Grade[] = [], pLit = 0, pClean = 0;   // pClean (photo look): how far their yard wear has given way to the tiles' own pictures
     type Cam = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; zoom?: number };
     /* dim darkens the yard round the products' boxes */
     type Mix = { dim: number };
     const SOLID: Mix = { dim: 0 };
-    const HORIZON = 0.8;                                                                  // the waterline in the sky photo
+    const HORIZON = PHOTO ? 0.884 : 0.8, SKY_AR = PHOTO ? 1840 / 724 : 1920 / 823;           // the horizon in the sky photo, its shape
     const glow = new Float32Array(clients.length);                                        // how lit each partner's boxes are
     let MVP: M4 = new Float32Array(16), aisle = 0;                                       // aisle: how much the yard's own boxes step back
-    const pass = (g: Grp, blend: boolean, alpha: number, mx: Mix) => {
+    const pass = (g: Grp, blend: boolean, alpha: number, mx: Mix, worn = false) => {
       // night: the yard under its lamps. The products' boxes: as the page paints their tiles (their grade, not
       // weathered); at night they come into the drone's light as it comes down, so its last frame is the tiles' own
       gl.uniform1f(uK, 1); gl.uniform1f(uKY, 0);
@@ -868,14 +899,15 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       const lum = g === 'A' ? 1 - mx.dim : 1;
       for (const d of draws) {
         if (d.grp !== g || d.blend !== blend || (d.night && !night)) continue;
-        const t = texs.get(d.tex) ?? texOf(d.tex); if (!t) continue;
+        if (g === 'C' && alpha < 1 && !texs.has(d.tex)) continue;              // (the tile's own picture not painted yet)
+        const t = texs.get(worn ? `w${d.tex.slice(1)}` : d.tex) ?? texOf(d.tex); if (!t) continue;
         gl.uniform1f(uA, night && d.tex === 'shade' ? alpha * 0.45 : alpha);   // no sun at night: only the contact shade
         gl.uniform1f(uNt, night && !d.emit ? (d.pi >= 0 ? 1 - pLit : 1) : 0);
         gl.uniform1f(uPe, night && d.who >= 0 ? 0.6 : 0);
         const gr = d.pi >= 0 ? pGrade[d.pi] ?? NOGRADE : NOGRADE;
         if (gr !== lastGrade) { setGrade(gr); lastGrade = gr; }
         gl.uniform1f(uLum, lum - (g === 'A' && d.yard ? aisle : 0));
-        gl.uniform1f(uE, d.who >= 0 ? glow[d.who] ?? 0 : 0);   // (the yard's extra boxes have no glow)
+        gl.uniform1f(uE, d.who >= 0 ? (glow[d.who] ?? 0) * (PHOTO ? 0.7 : 1) : 0);   // (the yard's extra boxes have no glow)
         gl.uniform1f(uSat, d.who >= 0 || d.pi >= 0 ? 1 : SAT);
         gl.bindTexture(gl.TEXTURE_2D, t);
         gl.drawArrays(gl.TRIANGLES, d.first, d.count);
@@ -896,7 +928,9 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       gl.uniform1f(uFd, 0.00042 * (1 - smooth((c.pitch - 15) / 40)));
       gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true);
       gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-      pass('A', false, 1, mx); pass('C', false, 1, mx);
+      pass('A', false, 1, mx);
+      if (PHOTO && pClean < 1) pass('C', false, 1, mx, true);
+      if (!PHOTO || pClean > 0) pass('C', false, PHOTO ? pClean : 1, mx);
       gl.depthMask(false);
       pass('A', true, 1, mx);
       gl.depthMask(true);
@@ -905,7 +939,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       rig.style.opacity = show.toFixed(3);
       if (show > 0) {
         const hy = sh2 / 2 - P * Math.tan((c.pitch * Math.PI) / 180), yawRel = clamp(c.yaw + 90, -40, 40);
-        const hs = Math.max(sh2 * 1.15, (hy + 40) / HORIZON, (sw + 520) / (1920 / 823)), ws = hs * (1920 / 823);
+        const hs = Math.max(sh2 * 1.15, (hy + 40) / HORIZON, (sw + 520) / SKY_AR), ws = hs * SKY_AR;
         sky.style.width = `${ws.toFixed(0)}px`; sky.style.height = `${hs.toFixed(0)}px`;
         sky.style.transform = `translate(${(sw / 2 - ws / 2 - P * Math.tan((yawRel * Math.PI) / 180)).toFixed(1)}px,${(hy - HORIZON * hs).toFixed(1)}px)`;
         haze.style.transform = `translateY(${hy.toFixed(1)}px)`;
@@ -1128,7 +1162,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
       if (Math.abs(qT - q) < 0.0004) q = qT;
       hv = performance.now() / 1000;
       const c = camAt(q), mx = mixAt(q);
-      pLit = smooth(span(q, Q.focus, Q.end - 0.02));
+      pLit = smooth(span(q, Q.focus, Q.end - 0.02)); pClean = smooth(span(q, Q.drift + 0.02, Q.focus + 0.08));
       // the partners: lit as the drone passes them in the aisle; all of them, softly, from the air
       const gA = smooth(span(q, Q.glide[0], Q.glide[0] + 0.025)) * (1 - smooth(span(q, Q.rise[0], Q.rise[0] + 0.03)));
       const gT = smooth(span(q, Q.top - 0.035, Q.top - 0.005)) * (1 - smooth(span(q, Q.drift + 0.025, Q.focus - 0.03)));
@@ -1193,6 +1227,12 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     // asleep off screen (PERFORMANCE-options.md, B3): nothing is drawn until the track is in view again
     const kick = () => { if (!inView) return; if (motion) readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
 
+    if (askLook !== null) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'vz__look'; b.textContent = PHOTO ? 'New yard · show the old one' : 'Old yard · show the new one';
+      b.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('yard', PHOTO ? 'old' : 'new'); history.replaceState(history.state, '', u); location.reload(); });
+      stage.append(b);
+    }
     if (motion) root.classList.add('is-live');
     new MutationObserver(() => { const n = html.dataset.theme === 'dark'; if (n !== night) { night = n; readSu(); kick(); } }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
     new IntersectionObserver((es) => {
@@ -1203,7 +1243,15 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     // a page opened (or restored) part-way down starts where it is, not with a flight to catch up on
     // (round 12, speed: the sky photo is decoded off the main thread before its colour is read: it was a 60 ms task)
     const fogIn = () => sky.decode().catch(() => {}).then(() => { sampleFog(); kick(); });
-    whenNear(track, 1).then(buildTextures).then(() => { if (sky.complete) void fogIn(); ready = true; root.classList.add('is-ready'); if (motion) { readScroll(); q = qT; } kick(); });
+    /* round 14: the yard gets ready while the visitor is still on the hero (its own pictures first: after the page's load
+       event). Round 12 held the work back until the page was still or the yard was already coming into view, so after the
+       hero's descent it showed its sky and no boxes for about 3 s. The work is in slices of a few ms, so it may also run
+       on through the descent (calm's short caps). On a data saver or a 2G line: only from one screen away, as before. */
+    const nc = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    const slowNet = !!nc?.saveData || /2g/.test(nc?.effectiveType ?? '');
+    const loaded = new Promise<void>((ok) => { if (document.readyState === 'complete') ok(); else addEventListener('load', () => ok(), { once: true }); });
+    const early = slowNet ? whenNear(track, 1) : Promise.race([whenNear(track, 1), whenNear(track, 4).then(() => loaded)]);
+    early.then(buildTextures).then(() => { if (sky.complete) void fogIn(); ready = true; root.classList.add('is-ready'); if (motion) { readScroll(); q = qT; } kick(); });
     sky.addEventListener('load', () => { void calm(soon).then(fogIn); });   // (a pixel read: when still)
     addEventListener('scroll', kick, { passive: true });
     let rt = 0;
@@ -1241,6 +1289,9 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
 
   .vz__skyrig { position: absolute; inset: 0; z-index: 0; transform-origin: 50% 50%; pointer-events: none; display: none; }
   .vz.is-gl .vz__skyrig { display: block; }
+  /* only with ?yard in the address: switch between the two looks to compare */
+  :global(.vz__look) { position: absolute; z-index: 9; right: 4.5rem; top: 1rem; padding: 0.6rem 1rem; min-height: 44px; border: 1px solid rgb(255 255 255 / 0.35); border-radius: 999px; background: rgb(8 14 28 / 0.82); color: #fff; font: 600 0.9rem/1.2 var(--font-body, system-ui); cursor: pointer; }
+  @media (max-width: 699px) { :global(.vz__look) { top: auto; right: auto; left: var(--gutter); bottom: 6.2rem; } }
   .vz__sky { position: absolute; left: 0; top: 0; width: 140%; height: auto; max-width: none; transform-origin: 0 0; }
   .vz__haze { position: absolute; left: -20%; right: -20%; top: -18vh; height: 36vh; background: linear-gradient(180deg, transparent, rgb(236 200 166 / 0.42) 47%, rgb(228 196 168 / 0.36) 53%, transparent); }
   /* night (dark theme): the sky photo turned to night over the harbour (the haze colour in the GL follows it) */
@@ -1249,6 +1300,10 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
   :global([data-theme='dark']) .vz__still { filter: brightness(0.45) saturate(0.75) contrast(1.08) hue-rotate(-12deg); }
   .vz__gl { position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; display: block; opacity: 0; transition: opacity 0.6s; }
   .vz.is-ready .vz__gl { opacity: 1; }
+  /* round 14: until the boxes are up (a slow line), the stage is plain dark under the heading, never the sky with an
+     empty yard; then sky and boxes come up together */
+  .vz.is-gl .vz__stage::before { content: ''; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, var(--band), #1c2230); pointer-events: none; transition: opacity 0.6s; }
+  .vz.is-ready .vz__stage::before { opacity: 0; }
   /* no WebGL / no JS: the site's yard photo */
   .vz__still { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .vz.is-gl .vz__still { display: none; }
