@@ -35,10 +35,10 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       </div>
       <img class="vz__still" src="/images/guide-port-yard-1280.webp" srcset="/images/guide-port-yard-960.webp 960w, /images/guide-port-yard-1280.webp 1280w" sizes="100vw" width="1280" height="853" alt="" loading="lazy" decoding="async" />
       <picture>
-        <source media="(max-aspect-ratio: 1/1)" srcset="/images/lab/yard/first-tall.avif" type="image/avif" />
-        <source media="(max-aspect-ratio: 1/1)" srcset="/images/lab/yard/first-tall.webp" type="image/webp" />
-        <source srcset="/images/lab/yard/first-wide.avif" type="image/avif" />
-        <img class="vz__first" src="/images/lab/yard/first-wide.webp" width="960" height="540" alt="" loading="lazy" decoding="async" />
+        <source media="(max-aspect-ratio: 1/1)" srcset="/images/lab/yard/first-old-tall.avif" type="image/avif" />
+        <source media="(max-aspect-ratio: 1/1)" srcset="/images/lab/yard/first-old-tall.webp" type="image/webp" />
+        <source srcset="/images/lab/yard/first-old-wide.avif" type="image/avif" />
+        <img class="vz__first" src="/images/lab/yard/first-old-wide.webp" width="960" height="540" alt="" loading="lazy" decoding="async" />
       </picture>
       <canvas class="vz__gl" aria-hidden="true"></canvas>
       <div class="vz__pins" aria-hidden="true">{named.map((c) => <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span>)}{extra.map((c) => c.logo ? <span class="vz__pin" data-ink={c.ink}><img src={c.logo} alt="" loading="lazy" decoding="async" /></span> : <span class="vz__pin vz__pin--w" data-ink="word"><b>{c.name}</b></span>)}</div>

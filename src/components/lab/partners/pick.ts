@@ -1,12 +1,12 @@
 /*
-  Which yard to show (round 16). Three are built: 'old' (the first 3D look), 'new' (option 1, the 3D yard in clean steel) and
-  '2' (option 2, photographs). ?yard= asks for one; otherwise the connection and the device decide, once, while the visitor
+  Which yard to show (round 17: on the home page). Two are in play: 'old' (the 3D yard, "Before" in the lab) and '2' (option 2,
+  photographs). 'new' (option 1, the 3D yard in clean steel) is only there when asked for. ?yard= asks for one; otherwise the connection and the device decide, once, while the visitor
   is still on the hero:
   - Option 2 looks best, starts sooner and is lighter to draw, but its pictures are the larger download (DOWNLOAD). It is
     taken when they can arrive within WAIT seconds on this connection.
   - A weaker device (under 4 GB of memory, or 4 processor cores or fewer) may wait longer for it (WAIT_WEAK): it gains
     the most from the lighter drawing.
-  - Otherwise option 1. The weakest phones and 2G/3G lines never get this far: they have the still page (Base.astro, lite).
+  - Otherwise the 3D yard (259 KB). The weakest phones and 2G/3G lines never get this far: they have the still page (Base.astro, lite).
   The speed is measured on the page's own first files and kept for the visitor's next page. The browser's own figure
   (navigator.connection: Chrome, Edge, Android; not Safari or Firefox) is only the fallback: before it has seen much
   traffic it is a guess (1.6 Mbit/s on a fast line, when tried).
@@ -47,5 +47,5 @@ export const choose = async (): Promise<Pick> => {
   const [mbps, from] = await speed();
   if (from !== 'last visit') addEventListener('load', () => setTimeout(() => remember(measured()), 2000), { once: true });
   const seconds = mbps ? (kb * 8) / 1000 / mbps : null;
-  return { yard: seconds !== null && seconds <= limit ? '2' : 'new', asked: false, mbps, from, seconds, limit, weak, kb };
+  return { yard: seconds !== null && seconds <= limit ? '2' : 'old', asked: false, mbps, from, seconds, limit, weak, kb };
 };
