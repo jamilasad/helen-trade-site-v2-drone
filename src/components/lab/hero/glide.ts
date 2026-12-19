@@ -10,6 +10,7 @@
   - Only with motion (html.motion): without it the hero isn't pinned and the page scrolls as normal.
 */
 import { motion } from './scrub';
+import { magnified, zooming, zoomWheel } from '../../../scripts/zoom';
 
 type Opts = {
   /* the share of the pinned scroll the descent takes; past it the landed frame holds, so the glide skips it */
@@ -67,7 +68,7 @@ export function glide(section: HTMLElement, o: Opts) {
   /* wheel and trackpad */
   let wheelT = -1e9, wheelK = 0, held = 0, acc = 0, accT = -1e9;
   addEventListener('wheel', (e) => {
-    if (e.ctrlKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // pinch zoom, sideways
+    if (zoomWheel(e) || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // a pinch or a magnified page (zoom.ts), sideways
     const dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
     if (!dy) return;
     const k = Math.sign(dy), now = performance.now();
@@ -92,7 +93,7 @@ export function glide(section: HTMLElement, o: Opts) {
   /* keys: Down, Page Down, Space; Up, Page Up, Shift+Space. Home and End stay the browser's. */
   let keyHeld = 0;
   addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || magnified()) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     const space = e.key === ' ' || e.key === 'Spacebar';
@@ -112,7 +113,7 @@ export function glide(section: HTMLElement, o: Opts) {
   /* touch: the first move of a swipe decides; a swipe the hero takes never scrolls the page itself */
   let tx = 0, ty = 0, live = false, tk = 0;
   addEventListener('touchstart', (e) => {
-    live = e.touches.length === 1; tk = 0;
+    live = e.touches.length === 1 && !zooming(); tk = 0;
     if (live) { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }
   }, { passive: true });
   addEventListener('touchmove', (e) => {
@@ -135,4 +136,7 @@ export function glide(section: HTMLElement, o: Opts) {
 
   /* a mouse press (the scroll bar, a link, a drag) hands the page back */
   addEventListener('pointerdown', (e) => { if (dir && e.pointerType === 'mouse') stop(); }, { passive: true });
+  /* a new size mid-glide (the browser's zoom): go on from here, to the landing's new place (at rest, steps.ts keeps the place) */
+  let w = innerWidth;
+  addEventListener('resize', () => { if (innerWidth === w) return; w = innerWidth; if (dir) { const k = dir; stop(); requestAnimationFrame(() => requestAnimationFrame(() => go(k))); } }, { passive: true });
 }

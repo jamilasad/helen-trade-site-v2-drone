@@ -12,8 +12,12 @@
   soft stops (the glide paces them). The side rail (StepRail.astro) jumps straight to a chapter's overview stop behind a
   short fade: the 'helen-jump' event tells each scene to drop its smoothing and draw that frame at once.
 
+  Zooming never scrolls (round 15): a pinch, and any panning while the page is magnified, is left to the browser; a new
+  size (the browser's own zoom, the window, a turned phone) puts the page back on the stop it was on, with no glide.
+
   Off with reduced motion, in lite mode and with ?nosteps.
 */
+import { magnified, zooming, zoomWheel } from './zoom';
 /* out: the way out of the scenes, at the top of the plain page after them. One push from the last scene glides there; but
    the page below it is the visitor's own, so a push up from further down is not caught (round 14) */
 export type Stop = { y: number; dur?: number; ch?: string; out?: boolean };
@@ -117,6 +121,7 @@ export function startSteps(chapters: Chapter[]) {
     const dur = durFor(from, to, d);
     tw = { from, to: to.y, t0: performance.now(), dur, d, back: back ?? from, long: dur > 1900 };
     setY = from;
+    note(to.y);
     requestAnimationFrame(tick);
   };
   const step = (d: number) => {
@@ -132,6 +137,46 @@ export function startSteps(chapters: Chapter[]) {
     const back = all().find((s) => Math.abs(s.y - tw!.back) <= 3) ?? stepFrom(scrollY, d);
     if (back) glide(back, d);
   };
+
+  /* ---- a new size: every scene's length changes, so the same scroll position is another place. The place is kept as a stop
+     (or so far between two), outside the scenes as a share of the section at the top of the window ---- */
+  let mark: (() => number) | null = null, sized = -1e9, sizes = `${innerWidth}|${devicePixelRatio}`, later: number[] = [];
+  const note = (y = scrollY) => {
+    const ys = all(), n = ys.length;
+    if (n && y >= ys[0].y - 2 && y <= ys[n - 1].y + 2) {
+      let k = 0; while (k + 1 < n && ys[k + 1].y <= y + 3) k++;
+      const a = ys[k], b = ys[k + 1], f = b && y - a.y > 3 ? (y - a.y) / (b.y - a.y) : 0;
+      mark = () => { const zs = all(), p = zs[Math.min(k, zs.length - 1)], r = zs[k + 1]; return p ? p.y + (r ? (r.y - p.y) * f : 0) : scrollY; };
+      return;
+    }
+    if (y < 2) { mark = () => 0; return; }
+    for (const el of document.querySelectorAll<HTMLElement>('main > *')) {
+      const r = el.getBoundingClientRect(), top = r.top + scrollY;
+      if (r.height < 1 || top > y || top + r.height <= y) continue;
+      const f = (y - top) / r.height;
+      mark = () => { const q = el.getBoundingClientRect(); return q.top + scrollY + q.height * f; };
+      return;
+    }
+    mark = null;
+  };
+  const place = () => {
+    if (!mark) return;
+    invalidate();
+    const y = mark();
+    if (Math.abs(y - scrollY) > 1) put(y);
+    lastY = scrollY;
+    dispatchEvent(new CustomEvent(JUMP));
+    rail?.sync();
+  };
+  const yours = () => { later.forEach(clearTimeout); later = []; sized = -1e9; };    // the visitor moves on: no more putting back
+  addEventListener('resize', () => {
+    const now = `${innerWidth}|${devicePixelRatio}`;
+    if (now === sizes) return;                                       // a phone's address bar, or a scene asking for a re-measure
+    sizes = now; sized = performance.now();
+    tw = null; queued = 0; clearTimeout(restT);                      // (a glide under way: note() has where it was going)
+    later.forEach(clearTimeout);
+    later = [0, 60, 250, 600].map((t) => window.setTimeout(() => requestAnimationFrame(place), t));   // as the scenes re-measure
+  }, { passive: true });
 
   /* ---- what may scroll on its own: a panel under the pointer that can still scroll that way, an open menu ---- */
   const free = (t: EventTarget | null, d: number) => {
@@ -153,8 +198,9 @@ export function startSteps(chapters: Chapter[]) {
   const GAP = 220;
   let gLast = 0, gDir = 0, gSum = 0, gOwn = false, gPeak = 0, gLow = 0, gT0 = 0, armed = -1e9;
   addEventListener('wheel', (e) => {
-    if (e.ctrlKey || !e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
-    armed = performance.now();
+    if (zoomWheel(e)) { gOwn = false; gLast = -1e9; return; }           // a pinch, or looking round a magnified page
+    if (!e.deltaY || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+    armed = performance.now(); yours();
     if (e.defaultPrevented) return;                                  // the hero's own glide took it
     const now = performance.now(), d = Math.sign(e.deltaY);
     const abs = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? vh() : 1);
@@ -178,7 +224,7 @@ export function startSteps(chapters: Chapter[]) {
   /* ---- keys: down, page down and space step on; up, page up and shift-space step back ---- */
   addEventListener('keydown', (e) => {
     armed = performance.now();
-    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || magnified()) return;
     const t = e.target as HTMLElement | null;
     if (t?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])')) return;
     const space = e.key === ' ' || e.key === 'Spacebar';
@@ -195,7 +241,7 @@ export function startSteps(chapters: Chapter[]) {
   let tX = 0, tY = 0, tOn = false, tOwn = false, tAxis = false, touching = false;
   addEventListener('touchstart', (e) => {
     touching = true; armed = performance.now();
-    tOn = e.touches.length === 1; tOwn = false; tAxis = false;
+    tOn = e.touches.length === 1 && !zooming(); tOwn = false; tAxis = false;
     if (tOn) { tX = e.touches[0].clientX; tY = e.touches[0].clientY; }
   }, { passive: true });
   addEventListener('touchmove', (e) => {
@@ -224,7 +270,8 @@ export function startSteps(chapters: Chapter[]) {
   }, { passive: true });
   addEventListener('pointerup', () => { if (dragging) { dragging = false; clearTimeout(restT); restT = window.setTimeout(rest, 160); } }, { passive: true });
   const rest = () => {
-    if (tw || touching || dragging || jumping || !dir || performance.now() - armed > 3000) return;
+    if (!tw && !jumping && performance.now() - sized > 900) note();
+    if (tw || touching || dragging || jumping || !dir || zooming() || performance.now() - armed > 3000) return;
     const y = scrollY;
     if (!inside(y) || atStop(y)) return;
     const to = stepFrom(y, dir);
@@ -232,6 +279,7 @@ export function startSteps(chapters: Chapter[]) {
   };
   addEventListener('scroll', () => {
     const y = scrollY;
+    if (performance.now() - sized < 900) { lastY = y; dir = 0; return; }   // the browser keeping its place in the new size, or place()
     if (Math.abs(y - lastY) > 0.5) dir = Math.sign(y - lastY);
     lastY = y;
     rail?.sync();
@@ -259,6 +307,8 @@ export function startSteps(chapters: Chapter[]) {
       }));
     }, 240);
   };
+
+  if (document.readyState === 'complete') note(); else addEventListener('load', () => setTimeout(note, 400), { once: true });
 
   /* ---- chapters: each scene's stops, the stop it names as its overview (ch), or a plain section ---- */
   const chY = (c: Chapter): number | null => {

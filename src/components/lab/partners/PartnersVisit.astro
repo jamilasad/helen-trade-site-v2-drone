@@ -56,6 +56,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
   import { dprFor } from '../../../scripts/dpr';
   import { near as whenNear, breathe, calm, fileBitmap } from '../../../scripts/near';
   import { addStops, JUMP } from '../../../scripts/steps';
+  import { compareBar } from './yard-compare';
   type Client = { name: string; logo: string; ink: string; tint: string; more: boolean };
   type V3 = [number, number, number];
   type RGB = [number, number, number];
@@ -110,9 +111,10 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
        +x and -z, SUN per unit of height */
     const LUX = { pz: 1.06, nz: 0.66, px: 0.56, nx: 0.95, top: 1 };
     const SUN = { x: 0.32, z: -0.78 };
-    /* round 14: the yard's surfaces are Codex photographs now (art-src/yard, cut by scripts/yard_photo.py): ten weathered
-       containers (walls, doors, roofs), the pavement, its stains, worn road paint, the sky. ?yard=old brings the earlier
-       look back to compare; with ?yard in the address a button switches between the two on the spot */
+    /* round 14: the yard's surfaces are Codex photographs now (art-src/yard, cut by scripts/yard_photo.py): ten containers
+       (walls, doors, roofs), the pavement, the sky. Round 15: the containers clean (the first set was rusty and turned
+       down), in a satin paint; the floor the used pavement it was. ?yard=old brings the earlier
+       look back to compare; with ?yard in the address a bar switches between the looks (yard-compare.ts) */
     const askLook = new URLSearchParams(location.search).get('yard'), PHOTO = askLook !== 'old';
     if (!PHOTO) { sky.width = 1920; sky.height = 823; sky.src = '/images/band-quay-wide-1920.webp'; }
     const SAT = PHOTO ? 0.94 : 0.8;                // the yard's paint, a little weathered (the partners' marks keep theirs)
@@ -730,7 +732,7 @@ const extra = clientsBig.map((c, i) => ({ name: c.name, logo: c.logo ? `/images/
       // box at a time with a breath between (the page's night grade on top is applied at draw time)
       const later: Promise<void>[] = [];
       later.push((async () => {
-        // (photo look: first as weathered as the yard round them; the flight down cleans them up into the tiles, pass C)
+        // (photo look: first in the yard's own steel; the flight down turns them into the tiles' pictures, pass C)
         if (PHOTO) for (let i = 0; i < PN; i++) {
           const tn = suTiles[i].style.getPropertyValue('--tint').trim();
           upload(`w-roof-${i}`, await tinted(cRoof, WHOLE, 512, 128, tn)); upload(`w-side-${i}`, await tinted(cSide, WHOLE, 512, 128, tn)); await calm(soon, 150);
@@ -883,7 +885,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     const html = document.documentElement;
     let night = html.dataset.theme === 'dark', lastGrade: Grade | null = null;
     // the products' boxes: each one's grade (its tile's roof on the page) and, at night, how far into the drone's light
-    let pGrade: Grade[] = [], pLit = 0, pClean = 0;   // pClean (photo look): how far their yard wear has given way to the tiles' own pictures
+    let pGrade: Grade[] = [], pLit = 0, pClean = 0;   // pClean (photo look): how far the yard's steel on them has given way to the tiles' own pictures
     type Cam = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; zoom?: number };
     /* dim darkens the yard round the products' boxes */
     type Mix = { dim: number };
@@ -1217,22 +1219,18 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
        one of their boxes (the chapter's overview). A bay is beside the drone when the camera is 640 px short of it. */
     const qAtX = (x: number) => { const e = clamp((GL0.x0 - x) / (GL0.x0 - GL0.x1)); return Q.glide[0] + (Math.acos(1 - 2 * e) / Math.PI) * (Q.glide[1] - Q.glide[0]); };
     const bayQ = (b: number) => qAtX(640 + bayX1(b) + L / 2);
-    if (motion) addStops('partners', () => {
+    const stopsAt = () => {
       const base = scrollY + track.getBoundingClientRect().top - (parseFloat(getComputedStyle(stage).top) || 0), len = LEN * innerHeight;
       const at = (qq: number) => base + qq * len;
       return [{ y: at(0) }, { y: at(bayQ(0)), dur: 1.5 }, { y: at(bayQ(1)), dur: 1.3 },
         { y: at(Math.min(bayQ(NB - 1), Q.rise[0] - 0.01)), dur: 3.7 }, { y: at(Q_AIR), ch: 'partners', dur: 2.8 }];
-    });
+    };
+    if (motion) addStops('partners', stopsAt);
     addEventListener(JUMP, () => { if (motion && ready && inView) { readScroll(); q = qT; kick(); } });
     // asleep off screen (PERFORMANCE-options.md, B3): nothing is drawn until the track is in view again
     const kick = () => { if (!inView) return; if (motion) readScroll(); if (!raf) raf = requestAnimationFrame(frame); };
 
-    if (askLook !== null) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'vz__look'; b.textContent = PHOTO ? 'New yard · show the old one' : 'Old yard · show the new one';
-      b.addEventListener('click', () => { const u = new URL(location.href); u.searchParams.set('yard', PHOTO ? 'old' : 'new'); history.replaceState(history.state, '', u); location.reload(); });
-      stage.append(b);
-    }
+    if (motion) compareBar(stage, PHOTO ? 'new' : 'old', () => stopsAt().map((v, i) => ({ n: ['a', 'b0', 'b', 'c', 'e'][i], y: v.y })), () => { readScroll(); q = qT; kick(); }, () => ready);
     if (motion) root.classList.add('is-live');
     new MutationObserver(() => { const n = html.dataset.theme === 'dark'; if (n !== night) { night = n; readSu(); kick(); } }).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
     new IntersectionObserver((es) => {
@@ -1270,6 +1268,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     requestAnimationFrame(() => { measure(); kick(); });
     // review hooks: one camera (and mix) drawn as is; the state
     (window as unknown as { __vzShow: unknown }).__vzShow = (c: Cam, mx?: Mix) => render(c, mx);
+    (window as unknown as { __vzAt: unknown }).__vzAt = (v: number) => render(camAt(v), mixAt(v));
     (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, handin, ready, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0), night, pGrade, PB, END, GC, lamps: LAMPS.length });
   }
 </script>
@@ -1289,9 +1288,11 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
 
   .vz__skyrig { position: absolute; inset: 0; z-index: 0; transform-origin: 50% 50%; pointer-events: none; display: none; }
   .vz.is-gl .vz__skyrig { display: block; }
-  /* only with ?yard in the address: switch between the two looks to compare */
-  :global(.vz__look) { position: absolute; z-index: 9; right: 4.5rem; top: 1rem; padding: 0.6rem 1rem; min-height: 44px; border: 1px solid rgb(255 255 255 / 0.35); border-radius: 999px; background: rgb(8 14 28 / 0.82); color: #fff; font: 600 0.9rem/1.2 var(--font-body, system-ui); cursor: pointer; }
-  @media (max-width: 699px) { :global(.vz__look) { top: auto; right: auto; left: var(--gutter); bottom: 6.2rem; } }
+  /* only with ?yard in the address: switch between the looks to compare (yard-compare.ts) */
+  :global(.yardcmp) { position: absolute; z-index: 9; right: 4.5rem; top: 5rem; display: flex; padding: 4px; border: 1px solid rgb(255 255 255 / 0.3); border-radius: 999px; background: rgb(8 14 28 / 0.86); }
+  :global(.yardcmp a) { display: flex; align-items: center; min-height: 40px; padding: 0 1rem; border-radius: 999px; color: #fff; font-weight: 600; font-size: 0.9rem; text-decoration: none; white-space: nowrap; }
+  :global(.yardcmp a[aria-current]) { background: var(--signal); color: var(--ink-fixed); }
+  @media (max-width: 699px) { :global(.yardcmp) { top: auto; right: auto; left: var(--gutter); bottom: 6.2rem; } :global(.yardcmp a) { padding: 0 0.8rem; font-size: 0.82rem; } }
   .vz__sky { position: absolute; left: 0; top: 0; width: 140%; height: auto; max-width: none; transform-origin: 0 0; }
   .vz__haze { position: absolute; left: -20%; right: -20%; top: -18vh; height: 36vh; background: linear-gradient(180deg, transparent, rgb(236 200 166 / 0.42) 47%, rgb(228 196 168 / 0.36) 53%, transparent); }
   /* night (dark theme): the sky photo turned to night over the harbour (the haze colour in the GL follows it) */

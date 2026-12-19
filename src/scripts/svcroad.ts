@@ -13,6 +13,7 @@
 
   One scroll value p (0..1). Road units: 10 = 1 m, origin at the truck's container seat. Transform and opacity only.
 */
+import { zoomWheel } from './zoom';
 import gen from '../data/drone.gen.json';
 import { WINDOW, roadFrame, journeyCam, roadIdle, TRUCK_LEN, DOCK_X, LANE_Y, DRIVE, STRIP, STRIP_PHASE } from './handoff';
 import { addStops, stepsOn, JUMP } from './steps';
@@ -303,7 +304,7 @@ export function initServiceRoad() {
   // one coasts, i.e. the deltas had fallen below half their peak and then jump back up well clear of that low.
   let gLast = 0, gDir = 0, gSum = 0, gOwn = false, gPeak = 0, gLow = 0, gT0 = 0;
   addEventListener('wheel', (e) => {
-    if (e.ctrlKey || !e.deltaY || stepsOn()) return;                // the page's own steps (steps.ts) run the road there
+    if (stepsOn() || zoomWheel(e) || !e.deltaY) return;                // the page's own steps (steps.ts) run the road there
     const now = performance.now(), d = Math.sign(e.deltaY);
     const abs = Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? innerHeight : 1);
     // a new gesture: a pause, a change of direction, or a fresh push while the last one's momentum dies away
