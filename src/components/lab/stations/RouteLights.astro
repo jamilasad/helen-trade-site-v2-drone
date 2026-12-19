@@ -396,7 +396,9 @@ const DATA = stations.map((s) => ({ slug: s.slug, name: s.name, short: s.short, 
   .rl__line { fill: none; stroke: rgb(255 226 170 / 0.55); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
   .rl__lights { position: absolute; left: 0; top: 0; transform-origin: 0 0; opacity: 0; visibility: hidden; mix-blend-mode: screen; }
   .rl__fx { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; mix-blend-mode: screen; }
-  .rl__road { position: absolute; inset: 0; }
+  /* (isolated from the start: otherwise its dusk blends with what is behind it until the road starts to fade, and then, in one
+     frame, only with the road: the black round it turned navy at once) */
+  .rl__road { position: absolute; inset: 0; isolation: isolate; }
   .rl :global(.rc) { background: transparent; }
   .rl :global(.rc__strip) {
     -webkit-mask: linear-gradient(90deg, transparent, #000 14%, #000 54%, transparent 72%), linear-gradient(180deg, transparent, #000 21%, #000 66%, transparent);

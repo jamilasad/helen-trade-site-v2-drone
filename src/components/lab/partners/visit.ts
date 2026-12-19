@@ -1106,7 +1106,7 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
     raf = 0;
     if (!motion) { droneL = [still.x - 440, still.z, 0.5]; render(still); return; }
     q += (qT - q) * 0.14;
-    if (Math.abs(qT - q) < 0.0004) q = qT;
+    if (Math.abs(qT - q) < 0.00002) q = qT;                                             // a tenth of a px of scroll (at 2 px, starts went in steps and stops ended with a snap)
     hv = performance.now() / 1000;
     const c = camAt(q), mx = mixAt(q);
     pLit = smooth(span(q, Q.focus, Q.end - 0.02)); pClean = smooth(span(q, Q.drift + 0.02, Q.focus + 0.08));

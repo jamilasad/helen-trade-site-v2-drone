@@ -434,7 +434,7 @@ if (root && canvas && gl) {
   const frame = () => {
     raf = 0;
     q += (qT - q) * 0.14;
-    if (Math.abs(qT - q) < 0.0004) q = qT;
+    if (Math.abs(qT - q) < 0.00002) q = qT;                                             // a tenth of a px of scroll (at 2 px, starts went in steps and stops ended with a snap)
     hv = performance.now() / 1000;
     const c = camAt(q);
     // the partners: lit as the drone passes them in the aisle
