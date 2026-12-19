@@ -3,6 +3,7 @@ import { near as whenNear, calm, fileBitmap } from '../../../scripts/near';
 import { addStops, JUMP } from '../../../scripts/steps';
 import { drift } from '../../../scripts/hold';
 import YARD from './yard-stills.json';
+import LIGHTS from './yard-lights.json';
 type Cam = { x: number; y: number; z: number; pitch: number; yaw: number; roll: number; zoom?: number };
 type Photo = Cam & { w: number; h: number; P: number };
 type Spot = { i: number; bay: number; side: number; tier: number; x: number };
@@ -71,7 +72,28 @@ if (root && canvas && gl) {
     if (s.side > 0) face([x1 + L, y, A / 2 - 0.5], [-L, 0, 0], [0, H, 0], [0, 0, -1], uv, s.i); else face([x1, y, -A / 2 + 0.5], [L, 0, 0], [0, H, 0], [0, 0, 1], uv, s.i);
   }
   const N1 = verts.length / 9;
-  const SKY0 = N1; verts.push(...[[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, 1, 0, 0, 0, 0, 0, -3]));
+  /* night (dark theme): the yard under its lamps, as in the 3D yard (its lamps, glows and trucks: yard-lights.json). Drawn only
+     at night: the masts and lamp posts, then the glows and the trucks' headlights on the ground (uv past 2: a cool light) */
+  for (const [x, z, , , , y] of LIGHTS.lamps) {
+    if (y !== -720 && y !== -190) continue;                                            // the cranes' lights hang on the cranes
+    const w = y === -720 ? 12 : 8, s = w / 2;
+    face([x - s, y, z + s], [w, 0, 0], [0, -y, 0], [0, 0, 1]); face([x + s, y, z - s], [-w, 0, 0], [0, -y, 0], [0, 0, -1]);
+    face([x + s, y, z + s], [0, 0, -w], [0, -y, 0], [1, 0, 0]); face([x - s, y, z - s], [0, 0, w], [0, -y, 0], [-1, 0, 0]);
+    if (y === -720) face([x - 30, y - 8, z - 30], [60, 0, 0], [0, 0, 60], [0, -1, 0]);
+  }
+  const N2 = verts.length / 9;
+  for (const [x, y, z, g, cool] of LIGHTS.glows) {
+    const k = cool * 2, uv = [k, 0, k + 1, 1];
+    face([x - g, y, z - g], [2 * g, 0, 0], [0, 0, 2 * g], [0, -1, 0], uv); face([x - g, y - g, z], [2 * g, 0, 0], [0, 2 * g, 0], [0, 0, 1], uv); face([x, y - g, z - g], [0, 0, 2 * g], [0, 2 * g, 0], [1, 0, 0], uv);
+  }
+  const N3 = verts.length / 9;
+  for (const [x, z, d] of LIGHTS.trucks) face([x, -0.5, z - 90 * d], [d * 420, 0, 0], [0, 0, d * 180], [0, -1, 0], [0, 0, 1, 1]);
+  const N4 = verts.length / 9;
+  // the partners' boxes have a lamp of their own: their sides along the aisle, and the roofs the pins stand on
+  for (const s of spots) { const x = s.x - L / 2, y = -(s.tier + 1) * H, z = s.side * (A / 2); face([x, y, z], [L, 0, 0], [0, H, 0], [0, 0, -s.side], undefined, s.i); face([x, y, s.side > 0 ? z : z - W], [L, 0, 0], [0, 0, W], [0, -1, 0], undefined, s.i); }
+  for (const p of pinAt) if (p) face([p[0] - L / 2, p[1], p[2] - W / 2], [L, 0, 0], [0, 0, W], [0, -1, 0]);
+  const N5 = verts.length / 9;
+  const SKY0 = N5; verts.push(...[[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]].flatMap(([x, y]) => [x, y, 1, 0, 0, 0, 0, 0, -3]));
 
   /* ================================================================ drawing: each point takes its colour from the photographs that
      see it, the nearest and most face-on one the most */
@@ -86,8 +108,15 @@ if (root && canvas && gl) {
     }`;
   const FS = `precision highp float;
     uniform sampler2D uT0, uT1, uT2, uS; uniform mat4 uH[3]; uniform vec3 uC[3], uE, uW, uPx, uAir, uFog; uniform float uDim, uNight, uFd, uKind, uFade;
+    uniform sampler2D uLx; uniform vec4 uLB, uDL;
     varying vec3 vP, vF, vH0, vH1, vH2; varying vec3 vU; varying float vSky;
-    const vec3 LU = vec3(.299, .587, .114);
+    const vec3 LU = vec3(.299, .587, .114), HAZE = vec3(.07, .085, .12);
+    // night, as the 3D yard: the moon (a navy ambient), the lamps' pools (a map over the ground) and the drone's own light
+    vec3 lamps() {
+      vec2 d = (vP.xz - uDL.xy) * uDL.z;
+      return vec3(.045, .06, .105) + texture2D(uLx, (vP.xz - uLB.xy) * uLB.zw).rgb * mix(1.7, .71, smoothstep(-430., -560., vP.y)) + uDL.w * exp(-dot(d, d)) * vec3(.9, .94, 1.);
+    }
+    vec3 dusk(vec3 c) { float g = dot(c, LU); return mix(vec3(g), c, .85) * vec3(.95, 1., 1.08); }    // the photographs' sunset, taken back a little
     float weight(vec3 h, float f, float d, float w, float px) {
       if (w <= 0. || h.z < 1e-4) return 0.;
       vec2 u = h.xy / h.z, e = min(u, 1. - u);
@@ -103,11 +132,20 @@ if (root && canvas && gl) {
       return c;
     }
     void main() {
+      if (uKind > 2.5 && uKind < 5.5) {
+        if (uKind < 3.5) { gl_FragColor = vec4(mix(vec3(.3, .31, .33) * lamps(), HAZE, min(.94, 1. - exp(-distance(vP, uE) * uFd))) * uDim, 1.); return; }
+        float cool = step(1.5, vU.x), a; vec2 t = vec2(vU.x - 2. * cool, vU.y);
+        if (uKind < 4.5) { float r = length(t - .5) * 2.; a = r >= 1. ? 0. : pow(1. - r, 3.) * .75 + .5 * smoothstep(.2, .05, r); }                     // a lamp's glow
+        else { float y = abs(t.y - .5) * 2., s = mix(.1, .88, t.x); a = .62 * pow(1. - t.x, 1.7) * smoothstep(s, s * .35, y) * smoothstep(0., .05, t.x); }   // a headlight's cone
+        a = min(a, 1.) * uDim; gl_FragColor = vec4(mix(vec3(1., .88, .68), vec3(.92, .96, 1.), cool) * a, a); return;
+      }
       vec3 w = vec3(weight(vH0, vF.x, distance(vP, uC[0]), uW.x, uPx.x), weight(vH1, vF.y, distance(vP, uC[1]), uW.y, uPx.y), weight(vH2, vF.z, distance(vP, uC[2]), uW.z, uPx.z));
       float s = w.x + w.y + w.z, fog = vSky > .5 ? 1. : 1. - exp(-distance(vP, uE) * uFd);
       vec3 c; w = s > 0. ? w / s : vec3(0.);
       c = s > 0. ? look(w, vH0, vH1, vH2, fog) : uFog;
       float a = 1.;
+      vec3 own = vec3(.6, .52, .37) * (1. + .55 * vU.z) + vU.z * vec3(.16, .1, .03);     // a partner's own lamp, brighter as the drone passes
+      if (uKind > 5.5) { gl_FragColor = vec4(dusk(c) * own * (1. - fog) * uDim, 0.); return; }   // added to what the yard's lamps give
       if (uKind > .5) {
         vec4 m = texture2D(uS, vU.xy);                                                  // premultiplied
         float l = dot(c, LU), k;
@@ -120,11 +158,14 @@ if (root && canvas && gl) {
         }
         a = m.a * uFade * .97;
         vec3 ink = mix(m.rgb * k, uFog * m.a, 1. - exp(-distance(vP, uE) * .00032));
+        if (uNight > .5) {
+          ink = mix(m.rgb * k * (lamps() + (uKind > 1.5 ? vec3(0.) : own)), HAZE * m.a, min(.94, fog));
+          gl_FragColor = vec4(ink * uFade * .97, a); return;
+        }
         c = ink * uFade * .97 + c * (1. - a) * vU.z * vec3(.34, .25, .12) * uFade;       // the box beside the drone, warmly lit
-        if (uNight > .5) { float g = dot(c, LU); c = mix(vec3(g), c, .75) * vec3(.46, .5, .62) * (1. + vU.z); }
         gl_FragColor = vec4(c, a); return;
       }
-      if (uNight > .5) { float g = dot(c, LU); c = mix(vec3(g), c, .7) * vec3(.3, .36, .52); }
+      if (uNight > .5) c = vSky > .5 ? mix(vec3(dot(c, LU)), c, .2) * vec3(.085, .105, .15) : mix(dusk(c) * lamps(), HAZE, min(.94, 1. - exp(-distance(vP, uE) * uFd)));
       gl_FragColor = vec4(c * uDim, 1.);
     }`;
   const sh = (t: number, src: string) => { const o = gl.createShader(t)!; gl.shaderSource(o, src); gl.compileShader(o); return o; };
@@ -132,13 +173,30 @@ if (root && canvas && gl) {
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(pr);
   const u: Record<string, WebGLUniformLocation | null> = {};
   let ok = false;
+  /* every lamp's pool on one map over the whole area, painted the first time the night is seen */
+  const LX0 = -7600, LX1 = 5200, LZ0 = -5200, LZ1 = 4600;
+  let lux: WebGLTexture | null = null;
+  const lightMap = () => {
+    if (lux) return;
+    const n = 512, c = document.createElement('canvas'), x = c.getContext('2d')!; c.width = c.height = n;
+    x.fillStyle = '#000'; x.fillRect(0, 0, n, n); x.globalCompositeOperation = 'lighter';
+    for (const [lx, lz, r, i, cool] of LIGHTS.lamps) {
+      const g = x.createRadialGradient(0, 0, 0, 0, 0, 1), col = cool ? '235,245,255' : '255,214,153';
+      for (const [t, k] of [[0, 1], [0.18, 0.82], [0.42, 0.36], [0.68, 0.08], [1, 0]]) g.addColorStop(t, `rgba(${col},${(i * k).toFixed(3)})`);
+      x.save(); x.translate(((lx - LX0) * n) / (LX1 - LX0), ((lz - LZ0) * n) / (LZ1 - LZ0)); x.scale((r * n) / (LX1 - LX0), (r * n) / (LZ1 - LZ0)); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore();
+    }
+    lux = gl.createTexture()!;
+    gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_2D, lux); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, c);
+    for (const w of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, w, gl.CLAMP_TO_EDGE);
+    for (const f of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, f, gl.LINEAR);
+  };
   const startGl = () => {
     if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { console.warn('yard:', gl.getProgramInfoLog(pr)); return; }
     ok = true; gl.useProgram(pr);
-    for (const n of ['uM', 'uI', 'uH', 'uC', 'uGl', 'uT0', 'uT1', 'uT2', 'uS', 'uE', 'uW', 'uPx', 'uAir', 'uFog', 'uDim', 'uNight', 'uFd', 'uKind', 'uFade']) u[n] = gl.getUniformLocation(pr, n);
+    for (const n of ['uM', 'uI', 'uH', 'uC', 'uGl', 'uT0', 'uT1', 'uT2', 'uS', 'uE', 'uW', 'uPx', 'uAir', 'uFog', 'uDim', 'uNight', 'uFd', 'uKind', 'uFade', 'uLx', 'uLB', 'uDL']) u[n] = gl.getUniformLocation(pr, n);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(verts), gl.STATIC_DRAW);
     (['aP', 'aN', 'aU'] as const).forEach((n, i) => { const l = gl.getAttribLocation(pr, n); if (l < 0) return; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 3, gl.FLOAT, false, 36, i * 12); });
-    gl.uniform1i(u.uT0, 0); gl.uniform1i(u.uT1, 1); gl.uniform1i(u.uT2, 2); gl.uniform1i(u.uS, 3);
+    gl.uniform1i(u.uT0, 0); gl.uniform1i(u.uT1, 1); gl.uniform1i(u.uT2, 2); gl.uniform1i(u.uS, 3); gl.uniform1i(u.uLx, 5); gl.uniform4f(u.uLB, LX0, LZ0, 1 / (LX1 - LX0), 1 / (LZ1 - LZ0));
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.polygonOffset(-1, -2);
   };
 
@@ -338,8 +396,15 @@ if (root && canvas && gl) {
     gl.uniformMatrix4fv(u.uH, false, H3); gl.uniform3fv(u.uC, C3); gl.uniform3f(u.uW, w3[0], w3[1], w3[2]); gl.uniform3f(u.uPx, p3[0], p3[1], p3[2]); gl.uniform3f(u.uAir, a3[0], a3[1], a3[2]);
     gl.uniform3f(u.uFog, ...FOG); gl.uniform1f(u.uFd, 0.00042 * (1 - smooth((c.pitch - 15) / 40)));
     gl.uniform1f(u.uDim, 1 - dim); gl.uniform1f(u.uNight, night ? 1 : 0); gl.uniform1f(u.uKind, 0);
+    if (night) { lightMap(); gl.uniform4f(u.uDL, c.x - 440, c.z, 1 / 500, 0.65 * (1 - smooth(span(q, Q.rise[0], Q.top - 0.03)))); }
     gl.disable(gl.BLEND);
     gl.drawArrays(gl.TRIANGLES, 0, N0);
+    if (night) {                                                                         // the masts; and the partners' boxes in their own light
+      gl.uniform1f(u.uKind, 3); gl.drawArrays(gl.TRIANGLES, N1, N2 - N1);
+      gl.enable(gl.BLEND); gl.depthMask(false); gl.enable(gl.POLYGON_OFFSET_FILL); gl.uniform1fv(u.uGl, glow);
+      gl.uniform1f(u.uKind, 6); gl.drawArrays(gl.TRIANGLES, N4, N5 - N4);
+      gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true); gl.disable(gl.BLEND); gl.uniform1f(u.uKind, 0);
+    }
     if (c.pitch < 50) gl.drawArrays(gl.TRIANGLES, SKY0, 6);
     const over = 1 - smooth(span(q, Q.rise[0] + 0.004, Q.rise[0] + 0.034));               // gone by the time g, which has them in it, takes over
     if (over > 0 && marksT && roadT) {
@@ -348,6 +413,11 @@ if (root && canvas && gl) {
       if (c.x > R.x0 - R.len - 50) { gl.bindTexture(gl.TEXTURE_2D, roadT); gl.uniform1f(u.uKind, 2); gl.drawArrays(gl.TRIANGLES, N0, 6); }
       gl.bindTexture(gl.TEXTURE_2D, marksT); gl.uniform1f(u.uKind, 1); gl.drawArrays(gl.TRIANGLES, N0 + 6, N1 - N0 - 6);
       gl.disable(gl.POLYGON_OFFSET_FILL); gl.depthMask(true);
+    }
+    if (night) {                                                                         // the lamps themselves, and the headlights
+      gl.enable(gl.BLEND); gl.depthMask(false);
+      gl.uniform1f(u.uKind, 4); gl.drawArrays(gl.TRIANGLES, N2, N3 - N2); gl.uniform1f(u.uKind, 5); gl.drawArrays(gl.TRIANGLES, N3, N4 - N3);
+      gl.depthMask(true);
     }
   };
   const project = (x: number, y: number, z: number): [number, number] | null => {

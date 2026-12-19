@@ -336,7 +336,9 @@ if (root && canvas && gl) {
     quad('n-pole', [x + s2, -h, z + s2], [0, 0, -w], [0, h, 0], 1, [1, 1], false, cs(LUX.px));
     quad('n-pole', [x - s2, -h, z - s2], [0, 0, w], [0, h, 0], 1, [1, 1], false, cs(LUX.nx));
   };
+  const GLOWS: number[][] = [];                                          // told to scripts/yard_lights.py, for the photographs
   const glowAt = (x: number, y: number, z: number, g: number, col: RGB) => {
+    GLOWS.push([x, y, z, g, col[2]]);
     const c: RGBA = [col[0], col[1], col[2], 1];
     quad('n-glow', [x - g, y, z - g], [2 * g, 0, 0], [0, 0, 2 * g], 1, [1, 1], true, c);
     quad('n-glow', [x - g, y - g, z], [2 * g, 0, 0], [0, 2 * g, 0], 1, [1, 1], true, c);
@@ -1216,5 +1218,5 @@ float f=clamp(1.-exp(-vd*fd),0.,.94);gl_FragColor=vec4(mix(c,F,f),x.a*vc.a*a);}`
   // review hooks: one camera (and mix) drawn as is; the state
   (window as unknown as { __vzShow: unknown }).__vzShow = (c: Cam, mx?: Mix) => render(c, mx);
   (window as unknown as { __vzAt: unknown }).__vzAt = (v: number) => render(camAt(v), mixAt(v));
-  (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, handin, ready, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0), night, pGrade, PB, END, GC, lamps: LAMPS.length });
+  (window as unknown as { __vz: unknown }).__vz = () => ({ q, qT, o, P, handin, ready, cam: camAt(q), mix: mixAt(q), keys: KEY, quads: draws.reduce((s, d) => s + d.count / 6, 0), night, pGrade, PB, END, GC, lights: { lamps: LAMPS, glows: GLOWS, trucks: trucks.map(([x, z, d]) => [x + (d * TRK.w) / 2, z, d]) } });
 }
